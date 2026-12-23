@@ -83,9 +83,9 @@ qualquer valor já lançado sem ter que excluir.
 7. WHEN o campo fecha THEN o sistema SHALL devolver o foco ao valor da linha
 8. IF o texto não é um valor maior que zero THEN o sistema SHALL dizer "Informe um valor maior que zero." e manter o campo aberto, sem chamar o servidor
 9. IF o servidor recusa THEN o sistema SHALL mostrar a mensagem dele e manter o campo aberto com o que foi digitado
-10. WHEN o "⋯" de uma parcela ou de um avulso abre THEN o sistema SHALL oferecer "Editar valor" antes de "Excluir"
-11. WHEN "Editar valor" é acionado THEN o sistema SHALL fechar o menu e abrir o campo do valor daquela linha, com o foco nele
-12. The sistema SHALL manter a ocorrência de fixo como hoje, com "Confirmar" e sem "⋯"
+10. WHEN o "⋯" de uma parcela ou de um avulso abre THEN o sistema SHALL oferecer "Editar valor" antes de "Excluir" (substituído por EDL-02 AC 1: o item é "Editar" e abre a janela com todos os campos)
+11. WHEN "Editar valor" é acionado THEN o sistema SHALL fechar o menu e abrir o campo do valor daquela linha, com o foco nele (substituído por EDL-02 AC 2; tocar no valor continua abrindo o campo)
+12. The sistema SHALL manter a ocorrência de fixo como hoje, com "Confirmar" e sem "⋯" (substituído em parte por EDL-03 AC 1: "Confirmar" continua, e o fixo ganha "⋯" com "Editar")
 13. WHILE a largura é de 360, 1.024 ou 1.280 px, com o campo ou o menu aberto, the sistema SHALL não rolar a página na horizontal
 
 **Independent Test**: na linha da parcela 2/4, "⋯", "Editar valor", digitar 12,34 e Enter: a linha mostra R$ 12,34, o total do bloco sobe R$ 2,34 e fevereiro continua com R$ 10,00.

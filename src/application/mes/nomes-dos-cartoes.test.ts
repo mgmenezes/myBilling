@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CadastroRepository } from "@/application/ports/repositories";
 import type { BlocoDoMes } from "@/domain";
-import { nomesDosCartoes } from "./nomes-dos-cartoes";
+import { nomesDosCartoes, nomesDosMeios } from "./nomes-dos-cartoes";
 import type { LancamentoDoMes } from "./obter-visao-mensal/handler";
 
 /** Derivado de ORD-02 (ACs 1 e 5). */
@@ -50,5 +50,21 @@ describe("o nome do cartão de cada compra (ORD-02)", () => {
     const nomes = await nomesDosCartoes(cadastros({}), [item("sumiu")], ATIVOS);
 
     expect(nomes.has("sumiu")).toBe(false);
+  });
+});
+
+describe("o nome do meio na janela de edição (EDL-02, AC 6)", () => {
+  it("busca também a conta arquivada, uma vez, sem buscar as ativas", async () => {
+    const repo = cadastros({ conta: "Conta Velha" });
+
+    const nomes = await nomesDosMeios(
+      repo,
+      [item("conta", "AVULSOS"), item("conta", "AVULSOS"), item("roxo")],
+      ATIVOS,
+    );
+
+    expect(nomes.get("conta")).toBe("Conta Velha");
+    expect(nomes.get("roxo")).toBe("Cartão Roxo");
+    expect(repo.buscarMeioDePagamento).toHaveBeenCalledExactlyOnceWith("conta");
   });
 });

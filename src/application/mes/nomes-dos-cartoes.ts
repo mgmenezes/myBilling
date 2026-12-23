@@ -13,11 +13,25 @@ export async function nomesDosCartoes(
   lancamentos: ReadonlyArray<LancamentoDoMes>,
   ativos: ReadonlyArray<{ readonly id: string; readonly nome: string }>,
 ): Promise<ReadonlyMap<string, string>> {
+  return nomesDosMeios(
+    cadastros,
+    lancamentos.filter((item) => item.bloco === "CARTAO"),
+    ativos,
+  );
+}
+
+/**
+ * O nome do meio de cada lançamento, qualquer que seja o bloco. A janela de
+ * edição mostra também a conta arquivada, que a lista não mostra (EDL-02, AC 6).
+ */
+export async function nomesDosMeios(
+  cadastros: Pick<CadastroRepository, "buscarMeioDePagamento">,
+  lancamentos: ReadonlyArray<LancamentoDoMes>,
+  ativos: ReadonlyArray<{ readonly id: string; readonly nome: string }>,
+): Promise<ReadonlyMap<string, string>> {
   const nomes = new Map(ativos.map((meio) => [meio.id, meio.nome]));
   const faltam = new Set(
-    lancamentos
-      .filter((item) => item.bloco === "CARTAO" && !nomes.has(item.lancamento.meioPagamentoId))
-      .map((item) => item.lancamento.meioPagamentoId),
+    lancamentos.map((item) => item.lancamento.meioPagamentoId).filter((id) => !nomes.has(id)),
   );
   const arquivados = await Promise.all(
     [...faltam].map((id) => cadastros.buscarMeioDePagamento(id)),

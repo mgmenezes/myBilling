@@ -3,10 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { editarValor } from "@/app/actions/lancamentos";
 import type { Cents, Natureza } from "@/domain";
-import { MenuDaLinha } from "./menu-da-linha";
-import { BotaoEditarValor, ValorEditavel } from "./valor-editavel";
+import { ValorEditavel } from "./valor-editavel";
 
-/** Derivado de EDV-02 (ACs 1 a 9 e 11). Compra A, parcela 2/4 de R$ 10,00. */
+/** Derivado de EDV-02 (ACs 1 a 9). Compra A, parcela 2/4 de R$ 10,00. */
 
 afterEach(cleanup);
 
@@ -20,19 +19,14 @@ function montar({
   parcela?: { numero: number; total: number } | null;
 } = {}) {
   render(
-    <>
-      <MenuDaLinha descricao="Compra A">
-        <BotaoEditarValor lancamentoId="l-1" descricao="Compra A" />
-      </MenuDaLinha>
-      <ValorEditavel
-        lancamentoId="l-1"
-        descricao="Compra A"
-        natureza={natureza}
-        valor={1000 as Cents}
-        parcela={parcela}
-        editar={acao as unknown as typeof editarValor}
-      />
-    </>,
+    <ValorEditavel
+      lancamentoId="l-1"
+      descricao="Compra A"
+      natureza={natureza}
+      valor={1000 as Cents}
+      parcela={parcela}
+      editar={acao as unknown as typeof editarValor}
+    />,
   );
   return { acao, usuario: userEvent.setup() };
 }
@@ -85,29 +79,6 @@ describe("abrir o campo (EDV-02, ACs 2 e 3)", () => {
 
     expect(screen.queryByText(/parcela/)).toBeNull();
     expect(campo().hasAttribute("aria-describedby")).toBe(false);
-  });
-
-  it('"Editar valor" no menu fecha o menu e abre o campo, com o foco nele (AC 11)', async () => {
-    const { usuario } = montar();
-    const gatilho = screen.getByRole("button", { name: "Mais ações para Compra A" });
-
-    await usuario.click(gatilho);
-    await usuario.click(screen.getByRole("button", { name: "Editar valor, Compra A" }));
-
-    expect(gatilho.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(campo());
-  });
-
-  it('"Editar valor" com o campo já aberto só devolve o foco a ele, com o digitado (AC 11)', async () => {
-    const { usuario } = montar();
-    await usuario.click(botao());
-    await usuario.keyboard("12,34");
-
-    await usuario.click(screen.getByRole("button", { name: "Mais ações para Compra A" }));
-    await usuario.click(screen.getByRole("button", { name: "Editar valor, Compra A" }));
-
-    expect(document.activeElement).toBe(campo());
-    expect(campo().value).toBe("12,34");
   });
 });
 

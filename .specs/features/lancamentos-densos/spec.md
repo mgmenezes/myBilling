@@ -103,6 +103,7 @@ que importa.
    pelo dono em 2026-10-30)
 2. The system SHALL não mostrar o botão "⋯" nas linhas de parcela e de fixo, que não têm ação
    além das que já estão na linha
+   (substituído: a parcela ganhou o "⋯" em EXC-01, e o fixo em EDL-03 AC 1, só com "Editar")
 3. WHEN o botão "⋯" é acionado THEN o sistema SHALL abrir um menu com "Excluir"
 4. WHEN "Excluir" é acionado no menu THEN o sistema SHALL pedir a confirmação em dois toques de
    hoje e, confirmada, excluir o lançamento como hoje

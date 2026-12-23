@@ -1,10 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { criarCategoria } from "@/app/actions/categorias";
-import type { criarLancamentoAvulso } from "@/app/actions/lancamentos";
+import type { criarLancamentoAvulso, editarLancamento } from "@/app/actions/lancamentos";
 import type { criarMeioDePagamento } from "@/app/actions/meios-de-pagamento";
-import { FormLancamentoAvulso } from "./form-lancamento-avulso";
+import { FormLancamentoAvulso, type LancamentoEmEdicao } from "./form-lancamento-avulso";
 
 /** Testes derivados de AVUL-01 (AC 2 e 3) e AVUL-02 (AC 2, 4, 5 e 6). */
 
@@ -384,5 +384,205 @@ describe("FormLancamentoAvulso — a data proposta (CAD-04, AC 10)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cadastrar lançamento" }));
 
     expect(enviar).toHaveBeenCalledWith(expect.objectContaining({ dataEvento: "2026-03-25" }));
+  });
+});
+
+/** Derivado de EDL-02 (ACs 2 e 4 a 8) e do Edge Case do "Salvar" desligado. */
+describe("FormLancamentoAvulso — em edição", () => {
+  const ID = "44444444-4444-4444-8444-444444444444";
+  const CATEGORIA = "55555555-5555-4555-8555-555555555555";
+  const PESSOA_B = "66666666-6666-4666-8666-666666666666";
+  const ARQUIVADO = "77777777-7777-4777-8777-777777777777";
+
+  const AVULSO: LancamentoEmEdicao = {
+    lancamentoId: ID,
+    descricao: "Item A",
+    natureza: "DESPESA",
+    valorCentavos: 123456,
+    dataEvento: "2027-01-15",
+    usuarioId: PESSOA_B,
+    pago: true,
+    meio: { id: CONTA, nome: "Conta Corrente", geraFatura: false },
+    categoria: { id: CATEGORIA, nome: "Categoria Um" },
+    parcela: null,
+  };
+  const PARCELA: LancamentoEmEdicao = {
+    ...AVULSO,
+    meio: { id: CARTAO, nome: "Cartão Roxo", geraFatura: true },
+    parcela: { numero: 2, total: 4 },
+  };
+
+  function montarEdicao(
+    lancamento: LancamentoEmEdicao = AVULSO,
+    editar: ReturnType<typeof vi.fn> = vi.fn(async () => ({ ok: true, data: { mudou: true } })),
+  ) {
+    render(
+      <FormLancamentoAvulso
+        edicao={{
+          lancamento,
+          rotuloDaCompetencia: "Janeiro de 2027",
+          editar: editar as unknown as typeof editarLancamento,
+        }}
+        meios={MEIOS}
+        categorias={[{ id: CATEGORIA, nome: "Categoria Um" }]}
+        usuarios={[
+          { id: PESSOA, nome: "Pessoa A" },
+          { id: PESSOA_B, nome: "Pessoa B" },
+        ]}
+        criarCategoria={categoriaOk}
+        criarMeioDePagamento={meioOk}
+      />,
+    );
+    return { editar, usuario: userEvent.setup() };
+  }
+
+  const campo = (rotulo: string | RegExp) =>
+    screen.getByLabelText<HTMLInputElement | HTMLSelectElement>(rotulo);
+  const escolhido = (rotulo: string | RegExp) =>
+    (campo(rotulo) as HTMLSelectElement).selectedOptions[0]?.textContent;
+  const erroDe = (rotulo: string) =>
+    document.getElementById(campo(rotulo).getAttribute("aria-describedby") ?? "")?.textContent;
+  const salvar = () => screen.getByRole<HTMLButtonElement>("button", { name: "Salvar alterações" });
+
+  it("abre com tudo o que está gravado (AC 2)", () => {
+    montarEdicao();
+
+    expect(campo("Descrição").value).toBe("Item A");
+    expect(campo("Valor (R$)").value).toBe("1.234,56");
+    expect(campo("Data").value).toBe("2027-01-15");
+    expect(escolhido("Meio de pagamento")).toBe("Conta Corrente");
+    expect(escolhido("Categoria")).toBe("Categoria Um");
+    expect(escolhido(/^De quem/)).toBe("Pessoa B");
+    expect(
+      screen.getByRole<HTMLInputElement>("radio", { name: "Um dinheiro que sai" }).checked,
+    ).toBe(true);
+    expect(caixaDePago().checked).toBe(true);
+  });
+
+  it("diz junto da data que o lançamento continua no mês (AC 5)", () => {
+    montarEdicao();
+
+    expect(
+      screen.getByText("Muda só a data: o lançamento continua em Janeiro de 2027."),
+    ).toBeDefined();
+  });
+
+  it("na parcela, o valor é o dela, e não oferece natureza nem a caixa (AC 4)", () => {
+    montarEdicao(PARCELA);
+
+    expect(campo("Valor da parcela 2/4 (R$)").value).toBe("1.234,56");
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("cartão e categoria arquivados aparecem escolhidos, com a marca (AC 6)", () => {
+    montarEdicao({
+      ...AVULSO,
+      meio: { id: ARQUIVADO, nome: "Cartão Preto", geraFatura: true },
+      categoria: { id: ARQUIVADO, nome: "Categoria Velha" },
+    });
+
+    expect(escolhido("Meio de pagamento")).toBe("Cartão Preto (arquivado)");
+    expect(escolhido("Categoria")).toBe("Categoria Velha (arquivada)");
+  });
+
+  it("manda os campos mudados e os que ficaram, com o id e sem o mês, e confirma com o foco (AC 7)", async () => {
+    const { editar, usuario } = montarEdicao();
+    await usuario.clear(campo("Descrição"));
+    await usuario.type(campo("Descrição"), "Item B");
+    await usuario.selectOptions(campo("Meio de pagamento"), "Cartão Roxo");
+    await usuario.click(salvar());
+
+    expect(editar).toHaveBeenCalledExactlyOnceWith({
+      lancamentoId: ID,
+      descricao: "Item B",
+      natureza: "DESPESA",
+      valorCentavos: 123456,
+      dataEvento: "2027-01-15",
+      categoriaId: CATEGORIA,
+      usuarioId: PESSOA_B,
+      meioPagamentoId: CARTAO,
+      /* Trocar para cartão não desmarca o que já está pago. */
+      jaPago: true,
+    });
+    const confirmacao = await screen.findByText("Alterações salvas.");
+    await waitFor(() => expect(confirmacao.contains(document.activeElement)).toBe(true));
+    expect(campo("Descrição").value).toBe("Item B");
+  });
+
+  it("sem mudança, diz que nada mudou (AC 7)", async () => {
+    const { usuario } = montarEdicao(
+      AVULSO,
+      vi.fn(async () => ({ ok: true, data: { mudou: false } })),
+    );
+    await usuario.click(salvar());
+
+    expect(await screen.findByText("Nada mudou: já estava tudo assim.")).toBeDefined();
+  });
+
+  it("campo inválido é recusado na tela, sem chamar o servidor (AC 8)", async () => {
+    const { editar, usuario } = montarEdicao();
+    await usuario.clear(campo("Descrição"));
+    await usuario.click(salvar());
+
+    expect(campo("Descrição").getAttribute("aria-invalid")).toBe("true");
+    expect(erroDe("Descrição")).not.toBe("");
+    expect(editar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["meioPagamentoId", "Meio de pagamento"],
+    ["categoriaId", "Categoria"],
+    ["dataEvento", "Data"],
+  ])(
+    "a recusa do servidor em %s aparece no campo, com o digitado (AC 8)",
+    async (chave, rotulo) => {
+      const { usuario } = montarEdicao(
+        AVULSO,
+        vi.fn(async () => ({
+          ok: false,
+          erro: { codigo: "X", mensagem: "Recusado.", campos: { [chave]: "Recusado aqui." } },
+        })),
+      );
+      await usuario.type(campo("Descrição"), " novo");
+      await usuario.click(salvar());
+
+      await screen.findByText("Recusado aqui.");
+      expect(erroDe(rotulo)).toBe("Recusado aqui.");
+      expect(campo(rotulo).getAttribute("aria-invalid")).toBe("true");
+      expect(campo("Descrição").value).toBe("Item A novo");
+    },
+  );
+
+  it("a recusa sem campo aparece no formulário (AC 8)", async () => {
+    const { usuario } = montarEdicao(
+      AVULSO,
+      vi.fn(async () => ({ ok: false, erro: { codigo: "X", mensagem: "Não deu certo." } })),
+    );
+    await usuario.click(salvar());
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Não deu certo.");
+  });
+
+  it("enquanto grava, o botão fica desligado (Edge Case)", async () => {
+    let responder = (_: unknown) => {};
+    const { editar, usuario } = montarEdicao(
+      AVULSO,
+      vi.fn(
+        () =>
+          new Promise((resolver) => {
+            responder = resolver;
+          }),
+      ),
+    );
+    const botao = salvar();
+    await usuario.click(botao);
+
+    expect(botao.disabled).toBe(true);
+    await usuario.click(botao);
+    expect(editar).toHaveBeenCalledTimes(1);
+
+    responder({ ok: true, data: { mudou: true } });
+    await waitFor(() => expect(botao.disabled).toBe(false));
   });
 });

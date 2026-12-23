@@ -33,6 +33,11 @@ export function useFecharMenu(): () => void {
   return fechar;
 }
 
+/** O id do "⋯" de um lançamento: é por ele que a janela de edição o reencontra (EDL-02, AC 9). */
+export function idDoMenuDaLinha(lancamentoId: string): string {
+  return `menu-${lancamentoId}`;
+}
+
 /**
  * O menu "⋯" da linha de um lançamento (DENS-02; EXC-01).
  *
@@ -54,9 +59,16 @@ export function useFecharMenu(): () => void {
  * 44 px no toque (TOQUE-01); 32 px com ponteiro fino, como o selo.
  */
 export function MenuDaLinha({
+  lancamentoId,
   descricao,
   children,
 }: {
+  /**
+   * Com ele, o "⋯" pode ser reencontrado por `idDoMenuDaLinha`. Vem o id do
+   * lançamento, e não o pronto: a tabela é do servidor, que não chama função
+   * de um módulo do cliente.
+   */
+  readonly lancamentoId?: string;
   readonly descricao: string;
   readonly children: ReactNode;
 }) {
@@ -145,6 +157,7 @@ export function MenuDaLinha({
     <span ref={raiz} className="relative inline-flex">
       <button
         ref={gatilho}
+        id={lancamentoId === undefined ? undefined : idDoMenuDaLinha(lancamentoId)}
         type="button"
         aria-expanded={aberto}
         aria-controls={aberto ? id : undefined}

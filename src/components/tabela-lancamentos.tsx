@@ -24,6 +24,7 @@ import { BlocoRecolhivel } from "./bloco-recolhivel";
 import { BotaoAbrirCadastro } from "./botao-abrir-cadastro";
 import { BotaoExcluir } from "./botao-excluir";
 import { BotaoPago } from "./botao-pago";
+import { BotaoEditar } from "./edicao-na-lista";
 import { ExcluirParcelas } from "./excluir-parcelas";
 import { MenuDaLinha } from "./menu-da-linha";
 import { SeletorDeCategoria, type SeletorDeCategoriaProps } from "./seletor-de-categoria";
@@ -31,7 +32,7 @@ import { restoDaParcela } from "./texto-da-parcela";
 import { Chip } from "./ui";
 import { ValorConfirmavel } from "./valor-confirmavel";
 import { corDaNatureza, ValorDaNatureza } from "./valor-da-natureza";
-import { BotaoEditarValor, ValorEditavel } from "./valor-editavel";
+import { ValorEditavel } from "./valor-editavel";
 
 /**
  * Os lançamentos do mês, segmentados em quatro blocos: Entradas, Fixos, Cartão
@@ -403,11 +404,9 @@ function BlocoDeLancamentos({
                   </td>
                   <td className={CELULA}>
                     {/*
-                    O menu "⋯" do avulso mora ao lado do selo, e não numa
-                    coluna própria. Coluna própria ficaria vazia em toda linha
-                    de parcela e de gasto fixo — que são a maioria —, e coluna
-                    permanentemente vazia empurra descrição e valor para as
-                    pontas da tela. "Excluir" fica dentro do menu (DENS-02).
+                    O menu "⋯" mora ao lado do selo, e não numa coluna
+                    própria, que empurraria descrição e valor para as pontas da
+                    tela. "Editar" e "Excluir" ficam dentro dele (DENS-02).
                   */}
                     {/* A partir de 1.280 px, com ponteiro fino, selo, "Vencido" e
                         "⋯" numa linha só: quem cede espaço é a descrição (DENS-01,
@@ -423,34 +422,33 @@ function BlocoDeLancamentos({
                       {situacaoDe(item, competenciaCorrente) === "VENCIDO" ? (
                         <Chip tom="negativo">Vencido</Chip>
                       ) : null}
-                      {/* O avulso exclui em dois toques; a parcela avisa o que
-                        sai dos meses seguintes antes (EXC-01, EXC-02). A
-                        ocorrência de fixo renasce na materialização seguinte e
-                        não oferece: ela se encerra em Todo mês. */}
-                      {lancamento.origem === "RECORRENCIA" ? null : (
-                        <MenuDaLinha descricao={lancamento.descricao}>
-                          <span className="flex flex-col items-start gap-1">
-                            <BotaoEditarValor
+                      {/* "Editar" em toda linha (EDL-02, EDL-03). O avulso exclui em
+                        dois toques; a parcela avisa o que sai dos meses seguintes
+                        antes (EXC-01, EXC-02). A ocorrência de fixo renasce na
+                        materialização seguinte e não exclui: ela se encerra em
+                        Todo mês. */}
+                      <MenuDaLinha lancamentoId={lancamento.id} descricao={lancamento.descricao}>
+                        <span className="flex flex-col items-start gap-1">
+                          <BotaoEditar
+                            lancamentoId={lancamento.id}
+                            descricao={lancamento.descricao}
+                          />
+                          {lancamento.origem === "RECORRENCIA" ? null : parcela === null ? (
+                            <BotaoExcluir
                               lancamentoId={lancamento.id}
                               descricao={lancamento.descricao}
+                              excluir={excluir}
                             />
-                            {parcela === null ? (
-                              <BotaoExcluir
-                                lancamentoId={lancamento.id}
-                                descricao={lancamento.descricao}
-                                excluir={excluir}
-                              />
-                            ) : (
-                              <ExcluirParcelas
-                                lancamentoId={lancamento.id}
-                                descricao={lancamento.descricao}
-                                exclusao={parcela.exclusao}
-                                excluir={excluirCompra}
-                              />
-                            )}
-                          </span>
-                        </MenuDaLinha>
-                      )}
+                          ) : (
+                            <ExcluirParcelas
+                              lancamentoId={lancamento.id}
+                              descricao={lancamento.descricao}
+                              exclusao={parcela.exclusao}
+                              excluir={excluirCompra}
+                            />
+                          )}
+                        </span>
+                      </MenuDaLinha>
                     </span>
                   </td>
                   <td

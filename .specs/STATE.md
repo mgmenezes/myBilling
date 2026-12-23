@@ -446,15 +446,31 @@
 
 ---
 
+### AD-030
+- **Decision**: Todo lançamento se edita numa janela, aberta por "Editar" no "⋯" da linha, com o
+  formulário do cadastro já preenchido. Numa parcela, nome, cartão, categoria, pessoa e data valem para
+  a compra e **todas** as parcelas, pagas inclusive; o valor vale só para a parcela aberta. No fixo, é a
+  mesma edição de Todo mês. O mês de um lançamento não muda, nem quando a data vai para outro mês, e o
+  que está pago continua pago na mesma data.
+- **Rationale**: pedido e respostas do dono em 2026-12-23, mais as decisões dele de 2026-10-26
+  (`features/editar-lancamentos/context.md`). A compra tem um nome, um cartão e uma data só: mudar numa
+  parcela criaria uma compra com dois cartões.
+- **Alternatives**: editar cada campo na linha, como o valor (não cabe na largura da tabela); mudar só
+  da parcela aberta em diante.
+- **Trade-offs**: trocar o cartão de uma compra muda também o bloco e as contas dos meses que já
+  passaram. Renomear ou trocar de cartão um item vindo de planilha faz o reenvio (AD-029) não o
+  reconhecer; o dono disse que não vai mais subir planilha.
+- **Scope**: `src/domain/mes/edicao-do-lancamento.ts`, `src/application/mes/editar-lancamento/`,
+  `src/components/edicao-na-lista.tsx`, `src/components/form-lancamento-avulso.tsx`.
+
 ## Handoff
 
-- **Feature**: `editar-valores` e `ordenar-lancamentos`, mais a troca de mês que mantém a área
-  (`fix(meses)`). Branch `feat/ordenar-lancamentos`, worktree `.worktrees/ordenar-lancamentos`, a partir
-  da `main` em `4825111`.
-- **Completed**: as duas verificadas (PASS em cada `validation.md`). E2e 325, integração 471, unitários
-  2.461, build e `site:verificar` passaram em 2026-12-23. Sem migration nova.
-- **In-progress**: nada.
-- **Next step**: `git push` na `main`, já autorizado pelo dono em 2026-12-23, e conferir CI e Vercel.
+- **Feature**: `editar-lancamentos` (AD-030). Branch `feat/editar-lancamento`, worktree
+  `.worktrees/ordenar-lancamentos`, a partir da `main` em `6154463`, que está em produção com o CI verde.
+- **Completed**: EDL-01, EDL-02 e EDL-03 implementados. Sem migration nova.
+- **In-progress**: verificação independente e suíte completa.
+- **Next step**: pedir ao dono autorização para o `git push` na `main`. A de 2026-12-23 valia para a
+  rodada anterior.
 - **Em aberto com o dono**: se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
   1.640 px (`ordenar-lancamentos/validation.md`, R2).
 - **Blockers**: nenhum.

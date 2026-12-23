@@ -200,7 +200,7 @@ async function lerSaldos(page: Page): Promise<Saldos> {
 
 let antes: Saldos;
 
-test('em janeiro a parcela tem "⋯" com "Excluir", o fixo não tem "⋯" e o avulso ainda pede "Confirmar?" (EXC-01, ACs 1 a 4)', async ({
+test('em janeiro a parcela tem "⋯" com "Excluir", o "⋯" do fixo não tem e o avulso ainda pede "Confirmar?" (EXC-01, ACs 1 a 4)', async ({
   page,
 }) => {
   await abrir(page, `/${JANEIRO}/lancamentos`);
@@ -211,12 +211,13 @@ test('em janeiro a parcela tem "⋯" com "Excluir", o fixo não tem "⋯" e o av
   const menu = await menuAberto(page, gatilho(parcela, "Compra A"));
   await expect(menu.getByRole("button", { name: excluirDe("Compra A") })).toBeVisible();
 
-  await expect(linha(page, "Fixo A")).toBeVisible();
-  await expect(linha(page, "Fixo A").getByRole("button", { name: /^Mais ações/ })).toHaveCount(0);
-  await expect(linha(page, "Entrada A")).toBeVisible();
-  await expect(linha(page, "Entrada A").getByRole("button", { name: /^Mais ações/ })).toHaveCount(
-    0,
-  );
+  /* Desde EDL-03 o fixo tem o "⋯", só para editar. */
+  for (const fixo of ["Fixo A", "Entrada A"]) {
+    await gatilho(linha(page, fixo), fixo).click();
+    const menuDoFixo = await menuAberto(page, gatilho(linha(page, fixo), fixo));
+    await expect(menuDoFixo.getByRole("button", { name: /^Editar/ })).toBeVisible();
+    await expect(menuDoFixo.getByRole("button", { name: /^Excluir/ })).toHaveCount(0);
+  }
 
   const avulso = linha(page, "Item A");
   await gatilho(avulso, "Item A").click();

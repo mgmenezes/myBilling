@@ -13,6 +13,7 @@ import type {
 import type { BlocoDoMes, Cents, Competencia, Lancamento } from "@/domain";
 import { type ChaveDeBloco, lerBlocosRecolhidos } from "@/lib/blocos-recolhidos";
 import { ProvedorDeAvisos } from "./avisos";
+import { type ContextoDaEdicao, EdicaoNaLista } from "./edicao-na-lista";
 import { TabelaLancamentos } from "./tabela-lancamentos";
 
 /** Os nomes, inclusive o de uma arquivada; as opções do seletor são só as ativas. */
@@ -27,12 +28,29 @@ const CARTOES = new Map([
 ]);
 const OPCOES = [{ id: "cat-1", nome: "Categoria Um", cor: "verde" }] as const;
 
+/** A janela de edição tem testes próprios; aqui só importa quem oferece "Editar". */
+const SEM_EDICAO = { itens: {} } as unknown as ContextoDaEdicao;
+
 /**
  * O seletor de categoria da linha avisa pelo toast, e o provedor do toast mora
- * no layout. Aqui ele embrulha cada render, como o layout embrulha a página.
+ * no layout. Aqui ele embrulha cada render, como o layout embrulha a página, e
+ * a janela de edição embrulha a tabela, como na página.
  */
-function render(ui: ReactElement) {
-  return renderizar(ui, { wrapper: ProvedorDeAvisos });
+function render(ui: ReactElement, edicao: ContextoDaEdicao = SEM_EDICAO) {
+  return renderizar(ui, {
+    wrapper: ({ children }) => (
+      <ProvedorDeAvisos>
+        <EdicaoNaLista contexto={edicao}>{children}</EdicaoNaLista>
+      </ProvedorDeAvisos>
+    ),
+  });
+}
+
+/** As linhas destes ids oferecem "Editar"; o que ele abre é prova de outro arquivo. */
+function comEditar(...ids: ReadonlyArray<string>): ContextoDaEdicao {
+  return {
+    itens: Object.fromEntries(ids.map((id) => [id, { tipo: "FIXO" }])),
+  } as unknown as ContextoDaEdicao;
 }
 
 /** O que o seletor de categoria da linha mostra selecionado. */
@@ -836,7 +854,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
     expect(screen.getByRole("button", { name: "Excluir, Compra parcelada A" })).toBeDefined();
   });
 
-  it("não oferece na linha de gasto fixo: a ocorrência renasce na materialização", () => {
+  it('a linha de gasto fixo tem o "⋯" sem "Excluir": a ocorrência renasce na materialização (EDL-03, AC 1)', async () => {
     render(
       <TabelaLancamentos
         competenciaCorrente={MARCO}
@@ -853,13 +871,15 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
           item({ id: "1", origem: "RECORRENCIA", recorrenciaId: "r1", descricao: "Conta fixa A" }),
         ]}
       />,
+      comEditar("1"),
     );
 
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações para Conta fixa A" }));
+    expect(screen.getByRole("button", { name: "Editar, Conta fixa A" })).toBeDefined();
     expect(screen.queryByRole("button", { name: /^Excluir/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Mais ações/ })).toBeNull();
   });
 
-  it('não oferece "⋯" na linha de entrada fixa (EXC-01, AC 3)', () => {
+  it('a linha de entrada fixa tem o "⋯" sem "Excluir" (EXC-01, AC 3; EDL-03, AC 1)', async () => {
     render(
       <TabelaLancamentos
         competenciaCorrente={MARCO}
@@ -882,10 +902,12 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
           }),
         ]}
       />,
+      comEditar("1"),
     );
 
+    await userEvent.click(screen.getByRole("button", { name: "Mais ações para Entrada fixa A" }));
+    expect(screen.getByRole("button", { name: "Editar, Entrada fixa A" })).toBeDefined();
     expect(screen.queryByRole("button", { name: /^Excluir/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Mais ações/ })).toBeNull();
   });
 
   it("oferece na receita avulsa, que também é cancelável", async () => {
@@ -1467,6 +1489,7 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
           }),
         ]}
       />,
+      comEditar("p-2", "a-1", "a-2", "a-3", "f-1"),
     );
   }
 
@@ -1474,7 +1497,7 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
     within(screen.getByText(descricao).closest("tr") as HTMLElement);
 
   it.each(["Compra A", "Avulso no cartão", "Gasto do mês", "Entrada avulsa"])(
-    '%s: o valor é editável, e o "⋯" tem "Editar valor" antes de "Excluir" (ACs 1 e 10)',
+    '%s: o valor é editável, e o "⋯" tem "Editar" antes de "Excluir" (AC 1; EDL-02, AC 1)',
     async (descricao) => {
       montar();
       expect(
@@ -1493,7 +1516,7 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
         within(menu as HTMLElement)
           .getAllByRole("button")
           .map((acao) => acao.textContent),
-      ).toEqual([`Editar valor, ${descricao}`, `Excluir, ${descricao}`]);
+      ).toEqual([`Editar, ${descricao}`, `Excluir, ${descricao}`]);
     },
   );
 
@@ -1530,14 +1553,22 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
     expect(linha("Conta fixa").queryByRole("button", { name: /o valor de/ })).toBeNull();
   });
 
-  it('o fixo continua com a confirmação própria e sem "⋯" (AC 12)', () => {
+  it('o fixo continua com a confirmação própria, e o "⋯" dele só tem "Editar" (AC 12; EDL-03, ACs 1 e 5)', async () => {
     montar();
 
     expect(
       linha("Conta fixa").getByRole("button", { name: /confirmar o valor de Conta fixa/ }),
     ).toBeDefined();
     expect(linha("Conta fixa").queryByRole("button", { name: /editar o valor/ })).toBeNull();
-    expect(linha("Conta fixa").queryByRole("button", { name: /^Mais ações/ })).toBeNull();
+
+    const gatilho = linha("Conta fixa").getByRole("button", { name: /^Mais ações/ });
+    await userEvent.click(gatilho);
+    const menu = document.getElementById(gatilho.getAttribute("aria-controls") ?? "");
+    expect(
+      within(menu as HTMLElement)
+        .getAllByRole("button")
+        .map((acao) => acao.textContent),
+    ).toEqual(["Editar, Conta fixa"]);
   });
 });
 

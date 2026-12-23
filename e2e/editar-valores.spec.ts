@@ -101,15 +101,14 @@ async function semRolagemHorizontal(page: Page): Promise<void> {
   expect(sobra).toBeLessThanOrEqual(0);
 }
 
-test('pelo "⋯", a parcela de janeiro muda sozinha, e o total do bloco acompanha (EDV-01, ACs 2 e 9; EDV-02, AC 11)', async ({
+test("tocando no valor, a parcela de janeiro muda sozinha, e o total do bloco acompanha (EDV-01, ACs 2 e 9; EDV-02, AC 2)", async ({
   page,
 }) => {
   await abrir(page, `/${JANEIRO}/lancamentos`);
   const parcela = linha(page, "Compra A");
   await expect(page.getByText("1 · R$ 10,00 · 1 a pagar")).toBeVisible();
 
-  await parcela.getByRole("button", { name: "Mais ações para Compra A" }).click();
-  await parcela.getByRole("button", { name: /^Editar valor/ }).click();
+  await valor(parcela).click();
   const campo = parcela.getByLabel("Valor de Compra A");
   await expect(campo).toBeFocused();
   await expect(campo).toHaveValue("10,00");
@@ -159,7 +158,7 @@ for (const largura of [360, 1024, 1280]) {
     await page.keyboard.press("Escape");
 
     await parcela.getByRole("button", { name: "Mais ações para Compra A" }).click();
-    await expect(parcela.getByRole("button", { name: /^Editar valor/ })).toBeVisible();
+    await expect(parcela.getByRole("button", { name: /^Editar/ })).toBeVisible();
     await semRolagemHorizontal(page);
     await parcela.getByRole("button", { name: /^Excluir/ }).click();
     await expect(parcela.getByRole("button", { name: "Cancelar" })).toBeVisible();

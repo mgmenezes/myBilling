@@ -4,14 +4,8 @@ import { useState } from "react";
 import type { editarValor as editarAction } from "@/app/actions/lancamentos";
 import type { Cents, Natureza } from "@/domain";
 import { formatarValorParaCampo } from "@/lib/formatar";
-import { BASE } from "./botao-excluir";
 import { CampoDeValor } from "./campo-de-valor";
-import { useFecharMenu } from "./menu-da-linha";
 import { ValorDaNatureza } from "./valor-da-natureza";
-
-function idDoValor(lancamentoId: string): string {
-  return `valor-${lancamentoId}`;
-}
 
 function idDoCampo(lancamentoId: string): string {
   return `editar-${lancamentoId}`;
@@ -67,7 +61,6 @@ export function ValorEditavel({
 
   return (
     <button
-      id={idDoValor(lancamentoId)}
       type="button"
       onClick={() => setEstado("ABERTO")}
       className="rounded-xs underline decoration-line underline-offset-4 transition-colors duration-200 hover:decoration-ink"
@@ -76,37 +69,6 @@ export function ValorEditavel({
     >
       <ValorDaNatureza natureza={natureza} valor={valor} />
       <span className="sr-only">, editar o valor de {descricao}</span>
-    </button>
-  );
-}
-
-/**
- * "Editar valor", dentro do "⋯" da linha (EDV-02, ACs 10 e 11). Aciona o valor
- * da própria linha, pelo id: o menu e o valor moram em células diferentes de
- * uma tabela montada no servidor, e um estado comum obrigaria a linha inteira
- * a ir para o cliente. O menu fecha antes, para o foco terminar no campo.
- */
-export function BotaoEditarValor({
-  lancamentoId,
-  descricao,
-}: {
-  readonly lancamentoId: string;
-  readonly descricao: string;
-}) {
-  const fechar = useFecharMenu();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        fechar();
-        document.getElementById(idDoValor(lancamentoId))?.click();
-        /* Se o campo já estava aberto, não há valor para acionar: só o foco. */
-        document.getElementById(idDoCampo(lancamentoId))?.focus();
-      }}
-      className={`${BASE} whitespace-nowrap border border-line text-ink-muted hover:border-line-strong hover:text-ink`}
-    >
-      Editar valor
-      <span className="sr-only">, {descricao}</span>
     </button>
   );
 }

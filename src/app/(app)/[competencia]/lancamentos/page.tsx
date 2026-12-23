@@ -1,8 +1,16 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { criarCategoria } from "@/app/actions/categorias";
 import { excluirCompraDestaParcela } from "@/app/actions/compras";
-import { cancelarLancamento, editarValor, trocarCategoria } from "@/app/actions/lancamentos";
+import {
+  cancelarLancamento,
+  editarLancamento,
+  editarValor,
+  trocarCategoria,
+} from "@/app/actions/lancamentos";
+import { criarMeioDePagamento } from "@/app/actions/meios-de-pagamento";
 import { alternarPagamento, confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
+import { editarRecorrencia } from "@/app/actions/recorrencias";
 import {
   contarFiltrosAtivos,
   type FiltroDeLancamentos,
@@ -10,7 +18,7 @@ import {
   type Situacao,
 } from "@/application/mes/filtrar-lancamentos";
 import { filtrosAtivos } from "@/application/mes/filtros-ativos";
-import { nomesDosCartoes } from "@/application/mes/nomes-dos-cartoes";
+import { nomesDosCartoes, nomesDosMeios } from "@/application/mes/nomes-dos-cartoes";
 import { obterVisaoMensal } from "@/application/mes/obter-visao-mensal/handler";
 import { ordenarLancamentos } from "@/application/mes/ordenar-lancamentos";
 import { totaisPorCategoria } from "@/application/mes/totais-por-categoria";
@@ -20,7 +28,9 @@ import {
 } from "@/application/recorrencias/materializar/handler";
 import { BarraDeFiltrosCompacta } from "@/components/barra-de-filtros-compacta";
 import { DialogoDeCadastro } from "@/components/dialogo-de-cadastro";
+import { EdicaoNaLista } from "@/components/edicao-na-lista";
 import { FiltrosDeLancamentos } from "@/components/filtros-de-lancamentos";
+import { itensEditaveis } from "@/components/itens-editaveis";
 import { TabelaLancamentos } from "@/components/tabela-lancamentos";
 import {
   type Cents,
@@ -35,7 +45,7 @@ import { criarRepositorios } from "@/infrastructure/container";
 import { db } from "@/infrastructure/db/client";
 import { RecorrenciaRepositoryDrizzle } from "@/infrastructure/db/repositories/recorrencia.repository";
 import { COOKIE_BLOCOS_RECOLHIDOS, lerBlocosRecolhidos } from "@/lib/blocos-recolhidos";
-import { formatarBRL } from "@/lib/formatar";
+import { formatarBRL, formatarCompetencia } from "@/lib/formatar";
 import { COOKIE_ORDEM, lerOrdem } from "@/lib/ordem-dos-lancamentos";
 import { hojeEm } from "@/lib/relogio";
 import { sessaoDaUI } from "../../sessao";
@@ -126,17 +136,19 @@ export default async function PaginaDeLancamentos({
   const repositorios = criarRepositorios();
   /* Mesma materialização do painel: as duas páginas mostram o mês, e abrir uma
    * ou outra primeiro não pode mudar o que existe. */
+  const recorrencias = new RecorrenciaRepositoryDrizzle(db());
   await materializarRecorrencias(
-    { recorrencias: new RecorrenciaRepositoryDrizzle(db()), movimentos: repositorios.movimentos },
+    { recorrencias, movimentos: repositorios.movimentos },
     resultado.value,
     MESES_DE_PROJECAO,
   );
-  const [visao, meios, categorias, todasAsCategorias, usuarios] = await Promise.all([
+  const [visao, meios, categorias, todasAsCategorias, usuarios, fixos] = await Promise.all([
     obterVisaoMensal(repositorios, resultado.value),
     repositorios.cadastros.listarMeiosDePagamentoDisponiveis(),
     repositorios.cadastros.listarCategoriasDisponiveis(),
     repositorios.cadastros.listarTodasAsCategorias(),
     repositorios.cadastros.listarUsuarios(),
+    recorrencias.listarComVersoes(),
   ]);
 
   const visiveis = filtrarLancamentos(visao.lancamentos, filtro, corrente.value);
@@ -151,6 +163,16 @@ export default async function PaginaDeLancamentos({
      arquivadas inclusive: o gasto que ainda tem uma arquivada a vê pelo nome no
      seletor, que só oferece as ativas (TRC-02, AC 3). */
   const nomePorCategoria = new Map(todasAsCategorias.map((c) => [c.id, c.nome]));
+  /* Do mês inteiro, e não do que sobrou do filtro: renomear um item durante uma
+     busca pode tirá-lo da lista com a janela dele ainda aberta. */
+  const editaveis = itensEditaveis(visao.lancamentos, resultado.value, fixos, {
+    meios: await nomesDosMeios(
+      repositorios.cadastros,
+      visao.lancamentos.filter((item) => item.lancamento.origem !== "RECORRENCIA"),
+      [...nomePorCartao].map(([id, nome]) => ({ id, nome })),
+    ),
+    categorias: nomePorCategoria,
+  });
   /* Os chips somam o mês inteiro, e não o que sobrou do filtro: o total de
      cada categoria é o de "Gastos por categoria" na Visão geral, e não muda
      quando outro filtro entra (LST-01, AC 2). Cada um leva a cor em uso da
@@ -248,27 +270,46 @@ export default async function PaginaDeLancamentos({
           uma pede cadastro, a outra pede limpar filtro.
         */}
       <div className="min-w-0 2xl:col-start-1 2xl:row-start-2 2xl:mx-auto 2xl:w-full 2xl:max-w-[1100px] 2xl:px-6 2xl:pb-10">
-        {visao.lancamentos.length > 0 && visiveis.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line px-6 py-12 text-center text-[15px] text-ink-muted">
-            Nenhum lançamento corresponde aos filtros aplicados. O mês tem{" "}
-            {visao.lancamentos.length} lançamentos no total.
-          </p>
-        ) : (
-          <TabelaLancamentos
-            lancamentos={ordenarLancamentos(temFiltro ? visiveis : visao.lancamentos, ordem)}
-            cartoes={nomePorCartao}
-            categorias={nomePorCategoria}
-            opcoesDeCategoria={opcoesDeCategoria}
-            competenciaCorrente={corrente.value}
-            alternarPagamento={alternarPagamento}
-            confirmarValor={confirmarValorDaOcorrencia}
-            editarValor={editarValor}
-            excluir={cancelarLancamento}
-            excluirCompra={excluirCompraDestaParcela}
-            trocarCategoria={trocarCategoria}
-            recolhidos={recolhidos}
-          />
-        )}
+        <EdicaoNaLista
+          contexto={{
+            competencia: resultado.value,
+            rotuloDaCompetencia: formatarCompetencia(resultado.value),
+            itens: editaveis,
+            meios: meios.map((m) => ({
+              id: m.id,
+              nome: m.nome,
+              geraFatura: m.tipo === "CARTAO_CREDITO",
+            })),
+            categorias: categorias.map((c) => ({ id: c.id, nome: c.nome })),
+            usuarios: opcoesDeUsuario,
+            editarLancamento,
+            editarFixo: editarRecorrencia,
+            criarCategoria,
+            criarMeioDePagamento,
+          }}
+        >
+          {visao.lancamentos.length > 0 && visiveis.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-line px-6 py-12 text-center text-[15px] text-ink-muted">
+              Nenhum lançamento corresponde aos filtros aplicados. O mês tem{" "}
+              {visao.lancamentos.length} lançamentos no total.
+            </p>
+          ) : (
+            <TabelaLancamentos
+              lancamentos={ordenarLancamentos(temFiltro ? visiveis : visao.lancamentos, ordem)}
+              cartoes={nomePorCartao}
+              categorias={nomePorCategoria}
+              opcoesDeCategoria={opcoesDeCategoria}
+              competenciaCorrente={corrente.value}
+              alternarPagamento={alternarPagamento}
+              confirmarValor={confirmarValorDaOcorrencia}
+              editarValor={editarValor}
+              excluir={cancelarLancamento}
+              excluirCompra={excluirCompraDestaParcela}
+              trocarCategoria={trocarCategoria}
+              recolhidos={recolhidos}
+            />
+          )}
+        </EdicaoNaLista>
       </div>
     </div>
   );

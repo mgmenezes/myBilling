@@ -377,20 +377,22 @@ for (const largura of [1024, 1280, 1440]) {
 test.describe("o menu da linha, em 1.920 px", () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  /* Desde EXC-01 a parcela também tem o "⋯"; só o fixo continua sem. */
-  test('avulso e parcela têm o "⋯", o fixo não, e nenhuma linha mostra "Excluir" fora dele (DENS-02, ACs 1, 2 e 6; EXC-01, ACs 1 e 3)', async ({
+  /* Desde EDL-03 o fixo também tem o "⋯", só com "Editar". */
+  test('toda linha tem o "⋯", o do fixo sem "Excluir", e nenhuma linha mostra "Excluir" fora dele (DENS-02, ACs 1, 2 e 6; EXC-01, ACs 1 e 3; EDL-03, AC 1)', async ({
     page,
   }) => {
     await abrir(page, `/${MARCO}/lancamentos`);
 
-    for (const comMenu of ["Entrada A", "Item A", "Item B", "Compra A"]) {
+    for (const comMenu of ["Entrada A", "Item A", "Item B", "Compra A", "Fixo A", "Fixo B"]) {
       await expect(
         linha(page, comMenu).getByRole("button", { name: `Mais ações para ${comMenu}` }),
       ).toBeVisible();
     }
-    for (const outro of ["Fixo A", "Fixo B"]) {
-      await expect(linha(page, outro).getByRole("button", { name: /^Mais ações/ })).toHaveCount(0);
-    }
+    await expect(page.getByRole("button", { name: /^Excluir/ })).toHaveCount(0);
+
+    const fixo = linha(page, "Fixo A");
+    await fixo.getByRole("button", { name: "Mais ações para Fixo A" }).click();
+    await expect(fixo.getByRole("button", { name: /^Editar/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Excluir/ })).toHaveCount(0);
   });
 

@@ -2,15 +2,19 @@
 
 import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { criarCategoria as criarCategoriaAction } from "@/app/actions/categorias";
-import type { criarLancamentoAvulso } from "@/app/actions/lancamentos";
+import type {
+  criarLancamentoAvulso,
+  editarLancamento as editarLancamentoAction,
+} from "@/app/actions/lancamentos";
 import type { criarMeioDePagamento as criarMeioAction } from "@/app/actions/meios-de-pagamento";
 import { jaPagoPorPadrao } from "@/application/mes/criar-lancamento-avulso/handler";
 import { entradaCategoriaSchema, MAX_NOME_CATEGORIA } from "@/application/schemas/categoria.schema";
+import { entradaEdicaoDeLancamentoSchema } from "@/application/schemas/edicao-de-lancamento.schema";
 import { entradaLancamentoAvulsoSchema } from "@/application/schemas/lancamento-avulso.schema";
 import { parseBRL } from "@/domain";
-import { formatarBRL } from "@/lib/formatar";
+import { formatarBRL, formatarValorParaCampo } from "@/lib/formatar";
 import { CadastroDeMeioInline } from "./cadastro-de-meio-inline";
 import { CadastroInline } from "./cadastro-inline";
 
@@ -34,6 +38,10 @@ import { CadastroInline } from "./cadastro-inline";
  *
  * Nenhum valor monetário é manipulado como decimal: o texto digitado vira
  * centavos por `parseBRL`, do domínio (AD-001).
+ *
+ * **Editar é este mesmo formulário, aberto com o que está gravado** (EDL-02),
+ * como em `FormRecorrencia`. Ele edita também a parcela de uma compra: os campos
+ * são os mesmos, menos a natureza e a caixa, que numa parcela não se escolhem.
  */
 
 export interface OpcaoDeCadastro {
@@ -48,28 +56,64 @@ export interface OpcaoDeMeio extends OpcaoDeCadastro {
   readonly detalhe?: string;
 }
 
-export interface FormLancamentoAvulsoProps {
-  readonly competencia: string;
-  /**
-   * A data que o campo propõe: hoje, quando hoje pertence ao mês aberto; dia 1
-   * quando não (CAD-04, AC 10). Vem pronta do servidor porque quem conhece o
-   * relógio é a borda, nunca o domínio nem este componente.
-   */
-  readonly dataPadrao: string;
+/** O que está gravado, com os nomes que o formulário mostra se saíram das listas. */
+export interface LancamentoEmEdicao {
+  readonly lancamentoId: string;
+  readonly descricao: string;
+  readonly natureza: "DESPESA" | "RECEITA";
+  readonly valorCentavos: number;
+  readonly dataEvento: string;
+  readonly usuarioId: string;
+  readonly pago: boolean;
+  /** O meio e a categoria atuais podem estar arquivados, fora das opções (EDL-02, AC 6). */
+  readonly meio: OpcaoDeMeio;
+  readonly categoria: OpcaoDeCadastro | null;
+  /** Preenchido na parcela: os campos valem para a compra, e o valor só para ela. */
+  readonly parcela: { readonly numero: number; readonly total: number } | null;
+}
+
+/** Cadastrar ou editar: cada modo traz a sua action, e nunca as duas. */
+type Modo =
+  | {
+      readonly competencia: string;
+      /**
+       * A data que o campo propõe: hoje, quando hoje pertence ao mês aberto; dia 1
+       * quando não (CAD-04, AC 10). Vem pronta do servidor porque quem conhece o
+       * relógio é a borda, nunca o domínio nem este componente.
+       */
+      readonly dataPadrao: string;
+      readonly enviar: typeof criarLancamentoAvulso;
+      readonly edicao?: undefined;
+    }
+  | {
+      readonly edicao: {
+        readonly lancamento: LancamentoEmEdicao;
+        /** "Março de 2027": o mês em que ele continua, qualquer que seja a data. */
+        readonly rotuloDaCompetencia: string;
+        readonly editar: typeof editarLancamentoAction;
+      };
+    };
+
+export type FormLancamentoAvulsoProps = Modo & {
   readonly meios: ReadonlyArray<OpcaoDeMeio>;
   readonly categorias: ReadonlyArray<OpcaoDeCadastro>;
   readonly usuarios: ReadonlyArray<OpcaoDeCadastro>;
-  readonly enviar: typeof criarLancamentoAvulso;
   readonly criarCategoria: typeof criarCategoriaAction;
   readonly criarMeioDePagamento: typeof criarMeioAction;
-}
+};
 
 type Campos = Record<string, string>;
 
-interface Confirmacao {
-  readonly descricao: string;
-  readonly valor: string;
-  readonly natureza: "DESPESA" | "RECEITA";
+/** As opções mais a atual, quando ela já saiu das listas por ter sido arquivada. */
+function comAAtual<T extends OpcaoDeCadastro>(
+  opcoes: ReadonlyArray<T>,
+  atual: T | null | undefined,
+  marca: string,
+): ReadonlyArray<T> {
+  if (!atual || opcoes.some((opcao) => opcao.id === atual.id)) {
+    return opcoes;
+  }
+  return [...opcoes, { ...atual, nome: `${atual.nome} (${marca})` }];
 }
 
 const ROTULO_CLASSE = "text-[14px] font-medium text-ink";
@@ -80,42 +124,64 @@ const CONTROLE_CLASSE =
 const ERRO_CLASSE = "flex items-center gap-1.5 text-[14px] font-medium text-negativo";
 
 export function FormLancamentoAvulso({
-  competencia,
-  dataPadrao,
   meios,
   categorias,
   usuarios,
-  enviar,
   criarCategoria,
   criarMeioDePagamento,
+  ...modo
 }: FormLancamentoAvulsoProps) {
   const router = useRouter();
   const id = useId();
   const [pendente, iniciarEnvio] = useTransition();
 
-  const [descricao, setDescricao] = useState("");
-  const [natureza, setNatureza] = useState<"DESPESA" | "RECEITA">("DESPESA");
-  const [valor, setValor] = useState("");
-  const [dataEvento, setDataEvento] = useState(dataPadrao);
-  const [categoriaId, setCategoriaId] = useState("");
-  const [usuarioId, setUsuarioId] = useState(usuarios[0]?.id ?? "");
-  const [meioPagamentoId, setMeioPagamentoId] = useState(meios[0]?.id ?? "");
+  const gravado = modo.edicao?.lancamento;
+  const parcela = gravado?.parcela ?? null;
+
+  const [descricao, setDescricao] = useState(gravado?.descricao ?? "");
+  const [natureza, setNatureza] = useState<"DESPESA" | "RECEITA">(gravado?.natureza ?? "DESPESA");
+  const [valor, setValor] = useState(
+    gravado === undefined ? "" : formatarValorParaCampo(gravado.valorCentavos),
+  );
+  const [dataEvento, setDataEvento] = useState(
+    modo.edicao === undefined ? modo.dataPadrao : modo.edicao.lancamento.dataEvento,
+  );
+  const [categoriaId, setCategoriaId] = useState(gravado?.categoria?.id ?? "");
+  const [usuarioId, setUsuarioId] = useState(gravado?.usuarioId ?? usuarios[0]?.id ?? "");
+  const [meioPagamentoId, setMeioPagamentoId] = useState(gravado?.meio.id ?? meios[0]?.id ?? "");
 
   /*
    * A caixa e a marca de que a pessoa já a tocou. Enquanto ela não tocou, o
-   * meio de pagamento manda; depois, a escolha dela manda.
+   * meio de pagamento manda; depois, a escolha dela manda. Na edição, o que
+   * está gravado já é a escolha: trocar o cartão não pode desmarcar um pago.
    */
-  const [jaPago, setJaPago] = useState(() => jaPagoPorPadrao(meios[0]?.geraFatura ?? false));
-  const [jaPagoTocado, setJaPagoTocado] = useState(false);
+  const [jaPago, setJaPago] = useState(
+    () => gravado?.pago ?? jaPagoPorPadrao(meios[0]?.geraFatura ?? false),
+  );
+  const [jaPagoTocado, setJaPagoTocado] = useState(gravado !== undefined);
 
-  const [listaCategorias, setListaCategorias] = useState(categorias);
+  const [listaCategorias, setListaCategorias] = useState(() =>
+    comAAtual(categorias, gravado?.categoria, "arquivada"),
+  );
   const [nomeCategoria, setNomeCategoria] = useState("");
 
-  const [listaMeios, setListaMeios] = useState<ReadonlyArray<OpcaoDeMeio>>(meios);
+  const [listaMeios, setListaMeios] = useState<ReadonlyArray<OpcaoDeMeio>>(() =>
+    comAAtual(meios, gravado?.meio, "arquivado"),
+  );
 
   const [campos, setCampos] = useState<Campos>({});
   const [erroGeral, setErroGeral] = useState("");
-  const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
+  const [confirmacao, setConfirmacao] = useState("");
+  /* Na edição a confirmação recebe o foco, como a do fixo: o botão que a pessoa
+     acionou se desligou enquanto gravava, e o foco cairia fora do formulário. */
+  const refDaConfirmacao = useRef<HTMLParagraphElement>(null);
+  const editando = gravado !== undefined;
+
+  useEffect(() => {
+    if (editando && confirmacao !== "") {
+      refDaConfirmacao.current?.focus();
+    }
+  }, [editando, confirmacao]);
 
   const valorEmCentavos = parseBRL(valor);
   const meioEscolhido = listaMeios.find((m) => m.id === meioPagamentoId);
@@ -168,18 +234,39 @@ export function FormLancamentoAvulso({
     return resultado.success ? null : (resultado.error?.issues[0]?.message ?? "Dado inválido.");
   }
 
+  // O cliente valida para dar retorno imediato; o servidor revalida, porque
+  // quem manda é o servidor (AUTH-02, AC 4).
+  function aprovado(local: {
+    success: boolean;
+    error?: { issues: ReadonlyArray<{ path: PropertyKey[]; message: string }> };
+  }): boolean {
+    const encontrados: Campos = {};
+    for (const issue of local.error?.issues ?? []) {
+      encontrados[issue.path.join(".")] ??= issue.message;
+    }
+    setCampos(encontrados);
+    return local.success;
+  }
+
+  function mostrarRecusa(erro: {
+    readonly mensagem: string;
+    readonly campos?: Record<string, string>;
+  }): void {
+    setCampos(erro.campos ?? {});
+    setErroGeral(erro.campos ? "" : erro.mensagem);
+  }
+
   function enviarFormulario(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setErroGeral("");
-    setConfirmacao(null);
+    setConfirmacao("");
 
-    const payload = {
+    const comuns = {
       descricao,
       natureza,
       // Texto que não é valor em reais entra como zero, e o schema o rejeita
       // com a mensagem de campo, em vez de um `NaN` que viraria erro de tipo.
       valorCentavos: valorEmCentavos.ok ? valorEmCentavos.value : 0,
-      competencia,
       dataEvento,
       categoriaId: categoriaId === "" ? null : categoriaId,
       usuarioId,
@@ -187,32 +274,43 @@ export function FormLancamentoAvulso({
       jaPago,
     };
 
-    // O cliente valida para dar retorno imediato; o servidor revalida, porque
-    // quem manda é o servidor (AUTH-02, AC 4).
-    const local = entradaLancamentoAvulsoSchema.safeParse(payload);
-    if (!local.success) {
-      const encontrados: Campos = {};
-      for (const issue of local.error.issues) {
-        const campo = issue.path.join(".");
-        encontrados[campo] ??= issue.message;
+    if (modo.edicao !== undefined) {
+      const { lancamento, editar } = modo.edicao;
+      const payload = { ...comuns, lancamentoId: lancamento.lancamentoId };
+      if (!aprovado(entradaEdicaoDeLancamentoSchema.safeParse(payload))) {
+        return;
       }
-      setCampos(encontrados);
+      iniciarEnvio(async () => {
+        const resposta = await editar(payload);
+        if (!resposta.ok) {
+          mostrarRecusa(resposta.erro);
+          return;
+        }
+        /* Os campos ficam como estão: agora são o que está gravado. */
+        setConfirmacao(
+          resposta.data.mudou ? "Alterações salvas." : "Nada mudou: já estava tudo assim.",
+        );
+        router.refresh();
+      });
       return;
     }
-    setCampos({});
+
+    const { competencia, enviar } = modo;
+    const payload = { ...comuns, competencia };
+    if (!aprovado(entradaLancamentoAvulsoSchema.safeParse(payload))) {
+      return;
+    }
 
     iniciarEnvio(async () => {
       const resposta = await enviar(payload);
       if (!resposta.ok) {
-        setCampos(resposta.erro.campos ?? {});
-        setErroGeral(resposta.erro.campos ? "" : resposta.erro.mensagem);
+        mostrarRecusa(resposta.erro);
         return;
       }
-      setConfirmacao({
-        descricao: resposta.data.descricao,
-        valor: formatarBRL(resposta.data.valorCentavos),
-        natureza: resposta.data.natureza,
-      });
+      const { data } = resposta;
+      setConfirmacao(
+        `${data.natureza === "RECEITA" ? "Entrada" : "Gasto"} ${data.descricao} de ${formatarBRL(data.valorCentavos)} gravado.`,
+      );
       setDescricao("");
       setValor("");
       router.refresh();
@@ -243,6 +341,8 @@ export function FormLancamentoAvulso({
   const erroDescricao = erroDe("descricao");
   const erroValor = erroDe("valorCentavos");
   const erroMeio = erroDe("meioPagamentoId");
+  const erroCategoria = erroDe("categoriaId");
+  const erroData = erroDe("dataEvento");
 
   const rotuloDaCaixa = natureza === "RECEITA" ? "Já caiu na conta" : "Já saiu da conta";
 
@@ -253,31 +353,33 @@ export function FormLancamentoAvulso({
          aba já diz qual dos dois formulários é. Três níveis dizendo quase a
          mesma coisa é o leitor de tela anunciando redundância. O nome acessível
          fica, porque é o que distingue este formulário do outro na mesma tela. */
-      aria-label="Lançamento avulso"
+      aria-label={editando ? "Editar lançamento" : "Lançamento avulso"}
       className="@container flex w-full flex-col gap-5"
     >
-      <fieldset className="flex flex-col gap-2">
-        <legend className={ROTULO_CLASSE}>O que é</legend>
-        <div className="flex flex-wrap gap-4">
-          {(
-            [
-              ["DESPESA", "Um dinheiro que sai"],
-              ["RECEITA", "Um dinheiro que entra"],
-            ] as const
-          ).map(([valorOpcao, rotulo]) => (
-            <label key={valorOpcao} className="flex items-center gap-2 text-[15px] text-ink">
-              <input
-                type="radio"
-                name={`${id}-natureza`}
-                value={valorOpcao}
-                checked={natureza === valorOpcao}
-                onChange={() => trocarNatureza(valorOpcao)}
-              />
-              {rotulo}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {parcela === null ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className={ROTULO_CLASSE}>O que é</legend>
+          <div className="flex flex-wrap gap-4">
+            {(
+              [
+                ["DESPESA", "Um dinheiro que sai"],
+                ["RECEITA", "Um dinheiro que entra"],
+              ] as const
+            ).map(([valorOpcao, rotulo]) => (
+              <label key={valorOpcao} className="flex items-center gap-2 text-[15px] text-ink">
+                <input
+                  type="radio"
+                  name={`${id}-natureza`}
+                  value={valorOpcao}
+                  checked={natureza === valorOpcao}
+                  onChange={() => trocarNatureza(valorOpcao)}
+                />
+                {rotulo}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
 
       <div className="flex flex-col gap-1">
         <label className={ROTULO_CLASSE} htmlFor={`${id}-descricao`}>
@@ -295,7 +397,9 @@ export function FormLancamentoAvulso({
 
       <div className="flex flex-col gap-1">
         <label className={ROTULO_CLASSE} htmlFor={`${id}-valor`}>
-          Valor (R$)
+          {parcela === null
+            ? "Valor (R$)"
+            : `Valor da parcela ${parcela.numero}/${parcela.total} (R$)`}
         </label>
         <input
           id={`${id}-valor`}
@@ -392,6 +496,7 @@ export function FormLancamentoAvulso({
             className={CONTROLE_CLASSE}
             value={categoriaId}
             onChange={(e) => setCategoriaId(e.target.value)}
+            {...erroCategoria.props}
           >
             <option value="">Sem categoria</option>
             {listaCategorias.map((categoria) => (
@@ -400,6 +505,7 @@ export function FormLancamentoAvulso({
               </option>
             ))}
           </select>
+          {erroCategoria.no}
         </CadastroInline>
       </div>
 
@@ -431,28 +537,39 @@ export function FormLancamentoAvulso({
             type="date"
             value={dataEvento}
             onChange={(e) => setDataEvento(e.target.value)}
+            {...erroData.props}
           />
+          {erroData.no}
+          {modo.edicao === undefined ? null : (
+            <p className="text-[14px] text-ink-muted">
+              Muda só a data: o lançamento continua em {modo.edicao.rotuloDaCompetencia}.
+            </p>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-center gap-2.5 text-[15px] text-ink">
-          <input
-            type="checkbox"
-            checked={jaPago}
-            onChange={(e) => {
-              setJaPago(e.target.checked);
-              setJaPagoTocado(true);
-            }}
-          />
-          {rotuloDaCaixa}
-        </label>
-        <p className="text-[14px] text-ink-muted">
-          {meioEscolhido?.geraFatura === true
-            ? "Compra no cartão só sai da conta quando a fatura é paga, então a marca vem desligada."
-            : "Dinheiro em conta se move na hora, então a marca já vem ligada. Desmarque se ainda não aconteceu."}
-        </p>
-      </div>
+      {parcela === null ? (
+        <div className="flex flex-col gap-1.5">
+          <label className="flex items-center gap-2.5 text-[15px] text-ink">
+            <input
+              type="checkbox"
+              checked={jaPago}
+              onChange={(e) => {
+                setJaPago(e.target.checked);
+                setJaPagoTocado(true);
+              }}
+            />
+            {rotuloDaCaixa}
+          </label>
+          {editando ? null : (
+            <p className="text-[14px] text-ink-muted">
+              {meioEscolhido?.geraFatura === true
+                ? "Compra no cartão só sai da conta quando a fatura é paga, então a marca vem desligada."
+                : "Dinheiro em conta se move na hora, então a marca já vem ligada. Desmarque se ainda não aconteceu."}
+            </p>
+          )}
+        </div>
+      ) : null}
 
       {erroGeral === "" ? null : (
         <p role="alert" className={`${ERRO_CLASSE} rounded-lg border border-negativo px-4 py-3`}>
@@ -466,14 +583,15 @@ export function FormLancamentoAvulso({
         </p>
       )}
 
-      {confirmacao === null ? null : (
+      {confirmacao === "" ? null : (
         <p
+          ref={refDaConfirmacao}
+          tabIndex={-1}
           role="status"
           className="flex items-center gap-2 rounded-lg border border-line bg-surface-soft px-4 py-3 text-[15px] font-medium text-positivo"
         >
           <CheckCircleIcon size={18} weight="fill" aria-hidden="true" className="shrink-0" />
-          {confirmacao.natureza === "RECEITA" ? "Entrada" : "Gasto"} {confirmacao.descricao} de{" "}
-          {confirmacao.valor} gravado.
+          {confirmacao}
         </p>
       )}
 
@@ -483,7 +601,7 @@ export function FormLancamentoAvulso({
         aria-busy={pendente}
         className="inline-flex min-h-14 items-center justify-center rounded-pill bg-primary px-8 text-[16px] font-semibold text-on-primary transition-[transform,background-color] duration-200 hover:bg-primary-ativo active:scale-[0.97] disabled:pointer-events-none disabled:bg-primary-inativo"
       >
-        {pendente ? "Gravando…" : "Cadastrar lançamento"}
+        {pendente ? "Gravando…" : editando ? "Salvar alterações" : "Cadastrar lançamento"}
       </button>
     </form>
   );
