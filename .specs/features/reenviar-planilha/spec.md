@@ -273,13 +273,13 @@ situações na conferência, gravar e encontrar outubro atualizado e novembro ig
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| REEN-01 | P1: Escolher um mês já importado | T1 a T8 | In Tasks |
-| REEN-02 | P1: Fixos e entradas fixas | T1 a T8 | In Tasks |
-| REEN-03 | P1: Compras parceladas | T1 a T8 | In Tasks |
-| REEN-04 | P1: Gastos do mês e entradas avulsas | T1 a T8 | In Tasks |
-| REEN-05 | P1: Pago e feito à mão | T1 a T8 | In Tasks |
-| REEN-06 | P1: Gravar com segurança | T1 a T8 | In Tasks |
-| REEN-07 | P1: Conferir antes de gravar | T1 a T8 | In Tasks |
+| REEN-01 | P1: Escolher um mês já importado | T1 a T8 | Implemented |
+| REEN-02 | P1: Fixos e entradas fixas | T1 a T8 | Implemented |
+| REEN-03 | P1: Compras parceladas | T1 a T8 | Implemented |
+| REEN-04 | P1: Gastos do mês e entradas avulsas | T1 a T8 | Implemented |
+| REEN-05 | P1: Pago e feito à mão | T1 a T8 | Implemented |
+| REEN-06 | P1: Gravar com segurança | T1 a T8 | Implemented |
+| REEN-07 | P1: Conferir antes de gravar | T1 a T8 | Implemented |
 
 **Coverage:** 7 total, 7 mapped to tasks, 0 unmapped.
 

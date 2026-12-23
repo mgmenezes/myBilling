@@ -156,7 +156,7 @@ T5 → T6 → T7 → T8
 
 **Done when**:
 
-- [ ] Outubro atualizado e novembro igual, pela tela
+- [x] Outubro atualizado e novembro igual, pela tela
 
 **Tests**: e2e
 **Gate**: build

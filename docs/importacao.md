@@ -80,7 +80,8 @@ Entre em `http://localhost:3000` pelo Google, como de costume, e importe as trê
 
 **Outubro, depois novembro, depois dezembro.** A primeira importação aceita qualquer mês; as
 seguintes, só o mês seguinte ao último importado. Fora de ordem, o app recusa dizendo qual é o
-esperado: "As abas entram em sequência. A próxima é Novembro de 2026." A ordem é obrigatória
+esperado: "As abas entram em sequência. A próxima é Novembro de 2026. Um mês já importado pode ser
+reenviado." A ordem é obrigatória
 porque o reajuste e o reconhecimento de cada aba comparam com a aba anterior.
 
 Cada importação tem até quatro telas:
@@ -105,6 +106,23 @@ Cada importação tem até quatro telas:
 
 O meio cadastrado no passo 2 é gravado na hora, fora da importação. Se você desistir no meio, ele
 continua cadastrado. É inofensivo.
+
+---
+
+## Reenviar um mês já importado
+
+Se a planilha de um mês mudou depois da importação, envie-a de novo: abra "Importar planilha", solte
+o CSV e escolha o mês. O app avisa que ele já foi importado, e a conferência passa a se chamar
+"Atualização de \<mês\>". Só a diferença é gravada, e enviar o mesmo arquivo duas vezes não muda nada.
+
+- **O mês é o do pagamento.** Os gastos de dezembro que você paga em janeiro entram em janeiro.
+- **Sai do mês** o que veio da planilha anterior e não está na nova. A lista "Sai de \<mês\>" mostra
+  tudo antes de gravar. Numa compra parcelada saem também as parcelas seguintes não pagas.
+- **Fica no mês** o que já está pago e o que você lançou no Jano, mesmo fora da planilha.
+- **Fixos** novos, alterados ou retirados valem só no mês reenviado. No último mês importado, valem
+  dali em diante.
+- **Compras novas** entram com as parcelas dos meses seguintes.
+- **O próximo mês esperado não muda.**
 
 ---
 

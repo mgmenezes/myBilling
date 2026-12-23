@@ -416,28 +416,46 @@
 - **Date**: 2026-11-02
 - **Status**: active
 
+### AD-029
+- **Decision**: Um mês já importado aceita a planilha de novo (**reenvio**). O plano compara a aba com
+  o que o mês tem no banco e grava só a diferença. O que veio de planilha fica igual à aba nova; o que
+  está pago ou foi feito à mão nunca sai. Havendo mês importado depois, fixo novo, alterado ou
+  retirado vale **só no mês reenviado**; no último mês, vale dali em diante, como na importação.
+  Compra nova cria as parcelas seguintes, e compra que saiu da planilha perde a parcela do mês e as
+  seguintes não pagas. A origem de fixo e compra fica em tabela própria, `importacao_origem`.
+- **Rationale**: pedido do dono em 2026-12-23 (atualizar a planilha de um mês antigo sem esperar o
+  próximo esperado); as quatro respostas dele e as seis decisões aprovadas estão na spec. Tabela
+  própria, e não coluna em `recorrencia` e `compra_parcelada`, porque a Vercel publica o código antes
+  de o CI aplicar a migration: com a coluna, o app inteiro falharia nesse intervalo; com a tabela, só
+  a importação depende dela. Fixo fora de um mês é ocorrência cancelada, porque a unicidade
+  `(recorrência, competência)` inclui a cancelada e a materialização não a recria.
+- **Alternatives**: apagar o mês e importar de novo (perderia pagamentos e lançamentos à mão);
+  aplicar a mudança de fixo a todos os meses seguintes; coluna de origem nas duas tabelas.
+- **Trade-offs**: a origem dos fixos importados antes desta fatia não estava gravada e foi inferida na
+  migration (vencimento no dia 1 e início num mês importado). Um fixo feito à mão que case com as duas
+  condições conta como de planilha.
+- **Scope**: `src/domain/importacao/planejar-reenvio.ts`, `src/application/importacao/`,
+  `src/components/importacao/`, `drizzle/0005_origem_da_planilha.sql`. Muda IMP-02 AC 5 e 7. Spec em
+  `.specs/features/reenviar-planilha/`.
+- **Date**: 2026-12-23
+- **Status**: active
+
 ---
 
 ## Handoff
 
-- **Feature**: `renomear-jano` (AD-028). Branch `feat/renomear-jano`, worktree
-  `.worktrees/renomear-jano`, rebaseada em 2026-11-02 sobre a `main` em `dbaa672`. Spec e tasks em
-  `.specs/features/renomear-jano/`.
-- **O que é**: o app passa a se chamar Jano em tudo o que se lê, e o login abre pelo herói da landing.
-  Os identificadores técnicos continuam `mybilling`.
-- **Completed**: spec, T1 a T4, rodada 1 FAIL, F1 a F3, rodada 2 PASS. No rebase, a decisão passou de
-  AD-027 a AD-028 e as lições desta fatia de L-078 e L-079 a L-081 e L-082, porque a `main` já usava
-  os números.
-- **Na `main`**: a fatia `excluir-compra` (AD-027) está concluída e verificada (PASS na rodada 2,
-  `dbaa672`), já no GitHub.
-- **In-progress**: nenhum.
-- **Next step**: (1) merge na `main` e `git push`, com autorização separada do dono; (2) a Vercel do
-  app republica sozinha a cada push na `main`; (3) o domínio do app mudou para
-  `janofinancas.vercel.app`: o cliente OAuth do Google precisa da origem e da URI de callback novas
-  (`docs/deploy.md`, passo 3).
+- **Feature**: `reenviar-planilha` (AD-029). Branch `feat/reenviar-planilha`, worktree
+  `.worktrees/reenviar-planilha`, a partir da `main` em `fde68b6`. Spec, design e tasks em
+  `.specs/features/reenviar-planilha/`.
+- **O que é**: um mês já importado aceita a planilha de novo, e só a diferença entra.
+- **Completed**: T1 a T8.
+- **In-progress**: verificação independente (`validation.md`).
+- **Next step**: (1) merge na `main` e `git push`, já autorizados pelo dono em 2026-12-23; (2) conferir
+  no CI a migration `0005`: até ela rodar, só a importação falha, sem gravar nada; (3) ajustar a barra
+  do mês no celular, pedida pelo dono em 2026-12-23 (a pílula quebra em duas linhas).
 - **Blockers**: nenhum.
 - **Uncommitted files**: só `next-env.d.ts`, que o `next dev` regrava.
-- **Branch**: `feat/renomear-jano`.
-- **Observação**: rodar e2e e integração com `DATABASE_URL_TEST=.../mybilling_test_jano` quando outra
-  sessão estiver usando o `mybilling_test`.
+- **Branch**: `feat/reenviar-planilha`.
+- **Observação**: rodar e2e e integração com `DATABASE_URL_TEST` próprio quando outra sessão estiver
+  usando o `mybilling_test`.
 - **Contexto completo de retomada**: `.specs/HANDOFF.md`.
