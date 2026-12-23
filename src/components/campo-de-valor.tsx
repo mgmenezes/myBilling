@@ -1,0 +1,113 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { type Cents, parseBRL } from "@/domain";
+import type { ResultadoAction } from "@/lib/erros";
+
+/**
+ * O campo que abre na célula do valor, em Lançamentos: o da confirmação do
+ * fixo (FIXO-04) e o da correção de avulso e parcela (EDV-02).
+ *
+ * Enter grava e Escape desiste. A recusa, daqui ou do servidor, aparece embaixo
+ * e o campo continua aberto com o que foi digitado. Quem o monta decide o que
+ * o sucesso e a desistência fazem: os dois chamam `fechar`.
+ */
+export function CampoDeValor({
+  id,
+  rotulo,
+  inicial = "",
+  marcador,
+  acao,
+  apoio,
+  gravar,
+  fechar,
+}: {
+  readonly id: string;
+  readonly rotulo: string;
+  /** O texto com que o campo abre, no formato que `parseBRL` lê. */
+  readonly inicial?: string;
+  readonly marcador?: string;
+  /** O texto do botão que grava. */
+  readonly acao: string;
+  /** Uma linha embaixo do campo, ligada a ele por `aria-describedby`. */
+  readonly apoio?: string;
+  readonly gravar: (valor: Cents) => Promise<ResultadoAction<unknown>>;
+  readonly fechar: () => void;
+}) {
+  const [valor, setValor] = useState(inicial);
+  const [erro, setErro] = useState("");
+  const [pendente, iniciar] = useTransition();
+
+  function submeter() {
+    const centavos = parseBRL(valor);
+    if (!centavos.ok) {
+      setErro("Informe um valor maior que zero.");
+      return;
+    }
+    setErro("");
+    iniciar(async () => {
+      const resposta = await gravar(centavos.value);
+      if (!resposta.ok) {
+        setErro(resposta.erro.mensagem);
+        return;
+      }
+      fechar();
+    });
+  }
+
+  return (
+    <span className="flex flex-col items-start gap-1 md:items-end">
+      <label className="sr-only" htmlFor={id}>
+        {rotulo}
+      </label>
+      <input
+        id={id}
+        className="w-32 rounded-md border border-line bg-surface px-2 py-1 text-[15px] text-ink"
+        inputMode="decimal"
+        value={valor}
+        aria-describedby={apoio === undefined ? undefined : `${id}-apoio`}
+        onChange={(e) => setValor(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        placeholder={marcador}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submeter();
+          }
+          if (e.key === "Escape") {
+            fechar();
+          }
+        }}
+        // biome-ignore lint/a11y/noAutofocus: o campo nasce de um clique explícito no valor, e não na carga da página — não mover o foco obrigaria a procurar com o mouse o campo que se acabou de abrir.
+        autoFocus
+      />
+      {apoio === undefined ? null : (
+        <span id={`${id}-apoio`} className="text-[12px] text-ink-muted">
+          {apoio}
+        </span>
+      )}
+      <span className="flex gap-2">
+        <button
+          type="button"
+          onClick={submeter}
+          disabled={pendente}
+          className="text-[13px] font-semibold text-primary-texto hover:underline disabled:opacity-60"
+        >
+          {pendente ? "Gravando…" : acao}
+        </button>
+        <button
+          type="button"
+          onClick={fechar}
+          className="text-[13px] font-semibold text-ink-muted hover:text-ink"
+        >
+          Cancelar
+        </button>
+      </span>
+      {erro === "" ? null : (
+        <span role="alert" className="text-[12px] font-medium text-negativo">
+          {erro}
+        </span>
+      )}
+    </span>
+  );
+}

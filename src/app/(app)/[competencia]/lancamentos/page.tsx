@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { excluirCompraDestaParcela } from "@/app/actions/compras";
-import { cancelarLancamento, trocarCategoria } from "@/app/actions/lancamentos";
+import { cancelarLancamento, editarValor, trocarCategoria } from "@/app/actions/lancamentos";
 import { alternarPagamento, confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
 import {
   contarFiltrosAtivos,
@@ -253,6 +253,7 @@ export default async function PaginaDeLancamentos({
             competenciaCorrente={corrente.value}
             alternarPagamento={alternarPagamento}
             confirmarValor={confirmarValorDaOcorrencia}
+            editarValor={editarValor}
             excluir={cancelarLancamento}
             excluirCompra={excluirCompraDestaParcela}
             trocarCategoria={trocarCategoria}

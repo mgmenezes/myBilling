@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import type { confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
-import { parseBRL } from "@/domain";
+import { CampoDeValor } from "./campo-de-valor";
 
 /**
  * O valor de uma ocorrência de gasto fixo, que pode ser confirmado.
@@ -37,27 +37,6 @@ export function ValorConfirmavel({
   readonly confirmar: typeof confirmarValorDaOcorrencia;
 }) {
   const [aberto, setAberto] = useState(false);
-  const [valor, setValor] = useState("");
-  const [erro, setErro] = useState("");
-  const [pendente, iniciar] = useTransition();
-
-  function submeter() {
-    const centavos = parseBRL(valor);
-    if (!centavos.ok) {
-      setErro("Informe um valor maior que zero.");
-      return;
-    }
-    setErro("");
-    iniciar(async () => {
-      const resposta = await confirmar(lancamentoId, centavos.value);
-      if (!resposta.ok) {
-        setErro(resposta.erro.mensagem);
-        return;
-      }
-      setAberto(false);
-      setValor("");
-    });
-  }
 
   if (!aberto) {
     return (
@@ -89,51 +68,13 @@ export function ValorConfirmavel({
   }
 
   return (
-    <span className="flex flex-col items-start gap-1 md:items-end">
-      <label className="sr-only" htmlFor={`confirmar-${lancamentoId}`}>
-        Valor real de {descricao}
-      </label>
-      <input
-        id={`confirmar-${lancamentoId}`}
-        className="w-32 rounded-md border border-line bg-surface px-2 py-1 text-[15px] text-ink"
-        inputMode="decimal"
-        value={valor}
-        onChange={(e) => setValor(e.target.value)}
-        placeholder={previstoFormatado}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            submeter();
-          }
-          if (e.key === "Escape") {
-            setAberto(false);
-          }
-        }}
-        // biome-ignore lint/a11y/noAutofocus: o campo nasce de um clique explícito no valor, e não na carga da página — não mover o foco obrigaria a procurar com o mouse o campo que se acabou de abrir.
-        autoFocus
-      />
-      <span className="flex gap-2">
-        <button
-          type="button"
-          onClick={submeter}
-          disabled={pendente}
-          className="text-[13px] font-semibold text-primary-texto hover:underline disabled:opacity-60"
-        >
-          {pendente ? "Gravando…" : "Confirmar"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setAberto(false)}
-          className="text-[13px] font-semibold text-ink-muted hover:text-ink"
-        >
-          Cancelar
-        </button>
-      </span>
-      {erro === "" ? null : (
-        <span role="alert" className="text-[12px] font-medium text-negativo">
-          {erro}
-        </span>
-      )}
-    </span>
+    <CampoDeValor
+      id={`confirmar-${lancamentoId}`}
+      rotulo={`Valor real de ${descricao}`}
+      marcador={previstoFormatado}
+      acao="Confirmar"
+      gravar={(centavos) => confirmar(lancamentoId, centavos)}
+      fechar={() => setAberto(false)}
+    />
   );
 }

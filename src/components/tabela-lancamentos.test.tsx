@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { excluirCompraDestaParcela } from "@/app/actions/compras";
-import type { cancelarLancamento, trocarCategoria } from "@/app/actions/lancamentos";
+import type { cancelarLancamento, editarValor, trocarCategoria } from "@/app/actions/lancamentos";
 import type {
   ExclusaoDaParcela,
   IdentificacaoDeParcela,
@@ -76,6 +76,11 @@ const confirmarOk = vi.fn(async (_id: string, valorCentavos: number) => ({
   ok: true as const,
   data: { valorCentavos },
 }));
+
+const editarOk = vi.fn(async (payload: unknown) => ({
+  ok: true as const,
+  data: payload,
+})) as unknown as typeof editarValor;
 
 const trocarOk = vi.fn(async () => ({
   ok: true as const,
@@ -157,6 +162,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -192,6 +198,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -211,6 +218,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -237,6 +245,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -255,6 +264,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -286,6 +296,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -306,6 +317,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -342,6 +354,7 @@ describe("identificação da parcela (PARC-08, AC 7)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -374,6 +387,7 @@ describe("identificação da parcela (PARC-08, AC 7)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -417,6 +431,7 @@ describe("parcela na linha da descrição (LST-05, DENS-01)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -484,6 +499,7 @@ describe("valores e situação", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -517,6 +533,7 @@ describe("estado vazio (UI-02, AC 6)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -543,6 +560,7 @@ describe("categoria na lista", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -570,6 +588,7 @@ describe("categoria na lista", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -591,6 +610,7 @@ describe("categoria na lista", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -609,6 +629,7 @@ describe("categoria na lista", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -634,6 +655,7 @@ describe("Receita na entrada e seletor no gasto (TRC-01, TRC-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -738,6 +760,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -762,6 +785,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -795,6 +819,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -816,6 +841,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -843,6 +869,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -882,6 +909,7 @@ describe('o "⋯" da parcela exclui desta em diante (EXC-01, EXC-02)', () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompra}
         opcoesDeCategoria={OPCOES}
@@ -1005,6 +1033,7 @@ describe("a situação vencida aparece na linha (VENC-01, AC 6)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -1068,6 +1097,7 @@ describe("os dois controles da linha continuam separados (TOQUE-01)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -1103,6 +1133,7 @@ describe("o vazio do mês oferece a saída (VAZIO-01, ACs 1 e 4)", () => {
           categorias={CATEGORIAS}
           alternarPagamento={alternarOk}
           confirmarValor={confirmarOk}
+          editarValor={editarOk}
           excluir={excluirOk}
           excluirCompra={excluirCompraOk}
           opcoesDeCategoria={OPCOES}
@@ -1191,6 +1222,7 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
         categorias={CATEGORIAS}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
+        editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
         opcoesDeCategoria={OPCOES}
@@ -1363,5 +1395,92 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
         expect(botaoDo(nome).getAttribute("aria-expanded")).toBe("true");
       }
     });
+  });
+});
+
+describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
+  function montar() {
+    render(
+      <TabelaLancamentos
+        competenciaCorrente={MARCO}
+        categorias={CATEGORIAS}
+        alternarPagamento={alternarOk}
+        confirmarValor={confirmarOk}
+        editarValor={editarOk}
+        excluir={excluirOk}
+        excluirCompra={excluirCompraOk}
+        opcoesDeCategoria={OPCOES}
+        trocarCategoria={trocarOk}
+        lancamentos={[
+          item(
+            {
+              id: "p-2",
+              origem: "PARCELA",
+              descricao: "Compra A",
+              compraId: "c1",
+              numeroParcela: 2,
+            },
+            { numero: 2, total: 4, restantes: 2 },
+          ),
+          item({ id: "a-1", descricao: "Avulso no cartão" }, null, "CARTAO"),
+          item({ id: "a-2", descricao: "Gasto do mês" }),
+          item({ id: "a-3", descricao: "Entrada avulsa", natureza: "RECEITA" }),
+          item({
+            id: "f-1",
+            origem: "RECORRENCIA",
+            recorrenciaId: "r1",
+            valorPrevisto: 1000 as Cents,
+            descricao: "Conta fixa",
+          }),
+        ]}
+      />,
+    );
+  }
+
+  const linha = (descricao: string) =>
+    within(screen.getByText(descricao).closest("tr") as HTMLElement);
+
+  it.each(["Compra A", "Avulso no cartão", "Gasto do mês", "Entrada avulsa"])(
+    '%s: o valor é editável, e o "⋯" tem "Editar valor" antes de "Excluir" (ACs 1 e 10)',
+    async (descricao) => {
+      montar();
+      expect(
+        linha(descricao).getByRole("button", {
+          name: new RegExp(`editar o valor de ${descricao}$`),
+        }),
+      ).toBeDefined();
+
+      const gatilho = linha(descricao).getByRole("button", {
+        name: `Mais ações para ${descricao}`,
+      });
+      await userEvent.click(gatilho);
+
+      const menu = document.getElementById(gatilho.getAttribute("aria-controls") ?? "");
+      expect(
+        within(menu as HTMLElement)
+          .getAllByRole("button")
+          .map((acao) => acao.textContent),
+      ).toEqual([`Editar valor, ${descricao}`, `Excluir, ${descricao}`]);
+    },
+  );
+
+  it("a parcela grava pela action que a página passou, com o id dela (ACs 3 e 4)", async () => {
+    montar();
+
+    await userEvent.click(linha("Compra A").getByRole("button", { name: /editar o valor/ }));
+    expect(linha("Compra A").getByText("Muda só a parcela 2/4")).toBeDefined();
+    await userEvent.keyboard("12,34{Enter}");
+
+    expect(editarOk).toHaveBeenCalledExactlyOnceWith({ lancamentoId: "p-2", valorCentavos: 1234 });
+  });
+
+  it('o fixo continua com a confirmação própria e sem "⋯" (AC 12)', () => {
+    montar();
+
+    expect(
+      linha("Conta fixa").getByRole("button", { name: /confirmar o valor de Conta fixa/ }),
+    ).toBeDefined();
+    expect(linha("Conta fixa").queryByRole("button", { name: /editar o valor/ })).toBeNull();
+    expect(linha("Conta fixa").queryByRole("button", { name: /^Mais ações/ })).toBeNull();
   });
 });

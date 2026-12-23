@@ -36,6 +36,7 @@ qualquer valor já lançado sem ter que excluir.
 | Reenvio da planilha depois de editar | Vale a planilha para o mês reenviado | É a regra do reenvio (REEN-03 AC 2, REEN-04 AC 3) | n (decisão do autor) |
 | Parcela de mês ainda não importado, editada, e depois a aba desse mês com outro valor | Diferença acima de R$ 1,00 entra como compra nova | É a tolerância de hoje da importação (IMP-07); mudar o reconhecimento é outra fatia | n (decisão do autor) |
 | Duas pessoas editando a mesma compra ao mesmo tempo | A segunda gravação falha inteira, com erro, se o total não fechar | O assert de conservação já existe no banco | n (decisão do autor) |
+| Entre 768 e uns 870 px a lista já rola na horizontal, com tudo fechado | Fica fora desta fatia | Medido em 2026-12-23: 103 px de sobra em 768 px, antes de abrir o campo | n (decisão do autor) |
 
 **Open questions:** none - all resolved or logged above.
 
@@ -85,7 +86,7 @@ qualquer valor já lançado sem ter que excluir.
 10. WHEN o "⋯" de uma parcela ou de um avulso abre THEN o sistema SHALL oferecer "Editar valor" antes de "Excluir"
 11. WHEN "Editar valor" é acionado THEN o sistema SHALL fechar o menu e abrir o campo do valor daquela linha, com o foco nele
 12. The sistema SHALL manter a ocorrência de fixo como hoje, com "Confirmar" e sem "⋯"
-13. WHILE a largura é de 360 px, com o campo ou o menu aberto, the sistema SHALL não rolar a página na horizontal
+13. WHILE a largura é de 360, 1.024 ou 1.280 px, com o campo ou o menu aberto, the sistema SHALL não rolar a página na horizontal
 
 **Independent Test**: na linha da parcela 2/4, "⋯", "Editar valor", digitar 12,34 e Enter: a linha mostra R$ 12,34, o total do bloco sobe R$ 2,34 e fevereiro continua com R$ 10,00.
 
@@ -102,8 +103,8 @@ qualquer valor já lançado sem ter que excluir.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| EDV-01 | P1: Gravar o valor novo | Execute | Implementing |
-| EDV-02 | P1: Editar na linha | Execute | Implementing |
+| EDV-01 | P1: Gravar o valor novo | Execute | Implemented, à espera do Verifier |
+| EDV-02 | P1: Editar na linha | Execute | Implemented, à espera do Verifier |
 
 **Coverage:** 2 total, 2 mapeados nos passos abaixo, 0 sem mapa.
 

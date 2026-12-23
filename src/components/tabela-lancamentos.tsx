@@ -1,6 +1,7 @@
 import type { excluirCompraDestaParcela as excluirCompraAction } from "@/app/actions/compras";
 import type {
   cancelarLancamento as cancelarAction,
+  editarValor as editarValorAction,
   trocarCategoria as trocarCategoriaAction,
 } from "@/app/actions/lancamentos";
 import type {
@@ -30,6 +31,7 @@ import { restoDaParcela } from "./texto-da-parcela";
 import { Chip } from "./ui";
 import { ValorConfirmavel } from "./valor-confirmavel";
 import { corDaNatureza, ValorDaNatureza } from "./valor-da-natureza";
+import { BotaoEditarValor, ValorEditavel } from "./valor-editavel";
 
 /**
  * Os lançamentos do mês, segmentados em quatro blocos: Entradas, Fixos, Cartão
@@ -132,6 +134,7 @@ export function TabelaLancamentos({
   competenciaCorrente,
   alternarPagamento,
   confirmarValor,
+  editarValor,
   excluir,
   excluirCompra,
   opcoesDeCategoria,
@@ -156,6 +159,8 @@ export function TabelaLancamentos({
   /** A action chega por prop: a tabela não conhece infraestrutura nenhuma. */
   readonly alternarPagamento: typeof alternarPagamentoAction;
   readonly confirmarValor: typeof confirmarValorAction;
+  /** A correção do valor de avulso e parcela, na própria linha (EDV-02). */
+  readonly editarValor: typeof editarValorAction;
   /** O "Excluir" de dois toques do avulso. */
   readonly excluir: typeof cancelarAction;
   /** O "Excluir" da parcela, desta em diante (EXC-01). A ocorrência de fixo não tem nenhum. */
@@ -190,6 +195,7 @@ export function TabelaLancamentos({
         competenciaCorrente={competenciaCorrente}
         alternarPagamento={alternarPagamento}
         confirmarValor={confirmarValor}
+        editarValor={editarValor}
         excluir={excluir}
         excluirCompra={excluirCompra}
         opcoesDeCategoria={opcoesDeCategoria}
@@ -207,6 +213,7 @@ export function TabelaLancamentos({
           competenciaCorrente={competenciaCorrente}
           alternarPagamento={alternarPagamento}
           confirmarValor={confirmarValor}
+          editarValor={editarValor}
           excluir={excluir}
           excluirCompra={excluirCompra}
           opcoesDeCategoria={opcoesDeCategoria}
@@ -244,6 +251,7 @@ function BlocoDeLancamentos({
   competenciaCorrente,
   alternarPagamento,
   confirmarValor,
+  editarValor,
   excluir,
   excluirCompra,
   opcoesDeCategoria,
@@ -259,6 +267,8 @@ function BlocoDeLancamentos({
   readonly competenciaCorrente: Competencia;
   readonly alternarPagamento: typeof alternarPagamentoAction;
   readonly confirmarValor: typeof confirmarValorAction;
+  /** A correção do valor de avulso e parcela, na própria linha (EDV-02). */
+  readonly editarValor: typeof editarValorAction;
   readonly excluir: typeof cancelarAction;
   readonly excluirCompra: typeof excluirCompraAction;
   readonly opcoesDeCategoria: SeletorDeCategoriaProps["categorias"];
@@ -372,32 +382,38 @@ function BlocoDeLancamentos({
                         sai dos meses seguintes antes (EXC-01, EXC-02). A
                         ocorrência de fixo renasce na materialização seguinte e
                         não oferece: ela se encerra em Todo mês. */}
-                      {parcela !== null ? (
+                      {lancamento.origem === "RECORRENCIA" ? null : (
                         <MenuDaLinha descricao={lancamento.descricao}>
-                          <ExcluirParcelas
-                            lancamentoId={lancamento.id}
-                            descricao={lancamento.descricao}
-                            exclusao={parcela.exclusao}
-                            excluir={excluirCompra}
-                          />
+                          <span className="flex flex-col items-start gap-1">
+                            <BotaoEditarValor
+                              lancamentoId={lancamento.id}
+                              descricao={lancamento.descricao}
+                            />
+                            {parcela === null ? (
+                              <BotaoExcluir
+                                lancamentoId={lancamento.id}
+                                descricao={lancamento.descricao}
+                                excluir={excluir}
+                              />
+                            ) : (
+                              <ExcluirParcelas
+                                lancamentoId={lancamento.id}
+                                descricao={lancamento.descricao}
+                                exclusao={parcela.exclusao}
+                                excluir={excluirCompra}
+                              />
+                            )}
+                          </span>
                         </MenuDaLinha>
-                      ) : lancamento.origem === "AVULSO" ? (
-                        <MenuDaLinha descricao={lancamento.descricao}>
-                          <BotaoExcluir
-                            lancamentoId={lancamento.id}
-                            descricao={lancamento.descricao}
-                            excluir={excluir}
-                          />
-                        </MenuDaLinha>
-                      ) : null}
+                      )}
                     </span>
                   </td>
                   <td
                     className={`${CELULA} tabular whitespace-nowrap md:text-right ${corDaNatureza(lancamento.natureza)}`}
                   >
                     {/*
-                    Ocorrência de gasto fixo tem valor confirmável; parcela e
-                    avulso não. `resolverValorEfetivo` ganha aqui o chamador que
+                    Ocorrência de gasto fixo tem valor confirmável; o de parcela
+                    e o de avulso se corrigem (EDV-02). `resolverValorEfetivo` ganha aqui o chamador que
                     faltava desde a fase 3 do MVP — este é o caminho de leitura,
                     que é onde ela pertence: decidir o que exibir e dizer se
                     houve sobrescrita. A adaptação `valor !== previsto` existe
@@ -427,8 +443,17 @@ function BlocoDeLancamentos({
                         }
                         confirmar={confirmarValor}
                       />
-                    ) : (
+                    ) : lancamento.origem === "RECORRENCIA" ? (
                       <ValorDaNatureza natureza={lancamento.natureza} valor={lancamento.valor} />
+                    ) : (
+                      <ValorEditavel
+                        lancamentoId={lancamento.id}
+                        descricao={lancamento.descricao}
+                        natureza={lancamento.natureza}
+                        valor={lancamento.valor}
+                        parcela={parcela}
+                        editar={editarValor}
+                      />
                     )}
                   </td>
                 </tr>
