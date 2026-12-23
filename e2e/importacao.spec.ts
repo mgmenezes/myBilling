@@ -222,7 +222,7 @@ test("depois de outubro, dezembro é recusado nomeando Novembro de 2026 (IMP-02,
   await aberto.getByRole("button", { name: "Continuar" }).click();
 
   await expect(aberto.getByRole("alert")).toHaveText(
-    "As abas entram em sequência. A próxima é Novembro de 2026.",
+    "As abas entram em sequência. A próxima é Novembro de 2026. Um mês já importado pode ser reenviado.",
   );
   await expect(aberto.getByText("Conferência de Dezembro de 2026")).toHaveCount(0);
   const { rows } = await pool.query<{ competencia: string }>(

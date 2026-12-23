@@ -104,7 +104,8 @@ const MENSAGENS: Record<CodigoErroExibivel, string> = {
   PLANILHA_BLOCO_AUSENTE:
     "O arquivo não tem o bloco “{bloco}”. Exporte a aba de um mês da planilha.",
   /* `{competencia}` é composto pela action, por extenso, a partir de `detalhes.esperada`. */
-  IMPORTACAO_FORA_DE_ORDEM: "As abas entram em sequência. A próxima é {competencia}.",
+  IMPORTACAO_FORA_DE_ORDEM:
+    "As abas entram em sequência. A próxima é {competencia}. Um mês já importado pode ser reenviado.",
   IMPORTACAO_BANCO_NAO_VAZIO:
     "Já existem lançamentos no app. Rode o script de limpeza antes da primeira importação.",
   IMPORTACAO_PENDENCIA_ABERTA: "Ainda há meio de pagamento ou entrada sem decisão.",

@@ -128,7 +128,7 @@ T5 → T6 → T7 → T8
 
 **Done when**:
 
-- [ ] Rollback, concorrência e idempotência provados em Postgres real
+- [x] Rollback, concorrência e idempotência provados em Postgres real
 
 **Tests**: integration
 **Gate**: full

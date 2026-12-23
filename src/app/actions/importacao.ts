@@ -110,9 +110,16 @@ export async function importarPlanilha(
       return erroDaImportacao(resultado.error);
     }
 
+    const { tipo, competencia } = resultado.value;
+    if (tipo === "REENVIO") {
+      // Uma compra que entra ou sai alcança todos os meses das parcelas dela,
+      // e a home do ano soma todos (REEN-06 AC 5).
+      revalidatePath("/", "layout");
+      return { ok: true, data: resultado.value };
+    }
+
     // Painel, lista e "Todo mês" da competência importada mostram o conteúdo
     // sem recarga manual (IMP-06 AC 3).
-    const competencia = resultado.value.competencia;
     revalidatePath(`/${competencia}`);
     revalidatePath(`/${competencia}/lancamentos`);
     revalidatePath(`/${competencia}/fixos`);

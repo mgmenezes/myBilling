@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Competencia } from "@/domain";
 import {
   type CadastroBase,
   limparDados,
@@ -29,7 +30,7 @@ process.env.AUTH_GOOGLE_SECRET ??= "client-secret-placeholder";
 process.env.EMAILS_PERMITIDOS = "pessoa-a@example.com,pessoa-b@example.com";
 
 const revalidatePath = vi.fn();
-vi.mock("next/cache", () => ({ revalidatePath: (rota: string) => revalidatePath(rota) }));
+vi.mock("next/cache", () => ({ revalidatePath: (...rota: string[]) => revalidatePath(...rota) }));
 
 let sessaoAtual: { user: { email: string; name: string } } | null = null;
 vi.mock("@/infrastructure/auth/auth", async (original) => ({
@@ -38,9 +39,15 @@ vi.mock("@/infrastructure/auth/auth", async (original) => ({
 }));
 
 const { importarPlanilha, previaDaPlanilha } = await import("./importacao");
-const { criarPool } = await import("@/infrastructure/db/client");
+const { criarPool, db } = await import("@/infrastructure/db/client");
 const { MovimentoRepositoryDrizzle } = await import(
   "@/infrastructure/db/repositories/movimento.repository"
+);
+const { RecorrenciaRepositoryDrizzle } = await import(
+  "@/infrastructure/db/repositories/recorrencia.repository"
+);
+const { materializarRecorrencias } = await import(
+  "@/application/recorrencias/materializar/handler"
 );
 const { ImportacaoRepositoryDrizzle } = await import(
   "@/infrastructure/db/repositories/importacao.repository"
@@ -118,6 +125,7 @@ async function fotografia() {
     "movimento",
     "importacao",
     "importacao_decisao",
+    "importacao_origem",
   ];
   const resultado: Record<string, unknown[]> = {};
   for (const tabela of tabelas) {
@@ -528,7 +536,8 @@ describe("importarPlanilha: outubro → novembro → dezembro (T19, IMP-07)", ()
       ok: false,
       erro: {
         code: "IMPORTACAO_FORA_DE_ORDEM",
-        mensagem: "As abas entram em sequência. A próxima é Novembro de 2026.",
+        mensagem:
+          "As abas entram em sequência. A próxima é Novembro de 2026. Um mês já importado pode ser reenviado.",
       },
     });
     expect(await fotografia()).toEqual(antes);
@@ -606,5 +615,192 @@ describe("importarPlanilha: duas gravações de outubro ao mesmo tempo (T19, IMP
     });
     expect(await contar("importacao")).toBe(1);
     expect(await contar("recorrencia")).toBe(6);
+  });
+});
+
+/** Outubro e novembro gravados pelas actions. */
+async function importarOutubroENovembro() {
+  await importarOutubro();
+  const azul = await criarCartao("Cartão Azul");
+  const novembro = await importarPlanilha(
+    payload("Novembro", "2026-11", {
+      meios: { "cartão azul": azul },
+      entradas: { presente: { classe: "AVULSA", contaId: base.contaId } },
+    }),
+  );
+  if (!novembro.ok) {
+    throw new Error(`novembro recusado: ${novembro.erro.code}`);
+  }
+  await materializarRecorrencias(repositoriosDoBanco(), "2026-10" as Competencia, 1);
+}
+
+function repositoriosDoBanco() {
+  const banco = db();
+  return {
+    recorrencias: new RecorrenciaRepositoryDrizzle(banco),
+    movimentos: new MovimentoRepositoryDrizzle(banco),
+  };
+}
+
+const OUTUBRO_CORRIGIDO: ReadonlyArray<readonly [string, string]> = [
+  // Internet mais cara, Natação no lugar da Academia do Cartão Roxo.
+  [
+    '10/10/2026,Cartão Roxo,Assinaturas,"R$ 100,00"',
+    '10/10/2026,Cartão Roxo,Assinaturas,"R$ 130,00"',
+  ],
+  ["Academia,,FALSE,15/10/2026,Cartão Roxo", "Natação,,FALSE,15/10/2026,Cartão Roxo"],
+  // Sofá com outro valor, Bicicleta no lugar do Óculos.
+  ['Cartão Roxo,Casa,"R$ 210,00"', 'Cartão Roxo,Casa,"R$ 260,00"'],
+  [
+    ',,Óculos,2/5,,20/09/2026,Débito,Saúde,"R$ 80,00"',
+    ',,Bicicleta,1/3,,01/10/2026,Cartão Roxo,Lazer,"R$ 70,00"',
+  ],
+  // Feira com outro valor, Teatro no lugar da Farmácia.
+  ['Feira,19/09/2026,Débito,Mercado,"R$ 87,40"', 'Feira,19/09/2026,Débito,Mercado,"R$ 90,00"'],
+  ["Farmácia,02/10/2026", "Teatro,02/10/2026"],
+];
+
+function outubroCorrigido(): Record<string, unknown> {
+  const conteudo = OUTUBRO_CORRIGIDO.reduce((texto, [de, para]) => {
+    expect(texto).toContain(de);
+    return texto.replace(de, para);
+  }, conteudoDaFixture("Outubro"));
+  return { ...payload("Outubro", "2026-10", { meios: {}, entradas: {} }), conteudo };
+}
+
+async function doMes(competencia: string): Promise<string[]> {
+  const { rows } = await pool.query<{ linha: string }>(
+    `SELECT m.descricao || ' ' || coalesce(m.numero_parcela::text, '-') || ' ' || m.valor_centavos AS linha
+       FROM movimento m WHERE m.competencia = $1 AND m.cancelado_em IS NULL`,
+    [`${competencia}-01`],
+  );
+  return rows.map((r) => r.linha).sort();
+}
+
+describe("reenvio de outubro com novembro importado, em Postgres real (REEN-01 a REEN-06)", () => {
+  it("a prévia vem marcada como reenvio, sem operações, e não grava", async () => {
+    await importarOutubroENovembro();
+    const antes = await fotografia();
+
+    const previa = await previaDaPlanilha(outubroCorrigido());
+
+    expect(previa.ok && previa.data.tipo).toBe("REENVIO");
+    expect(previa.ok && previa.data.competenciaEsperada).toBe("2026-12");
+    expect(previa.ok && previa.data.tipo === "REENVIO" && previa.data.mudancas).toBe(9);
+    expect(previa.ok && "operacoes" in previa.data).toBe(false);
+    expect(previa.ok && JSON.parse(JSON.stringify(previa.data))).toEqual(previa.ok && previa.data);
+    expect(await fotografia()).toEqual(antes);
+  });
+
+  it("outubro fica como a planilha nova e novembro só muda pelas compras", async () => {
+    await importarOutubroENovembro();
+    const novembro = await doMes("2026-11");
+    const outubro = await doMes("2026-10");
+
+    const resultado = await importarPlanilha(outubroCorrigido());
+    await materializarRecorrencias(repositoriosDoBanco(), "2026-10" as Competencia, 1);
+
+    expect(resultado).toEqual({
+      ok: true,
+      data: {
+        tipo: "REENVIO",
+        competencia: "2026-10",
+        proxima: "2026-12",
+        criados: 3,
+        alterados: 3,
+        retirados: 3,
+      },
+    });
+    const trocar = (linhas: string[], trocas: Record<string, string>) =>
+      linhas.map((linha) => trocas[linha] ?? linha).sort();
+    const semUmaAcademia = [...outubro];
+    semUmaAcademia[semUmaAcademia.indexOf("Academia - 12000")] = "Natação - 12000";
+    expect(await doMes("2026-10")).toEqual(
+      trocar(semUmaAcademia, {
+        "Internet - 10000": "Internet - 13000",
+        "Sofá 7 21000": "Sofá 7 26000",
+        "Óculos 2 8000": "Bicicleta 1 7000",
+        "Feira - 8740": "Feira - 9000",
+        "Farmácia - 2510": "Teatro - 2510",
+      }),
+    );
+    expect(await doMes("2026-11")).toEqual(
+      trocar(novembro, { "Óculos 3 8000": "Bicicleta 2 7000" }),
+    );
+  });
+
+  it("toda compra conserva o total depois do reenvio (REEN-03 AC 6)", async () => {
+    await importarOutubroENovembro();
+    await importarPlanilha(outubroCorrigido());
+
+    const { rows } = await pool.query(
+      `SELECT cp.descricao FROM compra_parcelada cp
+         JOIN movimento m ON m.compra_id = cp.id AND m.cancelado_em IS NULL
+        GROUP BY cp.id
+       HAVING cp.valor_amortizado_anterior_centavos + sum(m.valor_centavos) <> cp.valor_total_centavos`,
+    );
+
+    expect(rows).toEqual([]);
+  });
+
+  it("reenviar o mesmo arquivo outra vez não muda nada além da hora do envio (REEN-06 AC 2)", async () => {
+    await importarOutubroENovembro();
+    await importarPlanilha(outubroCorrigido());
+    await materializarRecorrencias(repositoriosDoBanco(), "2026-10" as Competencia, 1);
+    const { importacao: _antes, ...antes } = await fotografia();
+
+    const resultado = await importarPlanilha(outubroCorrigido());
+
+    expect(resultado.ok && resultado.data).toMatchObject({
+      criados: 0,
+      alterados: 0,
+      retirados: 0,
+    });
+    const { importacao: _depois, ...depois } = await fotografia();
+    expect(depois).toEqual(antes);
+    expect(await contar("importacao")).toBe(2);
+  });
+
+  it("dois reenvios ao mesmo tempo: um muda, o outro vê o que ele gravou (REEN-06 AC 3)", async () => {
+    await importarOutubroENovembro();
+
+    const resultados = await Promise.all([
+      importarPlanilha(outubroCorrigido()),
+      importarPlanilha(outubroCorrigido()),
+    ]);
+
+    const contagens = resultados
+      .map((r) => (r.ok && r.data.tipo === "REENVIO" ? [r.data.criados, r.data.retirados] : r))
+      .sort();
+    expect(contagens).toEqual([
+      [0, 0],
+      [3, 3],
+    ]);
+    expect((await doMes("2026-10")).filter((l) => l.startsWith("Teatro"))).toHaveLength(1);
+  });
+
+  it("falha na última escrita desfaz o reenvio inteiro (REEN-06 AC 1)", async () => {
+    await importarOutubroENovembro();
+    const antes = await fotografia();
+    revalidatePath.mockClear();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(ImportacaoRepositoryDrizzle.prototype, "registrarReenvio").mockRejectedValue(
+      new Error("falha injetada no registro do reenvio"),
+    );
+
+    const resultado = await importarPlanilha(outubroCorrigido());
+
+    expect(resultado.ok === false && resultado.erro.code).toBe("ERRO_INESPERADO");
+    expect(await fotografia()).toEqual(antes);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("sucesso revalida o app inteiro, porque a compra alcança outros meses (REEN-06 AC 5)", async () => {
+    await importarOutubroENovembro();
+    revalidatePath.mockClear();
+
+    await importarPlanilha(outubroCorrigido());
+
+    expect(revalidatePath.mock.calls).toEqual([["/", "layout"]]);
   });
 });

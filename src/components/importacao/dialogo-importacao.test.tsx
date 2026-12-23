@@ -240,7 +240,7 @@ describe("DialogoImportacao — recusa da prévia (IMP-02, AC 5)", () => {
   it("mostra a mensagem que nomeia o mês esperado e continua no passo do arquivo", async () => {
     const previa = recusa(
       "IMPORTACAO_FORA_DE_ORDEM",
-      "As abas entram em sequência. A próxima é Novembro de 2026.",
+      "As abas entram em sequência. A próxima é Novembro de 2026. Um mês já importado pode ser reenviado.",
     ) as unknown as Previa;
     montar({ previa, competenciaEsperada: "2026-11" });
     await abrir();
@@ -248,7 +248,7 @@ describe("DialogoImportacao — recusa da prévia (IMP-02, AC 5)", () => {
     await escolherArquivo("Dezembro");
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "As abas entram em sequência. A próxima é Novembro de 2026.",
+      "As abas entram em sequência. A próxima é Novembro de 2026. Um mês já importado pode ser reenviado.",
     );
     expect(screen.getByText("Tudo entra em nome de Pessoa A")).toBeDefined();
     expect(dialogo().open).toBe(true);
@@ -356,7 +356,7 @@ describe("DialogoImportacao — gravar (IMP-08, AC 6 e 8)", () => {
   it("recusa do servidor mantém o diálogo aberto, com a mensagem", async () => {
     const importar = recusa(
       "IMPORTACAO_FORA_DE_ORDEM",
-      "As abas entram em sequência. A próxima é Novembro de 2026.",
+      "As abas entram em sequência. A próxima é Novembro de 2026. Um mês já importado pode ser reenviado.",
     ) as unknown as Importar;
     montar({
       previa: previaOk(previaDe("Outubro", { comDecisoes: false }), previaDe("Outubro")),
@@ -367,7 +367,7 @@ describe("DialogoImportacao — gravar (IMP-08, AC 6 e 8)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Importar 16 lançamentos" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "As abas entram em sequência. A próxima é Novembro de 2026.",
+      "As abas entram em sequência. A próxima é Novembro de 2026. Um mês já importado pode ser reenviado.",
     );
     expect(dialogo().open).toBe(true);
     expect(screen.getByText("Conferência de Outubro de 2026")).toBeDefined();
