@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 87,
+  "next_id": 91,
   "lessons": [
     {
       "id": "L-001",
@@ -1531,6 +1531,78 @@
       ],
       "created": "2026-12-23T14:24:51Z",
       "last_seen": "2026-12-23T14:24:51Z"
+    },
+    {
+      "id": "L-087",
+      "key": "ac_gap::nao consulte por chave vazia um mapa de decisoes lembradas quando o bloco nao tem aquela coluna a chave vazia pode existir",
+      "text": "Não consulte por chave vazia um mapa de decisões lembradas quando o bloco não tem aquela coluna; a chave vazia pode existir.",
+      "signal": "ac_gap",
+      "scope": "dominio,importacao",
+      "status": "candidate",
+      "features": [
+        "reenviar-planilha"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "G1 REEN-05 AC 5 / src/domain/importacao/planejar-reenvio.ts:279 (dominio,importacao)"
+      ],
+      "created": "2026-12-23T14:45:59Z",
+      "last_seen": "2026-12-23T14:45:59Z"
+    },
+    {
+      "id": "L-088",
+      "key": "surviving_mutant::quando a spec define a ordem das passadas de um reconhecimento teste cada par vizinho com um caso em que troca las muda o resultado",
+      "text": "Quando a spec define a ordem das passadas de um reconhecimento, teste cada par vizinho com um caso em que trocá-las muda o resultado.",
+      "signal": "surviving_mutant",
+      "scope": "dominio,testes",
+      "status": "candidate",
+      "features": [
+        "reenviar-planilha"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "R02 e R04 / src/domain/importacao/planejar-reenvio.ts:213 (dominio,testes)"
+      ],
+      "created": "2026-12-23T14:45:59Z",
+      "last_seen": "2026-12-23T14:45:59Z"
+    },
+    {
+      "id": "L-089",
+      "key": "surviving_mutant::ao filtrar por uma lista que junta varios tipos de item teste um caso positivo de cada tipo",
+      "text": "Ao filtrar por uma lista que junta vários tipos de item, teste um caso positivo de cada tipo.",
+      "signal": "surviving_mutant",
+      "scope": "dominio,testes",
+      "status": "candidate",
+      "features": [
+        "reenviar-planilha"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "R10 e R11 / src/domain/importacao/planejar-reenvio.ts:483 (dominio,testes)"
+      ],
+      "created": "2026-12-23T14:45:59Z",
+      "last_seen": "2026-12-23T14:45:59Z"
+    },
+    {
+      "id": "L-090",
+      "key": "spec_precision_gap::quando uma retirada preserva parcelas pagas seguintes defina na spec o que acontece se a compra voltar ou for renomeada",
+      "text": "Quando uma retirada preserva parcelas pagas seguintes, defina na spec o que acontece se a compra voltar ou for renomeada.",
+      "signal": "spec_precision_gap",
+      "scope": "spec,importacao",
+      "status": "candidate",
+      "features": [
+        "reenviar-planilha"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "F5 REEN-03 AC 3 e AC 5 / src/domain/importacao/planejar-reenvio.ts:400 (spec,importacao)"
+      ],
+      "created": "2026-12-23T14:45:59Z",
+      "last_seen": "2026-12-23T14:45:59Z"
     }
   ]
 }

@@ -192,10 +192,11 @@ function reconhecerNoMes(
 type FixoDoMes = FixoGravado & { readonly id: string; readonly valorEmM: Cents };
 
 /**
- * Pareia os fixos em quatro passadas: valor igual e depois qualquer valor, e em
- * cada uma o que está no mês antes do que um reenvio tirou. Numa passada só,
+ * Pareia os fixos em quatro passadas: o que está no mês antes do que um reenvio
+ * tirou, e em cada grupo o de valor igual antes dos demais. Numa passada só,
  * dois fixos homônimos se cruzariam conforme a ordem dos ids, e reenviar o
- * mesmo arquivo trocaria os valores, inclusive o do que já está pago.
+ * mesmo arquivo trocaria os valores, inclusive o do que já está pago. O tirado
+ * só volta quando sobra linha: antes disso o mês ficaria com os dois.
  */
 function reconhecerFixosNoMes(
   linhas: ReadonlyArray<RecorrenciaDaAba>,
@@ -212,8 +213,8 @@ function reconhecerFixosNoMes(
   let novas: ReadonlyArray<DestinoDeRecorrencia<RecorrenciaDaAba>> = [];
   for (const [aceita, cancelada] of [
     [igual, false],
-    [igual, true],
     [qualquer, false],
+    [igual, true],
     [qualquer, true],
   ] as const) {
     const { destinos, encerrar } = reconhecerRecorrencias(
@@ -272,11 +273,13 @@ export function planejarReenvio(entrada: {
   /**
    * O item está na aba, numa linha que não pôde ser lida: tirá-lo por causa de
    * uma célula vazia apagaria um gasto que continua. Um "Tipo" sem meio
-   * conhecido não distingue o meio, e protege todo item de mesmo nome.
+   * conhecido não distingue o meio, e protege todo item de mesmo nome. Entrada
+   * não tem coluna "Tipo": o meio lembrado para o "Tipo" vazio é o dos gastos.
    */
   const temLinhaNaoLida = (bloco: Bloco, descricao: string, meioPagamentoId: string): boolean =>
     aba.naoLidas.some((linha) => {
-      const meio = entrada.decisoes.meios.get(normalizarNome(linha.tipo));
+      const meio =
+        bloco === "ENTRADAS" ? undefined : entrada.decisoes.meios.get(normalizarNome(linha.tipo));
       return (
         linha.bloco === bloco &&
         normalizarNome(linha.nome) === normalizarNome(descricao) &&

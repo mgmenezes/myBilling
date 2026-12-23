@@ -2,6 +2,169 @@
 
 ## Validation: reenviar-planilha — **FAIL** ❌
 
+**Rodada vigente**: 2 (2026-12-23). A rodada 1 fica abaixo como foi escrita, com o veredito da época.
+**Spec**: `.specs/features/reenviar-planilha/spec.md`
+**Intervalo do diff**: `fde68b6..0ef1c3a` (correções: `788635e..0ef1c3a`). O `817fffd`, da barra do
+mês no celular, está fora da spec e fora desta verificação.
+**Verifier**: subagente independente (autor ≠ verificador)
+
+F1, F2, F3, F4 e F6 estão corrigidos, com sonda em Postgres onde o defeito era de banco. O veredito vem
+do que sobrou, que é pequeno: a proteção nova da linha não lida **falha para entrada avulsa** quando
+existe uma decisão gravada para "Tipo" vazio (G1), e **quatro mutantes vivos** quebram cláusulas dos
+edge cases (G2 e G3). G1 é correção de uma linha; G2 e G3 são só teste.
+
+---
+
+# Rodada 2
+
+## Lacunas, em ordem
+
+### G1 (Major, código): entrada avulsa ilegível pode sair do mês
+
+- **Spec**: REEN-05 AC 5 (`spec.md:203-205`): item cuja linha não pôde ser lida fica sem alteração.
+- **Onde**: `src/domain/importacao/planejar-reenvio.ts:279`. `temLinhaNaoLida` procura o meio por
+  `decisoes.meios.get(normalizarNome(linha.tipo))`. No bloco ENTRADAS não há coluna Tipo, então a chave
+  é sempre `""`. Se um gasto de qualquer mês já veio com "Tipo" vazio e foi ligado a um meio no passo 2,
+  a decisão da chave `""` existe e fica lembrada. O meio dela é comparado com a conta da entrada, não
+  bate, e a proteção não vale.
+- **Prova**: no plano e em Postgres, pela action. Entrada avulsa importada, reenvio com o valor dela
+  vazio e a decisão `""` ligada a outro meio: `retirados: 1`, esperado `0`.
+- **Alcance**: raro; só entrada avulsa não paga do mês enviado. Aparece em "Sai de" na conferência.
+- **Correção**: em ENTRADAS, comparar só bloco e nome. Teste: o caso acima em
+  `planejar-reenvio.test.ts`, no grupo da linha que não deu para ler.
+
+### G2 (Major, só teste): a ordem de reconhecimento dos fixos não está presa (R02 e R04 vivos)
+
+- **Spec**: edge case dos fixos homônimos: primeiro os de valor igual e, em cada caso, o que está no
+  mês antes do que um reenvio tirou.
+- **Onde**: as quatro passadas em `src/domain/importacao/planejar-reenvio.ts:213-218`.
+- **Teste que falta**: (a) valor diferente, um fixo ativo e um cancelado: a linha fica com o ativo;
+  (b) um ativo de outro valor e um cancelado de valor igual: a linha fica com o de valor igual.
+  Antes de escrever (b), ver S6 abaixo: a regra pode mudar.
+
+### G3 (Major, só teste): categoria de fixo novo e de compra nova (R10 e R11 vivos)
+
+- **Spec**: edge case de categoria (`spec.md:275`): item novo cria ou reativa a categoria.
+- **Onde**: `chavesNovas`, `src/domain/importacao/planejar-reenvio.ts:483-485`. Só o avulso novo tem
+  teste (`src/application/importacao/gravar-reenvio/handler.test.ts:380`). Sem um dos outros dois
+  termos, o item seria gravado sem categoria, em silêncio.
+- **Teste que falta**: o mesmo caso com fixo novo e com compra nova.
+
+### Não bloqueiam
+
+- **F5 continua, e é mais amplo do que a rodada 1 disse.** Basta **um** reenvio que renomeie ou corrija
+  uma compra cuja parcela do mês não está paga e a do mês seguinte está. A antiga sai, menos a parcela
+  paga; a nova nasce inteira; o mês seguinte fica com duas parcelas da mesma compra. A conferência
+  mostra a que sai e a nova, mas não avisa que a parcela paga fica. Segue a letra de REEN-03 AC 3 e
+  AC 5. Aceitável como limitação declarada, mas **hoje ela não está declarada** na spec, no AD-029 nem
+  em `docs/importacao.md`; só neste arquivo. Lugar certo: edge cases ou Out of Scope do `spec.md`, o
+  trade-off do AD-029 e a seção do reenvio em `docs/importacao.md`, com ciência do dono.
+- **S6, tensão na spec.** Um fixo tirado por reenvio tem o valor da linha, e há um ativo feito à mão,
+  de mesmo nome e meio, com outro valor. A linha reativa o tirado e o mês fica com os dois. É a letra
+  do edge case novo, mas contraria a premissa aprovada de que o fixo feito à mão com o mesmo nome e
+  meio é a mesma coisa. Decisão do dono.
+- **A emenda da spec não está nas premissas.** REEN-05 AC 5, REEN-07 AC 4 e os dois edge cases são
+  padrão do autor. Falta uma linha em "Assumptions" que os marque como a confirmar pelo dono.
+- **R20 (baixo).** `<= 0` no lugar de `= 0` na migration 0006 passa: nenhum teste recusa total negativo.
+- **S10 (conforme a letra).** Uma linha não lida protege todos os homônimos do mesmo meio, não só um.
+- **CHECK do total (teórico).** Restante maior que zero e menor, em centavos, que o número de parcelas
+  ainda seria recusado.
+- **Por leitura, desde a rodada 1.** `MovimentoRepository.cancelar` não exige `pago_em IS NULL`: um
+  pagamento entre a leitura e a gravação seria cancelado. Janela de milissegundos.
+- **Nota do STATE.** Diz que até as migrations rodarem só a importação falha. Excluir uma compra
+  inteira também continua falhando até a 0006.
+
+## A rodada 1, item a item
+
+| Item | Situação | Evidência |
+| --- | --- | --- |
+| F1: tirar compra `1/N` | ✅ Corrigido | `src/app/actions/importacao.integration.test.ts:807`; `src/app/actions/compras.integration.test.ts:422`; `src/application/ports/reenvio.contrato.ts:81`; `src/infrastructure/db/restricoes.integration.test.ts:320`. Sondas I1a e I1b em Postgres; a compra que sai e volta (I11) também |
+| F2: homônimos | ✅ Corrigido; ordem mal coberta (G2) | `src/domain/importacao/planejar-reenvio.test.ts:308` e `:322`. Sonda I2: 12 reenvios seguidos, nada muda depois do primeiro |
+| F3: linha não lida | ⚠️ Corrigido, menos G1 | `src/domain/importacao/planejar-reenvio.test.ts:682`, `:709` e `:718`; `src/application/importacao/gravar-reenvio/handler.test.ts:392`; `src/components/importacao/passo-conferencia-reenvio.test.tsx:143` |
+| F4: fixo pago e à mão | ✅ Corrigido | `src/application/importacao/gravar-reenvio/handler.test.ts:320` e `:336`. Mutantes M27 e M34, vivos na rodada 1, agora morrem |
+| F5: parcela paga e compra que volta | ❌ Não corrigido, por decisão do autor | Ver "Não bloqueiam" |
+| F6: categoria renomeada ou arquivada | ✅ Corrigido; caso positivo parcial (G3) | `src/application/importacao/gravar-reenvio/handler.test.ts:364` e `:380` |
+
+## Critérios tocados pela correção
+
+| Critério | Evidência | Resultado |
+| --- | --- | --- |
+| REEN-02 AC 4: fixo sem linha sai só do mês | `src/domain/importacao/planejar-reenvio.test.ts:251` | ✅ |
+| REEN-02 AC 7: fixo com valor ilegível fica | `src/domain/importacao/planejar-reenvio.test.ts:277` | ✅ |
+| REEN-03 AC 1: homônimas, a igual primeiro | `src/domain/importacao/planejar-reenvio.test.ts:378` | ✅ |
+| REEN-03 AC 5: compra sai do mês em diante | `src/domain/importacao/planejar-reenvio.test.ts:477`; `src/application/importacao/gravar-reenvio/handler.test.ts:488` | ✅ |
+| REEN-05 AC 1 e 2: à mão e pago ficam | `src/domain/importacao/planejar-reenvio.test.ts:627` e `:653` | ✅ |
+| REEN-05 AC 5: linha não lida fica | `src/domain/importacao/planejar-reenvio.test.ts:682` | ❌ G1 |
+| REEN-06 AC 2: reenviar outra vez não muda nada | `src/app/actions/importacao.integration.test.ts:746`; `src/application/importacao/gravar-reenvio/handler.test.ts:140` | ✅ |
+| REEN-07 AC 4: a conferência diz por que fica | `src/components/importacao/passo-conferencia-reenvio.test.tsx:134` e `:143` | ✅ |
+| Edge: fixos homônimos | `src/domain/importacao/planejar-reenvio.test.ts:308` e `:322` | ⚠️ G2 |
+| Edge: categoria | `src/application/importacao/gravar-reenvio/handler.test.ts:364` e `:380` | ⚠️ G3 |
+
+**A emenda da spec é coerente e não afrouxa.** A AC 5 só acrescenta proteção: é exceção às retiradas de
+REEN-02 AC 4, REEN-03 AC 5 e REEN-04 AC 5, na linha da REEN-02 AC 7, que já valia para fixo. Uma linha
+com valor zero também protege; uma linha sem nome não protege nada. Nenhum teste foi apagado, pulado ou
+enfraquecido na correção.
+
+## Migration 0006 sobre banco com dados
+
+Banco criado com 0000 a 0004 e dados sintéticos, depois 0005 e 0006:
+
+- a 0005 marcou como de planilha a compra e o fixo certos, e só eles;
+- a 0006 aplicou sem alterar as compras; aplicar de novo não faz nada;
+- depois dela, total zero é aceito; 2 centavos em 3 parcelas e valor negativo continuam recusados.
+
+A regra está igual em `drizzle/0006_compra_inteira_excluida.sql:2` e `src/infrastructure/db/schema.ts:175`.
+
+## Sensor de discriminação
+
+Mutantes em worktree temporário, já removido. 25 falhas injetadas.
+
+| # | Falha injetada | Resultado |
+| --- | --- | --- |
+| R01 | Cancelado de valor igual antes do ativo de valor igual | Morto |
+| R02 | Cancelado antes do ativo, quando o valor é diferente | **Vivo** (G2) |
+| R03 | Sem as passadas de valor igual | Morto |
+| R04 | Ativo de qualquer valor antes do cancelado de valor igual | **Vivo** (G2) |
+| R05, R06 | Linha não lida sem comparar bloco; sem comparar meio | Mortos |
+| R07 | Tipo desconhecido deixa de proteger | Morto |
+| R08, R14, R15 | Bloco errado para entrada avulsa, compra e fixo | Mortos |
+| R09 | Sem o filtro de categoria | Morto |
+| R10 | Categoria de compra nova não é criada | **Vivo** (G3) |
+| R11 | Categoria de fixo novo não é criada | **Vivo** (G3) |
+| R12, R13 | Linha pareada segue nas passadas; fixo sem par some | Mortos |
+| R16 | Leitura do total recusa zero | Morto |
+| R17, R18 | 0006 sem o zero; CHECK sempre verdadeiro | Mortos |
+| R19 | Texto do motivo na tela | Morto |
+| R20 | `<= 0` na 0006 | **Vivo** (baixo) |
+| M01b, M03, M18, M27, M34 | Falhas da rodada 1 refeitas | Mortos |
+
+**Profundidade**: P0. **Placar do sensor**: 20 mortos, 5 vivos.
+
+## Gate
+
+| Parte | Situação |
+| --- | --- |
+| `tsc --noEmit` | ✅ |
+| `biome check` | ✅ 421 arquivos |
+| Unitários, com cobertura | ✅ 2359 passaram |
+| Integração (Postgres) | ✅ 462 passaram |
+| Pacote do site (`site/simulador.js`) | ✅ Regenerado sem diferença |
+| Build e e2e | Não rodei: o coordenador estava com os dois em execução. O resultado é o dele |
+
+## Para fechar
+
+1. G1: uma linha no domínio e um teste.
+2. G2 e G3: quatro testes, sem tocar em código de produto (salvo decisão sobre S6).
+3. Declarar F5 e a emenda na spec, no AD-029 e em `docs/importacao.md`, e levar F5 e S6 ao dono.
+
+---
+
+# Rodada 1
+
+**Veredito da rodada 1**: FAIL ❌
+
+Os números de linha desta seção são os de `788635e`; a correção deslocou vários deles.
+
 **Data**: 2026-12-23
 **Spec**: `.specs/features/reenviar-planilha/spec.md`
 **Intervalo do diff**: `fde68b6..788635e`

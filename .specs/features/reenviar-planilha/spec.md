@@ -52,8 +52,10 @@ marcas de pago e os lançamentos feitos à mão.
 | Fixo ou compra feito à mão com o mesmo nome e meio de uma linha | É a mesma coisa: recebe o valor da linha em M | É a regra atual de reconhecimento (IMP-07 AC 1, 2 e 7) | y |
 | Origem dos fixos já gravados | Marcado como vindo de planilha se vence no dia 1 e começa num mês importado; os outros contam como feitos à mão | O banco não guardou a origem dos fixos. Na dúvida, contar como feito à mão só faz o fixo ficar | y |
 | Origem das compras já gravadas | Vinda de planilha se `criado_em` é igual ao `importada_em` de uma importação | As duas colunas recebem o instante da mesma transação, então a igualdade é exata | y |
+| Linha da planilha nova que não pôde ser lida | O item correspondente fica como está (REEN-05 AC 5) | Uma célula vazia não pode apagar um gasto; padrão do autor, criado na rodada 1 da verificação | n |
 
-**Open questions:** none. As decisões do autor foram aprovadas pelo dono em 2026-12-23.
+**Open questions:** none. As decisões do autor foram aprovadas pelo dono em 2026-12-23, menos a última
+linha, posterior à aprovação e comunicada na entrega.
 
 ### Cobertura das dimensões de requisito implícito
 
@@ -269,8 +271,11 @@ situações na conferência, gravar e encontrar outubro atualizado e novembro ig
   resultado que produziria com ela materializada
 - WHEN a aba nova tem "Tipo" ou entrada desconhecidos THEN o passo "O que precisa de você" SHALL
   aparecer como na importação comum
-- WHEN há fixos de mesmo nome e meio THEN o sistema SHALL parear primeiro os de valor igual, e em
-  cada caso o que está no mês antes do que um reenvio tirou
+- WHEN há fixos de mesmo nome e meio THEN o sistema SHALL parear primeiro os que estão no mês e só
+  depois os que um reenvio tirou, e em cada grupo os de valor igual antes dos demais
+- WHEN um reenvio renomeia ou corrige uma compra cuja parcela de M não está paga e alguma seguinte
+  está THEN a parcela paga fica na compra antiga e a nova nasce inteira: aquele mês fica com as duas
+  (limitação conhecida; é a soma de REEN-03 AC 3 e AC 5, e a paga se exclui à mão)
 - WHEN a linha já está no mês e a categoria dela foi renomeada ou arquivada no Jano THEN o reenvio
   SHALL não recriá-la nem reativá-la; só item novo cria ou reativa categoria
 - WHEN o arquivo tem linhas em outra ordem e o mesmo conteúdo THEN o reenvio SHALL não alterar nada

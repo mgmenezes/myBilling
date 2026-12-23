@@ -156,7 +156,11 @@ function avulso(
   };
 }
 
-function planejar(blocos: Parameters<typeof aba>[0], estado: Partial<EstadoDoReenvio> = {}) {
+function planejar(
+  blocos: Parameters<typeof aba>[0],
+  estado: Partial<EstadoDoReenvio> = {},
+  decisoes: DecisoesDaImportacao = DECISOES,
+) {
   return planejarReenvio({
     aba: aba(blocos),
     estado: {
@@ -169,7 +173,7 @@ function planejar(blocos: Parameters<typeof aba>[0], estado: Partial<EstadoDoRee
       categorias: [],
       ...estado,
     },
-    decisoes: DECISOES,
+    decisoes,
   });
 }
 
@@ -332,6 +336,46 @@ describe("fixos homônimos (REEN-02 AC 1, REEN-06 AC 2)", () => {
 
     expect(escritas(plano)).toEqual({});
     expect(plano.mudancas).toBe(0);
+  });
+});
+
+describe("fixo no mês e homônimo que um reenvio tirou (REEN-02, edge case)", () => {
+  const planejarComOsDois = (valor: number, tirado: number, noMes: Partial<FixoGravado> = {}) =>
+    planejar(
+      { fixos: [["Academia", valor]] },
+      {
+        fixos: [
+          fixo("r-1", "Academia", tirado, { cancelada: true }),
+          fixo("r-2", "Academia", 1000, noMes),
+        ],
+      },
+    );
+
+  it("com valor diferente dos dois, a linha muda o que está no mês", () => {
+    const plano = planejarComOsDois(1500, 1200);
+
+    expect(escritas(plano)).toEqual({ valoresDoMes: [{ recorrenciaId: "r-2", valor: 1500 }] });
+  });
+
+  it("nem o tirado de valor igual passa à frente: o mês não fica com dois", () => {
+    const plano = planejarComOsDois(1200, 1200, { daPlanilha: false });
+
+    expect(escritas(plano)).toEqual({ valoresDoMes: [{ recorrenciaId: "r-2", valor: 1200 }] });
+    expect(plano.ficam).toEqual([]);
+  });
+
+  it("entre dois tirados, volta o de valor igual", () => {
+    const plano = planejar(
+      { fixos: [["Academia", 1200]] },
+      {
+        fixos: [
+          fixo("r-1", "Academia", 1000, { cancelada: true }),
+          fixo("r-2", "Academia", 1200, { cancelada: true }),
+        ],
+      },
+    );
+
+    expect(escritas(plano)).toEqual({ deVoltaAoMes: [{ recorrenciaId: "r-2", valor: 1200 }] });
   });
 });
 
@@ -712,6 +756,17 @@ describe("linha que não deu para ler (REEN-05 AC 5)", () => {
       { fixos: [fixo("r-1", "Aluguel", 1000)] },
     );
 
+    expect(plano.ficam.map((item) => item.motivo)).toEqual(["LINHA_NAO_LIDA"]);
+  });
+
+  it("a entrada fica mesmo com um meio lembrado para o Tipo vazio dos gastos", () => {
+    const plano = planejar(
+      { naoLidas: [ilegivel("ENTRADAS", "Reembolso", "")] },
+      { avulsos: [avulso("a-1", "Reembolso", 70, { natureza: "RECEITA" })] },
+      { ...DECISOES, meios: new Map([...DECISOES.meios, ["", ROXO]]) },
+    );
+
+    expect(plano.saem).toEqual([]);
     expect(plano.ficam.map((item) => item.motivo)).toEqual(["LINHA_NAO_LIDA"]);
   });
 

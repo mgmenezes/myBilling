@@ -166,12 +166,27 @@ T5 → T6 → T7 → T8
 **What**: compra `1/N` sai inteira (migration `0006`), fixos homônimos sem troca, linha não lida
 protege o item, fixo pago e feito à mão testados até a gravação; categoria só de item novo
 **Where**: `src/domain/importacao/planejar-reenvio.ts`
-**Depends on**: T8
+**Depois de**: T8
 **Requirement**: REEN-02, REEN-03, REEN-05, REEN-06, REEN-07
 
 **Done when**:
 
 - [x] Cada defeito da rodada 1 tem um teste que falhava antes da correção
+
+**Tests**: unit, integration
+**Gate**: full
+
+### F5 a F7: Correções da rodada 2 da verificação
+
+**What**: entrada avulsa ilegível fica mesmo com "Tipo" vazio lembrado; fixo que está no mês antes do
+que um reenvio tirou; testes da categoria de fixo novo e de compra nova e do total negativo
+**Where**: `src/domain/importacao/planejar-reenvio.ts`
+**Depois de**: F1 a F4
+**Requirement**: REEN-02, REEN-05
+
+**Done when**:
+
+- [x] Cada lacuna da rodada 2 tem um teste que falha sem a correção
 
 **Tests**: unit, integration
 **Gate**: full

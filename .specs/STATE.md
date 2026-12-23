@@ -436,7 +436,8 @@
   aplicar a mudança de fixo a todos os meses seguintes; coluna de origem nas duas tabelas.
 - **Trade-offs**: a origem dos fixos importados antes desta fatia não estava gravada e foi inferida na
   migration (vencimento no dia 1 e início num mês importado). Um fixo feito à mão que case com as duas
-  condições conta como de planilha.
+  condições conta como de planilha. Renomear na planilha uma compra com parcela seguinte já paga deixa
+  a paga na compra antiga e outra na nova, no mesmo mês; o app não tem como saber que são a mesma.
 - **Scope**: `src/domain/importacao/planejar-reenvio.ts`, `src/application/importacao/`,
   `src/components/importacao/`, `drizzle/0005_origem_da_planilha.sql`. Muda IMP-02 AC 5 e 7. Spec em
   `.specs/features/reenviar-planilha/`.
@@ -451,11 +452,12 @@
   `.worktrees/reenviar-planilha`, a partir da `main` em `fde68b6`. Spec, design e tasks em
   `.specs/features/reenviar-planilha/`.
 - **O que é**: um mês já importado aceita a planilha de novo, e só a diferença entra.
-- **Completed**: T1 a T8; rodada 1 da verificação FAIL, F1 a F4 corrigidas.
+- **Completed**: T1 a T8; rodadas 1 e 2 da verificação FAIL, lacunas corrigidas.
 - **In-progress**: verificação independente (`validation.md`).
 - **Next step**: (1) merge na `main` e `git push`, já autorizados pelo dono em 2026-12-23; (2) conferir
-  no CI as migrations `0005` e `0006`: até elas rodarem, só a importação falha, sem gravar nada; (3) a barra do
-  mês numa linha só no celular (`fix(mes)`) sobe no mesmo push, também autorizada.
+  no CI as migrations `0005` e `0006`: até elas rodarem, falham sem gravar nada a
+  importação e, como já acontecia, a exclusão de uma compra desde a parcela 1; (3) a barra do mês numa
+  linha só no celular (`fix(mes)`) sobe no mesmo push, também autorizada.
 - **Blockers**: nenhum.
 - **Uncommitted files**: só `next-env.d.ts`, que o `next dev` regrava.
 - **Branch**: `feat/reenviar-planilha`.

@@ -377,14 +377,36 @@ describe("reenvio: categorias", () => {
     expect(fakes.estado.categorias).toEqual(antes);
   });
 
-  it("cria a categoria nova de um gasto novo", async () => {
+  it.each([
+    [
+      "fixo",
+      "Natação",
+      "Academia,,FALSE,15/10/2026,Cartão Roxo,Saúde",
+      "Natação,,FALSE,15/10/2026,Cartão Roxo,Cultura",
+    ],
+    [
+      "compra parcelada",
+      "Violão",
+      ",,Curso,3/3,,01/08/2026,Cartão Verde,Estudo",
+      ",,Violão,1/3,,01/10/2026,Cartão Verde,Cultura",
+    ],
+    [
+      "gasto",
+      "Teatro",
+      "Farmácia,02/10/2026,Cartão Roxo,Saúde",
+      "Teatro,02/10/2026,Cartão Roxo,Cultura",
+    ],
+  ])("cria a categoria nova de um item novo: %s", async (_, nome, de, para) => {
     const fakes = await cenario("Novembro");
 
-    await enviar(fakes, "Outubro", [
-      ["Farmácia,02/10/2026,Cartão Roxo,Saúde", "Teatro,02/10/2026,Cartão Roxo,Cultura"],
-    ]);
+    await enviar(fakes, "Outubro", [[de, para]]);
+    await abrir(fakes, "Outubro");
 
-    expect(fakes.estado.categorias.map((cat) => cat.nome)).toContain("Cultura");
+    const cultura = fakes.estado.categorias.find((cat) => cat.nome === "Cultura");
+    expect(cultura).toBeDefined();
+    expect(fakes.estado.movimentos.get(idDe(fakes, "2026-10", nome))?.categoriaId).toBe(
+      cultura?.id,
+    );
   });
 });
 

@@ -510,6 +510,30 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: REEN-03 AC 5 e REEN-04 AC 5 / src/domain/importacao/resolver-linhas.ts:172 (spec,importacao)
 - last seen: 2026-12-23T14:24:51Z
 
+### L-087 - Não consulte por chave vazia um mapa de decisões lembradas quando o bloco não tem aquela coluna; a chave vazia pode existir.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `dominio,importacao` · harmful: 0
+- features: reenviar-planilha
+- evidence: G1 REEN-05 AC 5 / src/domain/importacao/planejar-reenvio.ts:279 (dominio,importacao)
+- last seen: 2026-12-23T14:45:59Z
+
+### L-088 - Quando a spec define a ordem das passadas de um reconhecimento, teste cada par vizinho com um caso em que trocá-las muda o resultado.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `dominio,testes` · harmful: 0
+- features: reenviar-planilha
+- evidence: R02 e R04 / src/domain/importacao/planejar-reenvio.ts:213 (dominio,testes)
+- last seen: 2026-12-23T14:45:59Z
+
+### L-089 - Ao filtrar por uma lista que junta vários tipos de item, teste um caso positivo de cada tipo.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `dominio,testes` · harmful: 0
+- features: reenviar-planilha
+- evidence: R10 e R11 / src/domain/importacao/planejar-reenvio.ts:483 (dominio,testes)
+- last seen: 2026-12-23T14:45:59Z
+
+### L-090 - Quando uma retirada preserva parcelas pagas seguintes, defina na spec o que acontece se a compra voltar ou for renomeada.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `spec,importacao` · harmful: 0
+- features: reenviar-planilha
+- evidence: F5 REEN-03 AC 3 e AC 5 / src/domain/importacao/planejar-reenvio.ts:400 (spec,importacao)
+- last seen: 2026-12-23T14:45:59Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

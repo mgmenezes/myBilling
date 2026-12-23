@@ -317,6 +317,13 @@ describe("restrições dos demais agregados", () => {
     expect(erro.constraint).toBe("compra_parcelada_parcela_min_um_centavo");
   });
 
+  it("rejeita total negativo", async () => {
+    const erro = await capturarErro(() => inserirCompra(3, -1));
+
+    expect(erro.code).toBe("23514");
+    expect(erro.constraint).toBe("compra_parcelada_parcela_min_um_centavo");
+  });
+
   it("aceita total zero: é a compra de que todas as parcelas saíram — EXC-03, REEN-03 AC 5", async () => {
     await expect(inserirCompra(3, 0)).resolves.toBeDefined();
   });
