@@ -188,7 +188,8 @@ o texto quebrar palavra por palavra.
 4. WHILE o ponteiro é fino (`pointer: fine`) o seletor de categoria da linha SHALL ter 36 px de
    altura; no toque SHALL manter 44 px
 5. The system SHALL dar ao seletor de categoria uma largura fixa a partir de `md`, com o nome
-   inteiro da categoria escolhida no atributo `title`
+   inteiro da categoria escolhida no atributo `title`. **No bloco Cartão de Crédito**, a partir de 1.280 px,
+   ela é menor que nos outros blocos (ORD-02, `ordenar-lancamentos`, 2026-12-23)
 
 **Independent Test**: num mês com compra parcelada, a 1280 px, a tabela do Cartão termina antes da margem direita e
 "2/4 · (faltam 2 depois desta)" aparece sob "Compra B".

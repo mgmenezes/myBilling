@@ -96,7 +96,8 @@ acabando, para ordenar por nome, e para saber em qual cartão cada compra está,
 - WHEN o nome do cartão não cabe na coluna THEN o sistema SHALL cortá-lo com reticências, com o nome inteiro no `title`
 - WHEN a ordem guardada mudou em outra aba e a lista chega nela THEN o seletor SHALL mostrar a ordem da lista
 - Descrição longa: quebra linha, como já valia (DENS-01). Medido com 20 letras, vencida, "2/12 · faltam 10" e
-  R$ 1.234,56: 54 px de 1.280 a 1.580 px, onde antes media 45, e 45 px a partir de 1.600 px
+  R$ 1.234,56: 54 px de 1.280 a 1.580 px, onde antes media 45, e 45 px a partir de 1.600 px. A de 29 letras,
+  R$ 123,45, a vencer, também passa de 45 para 54 px, de 1.280 a 1.536 px
 
 ## O que esta fatia substitui
 
@@ -111,8 +112,8 @@ acabando, para ordenar por nome, e para saber em qual cartão cada compra está,
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| ORD-01 | P1: Ordenar a lista | Execute | Implemented, à espera do Verifier |
-| ORD-02 | P1: Mostrar o cartão | Execute | Implemented, à espera do Verifier |
+| ORD-01 | P1: Ordenar a lista | Execute | Verified |
+| ORD-02 | P1: Mostrar o cartão | Execute | Verified |
 
 **Coverage:** 2 total, 2 mapeados nos passos abaixo, 0 sem mapa.
 

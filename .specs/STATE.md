@@ -448,21 +448,17 @@
 
 ## Handoff
 
-- **Feature**: `reenviar-planilha` (AD-029). Branch `feat/reenviar-planilha`, worktree
-  `.worktrees/reenviar-planilha`, a partir da `main` em `fde68b6`. Spec, design e tasks em
-  `.specs/features/reenviar-planilha/`.
-- **O que é**: um mês já importado aceita a planilha de novo, e só a diferença entra.
-- **Completed**: T1 a T8; verificação PASS na rodada 3 (`validation.md`).
+- **Feature**: `editar-valores` e `ordenar-lancamentos`, mais a troca de mês que mantém a área
+  (`fix(meses)`). Branch `feat/ordenar-lancamentos`, worktree `.worktrees/ordenar-lancamentos`, a partir
+  da `main` em `4825111`.
+- **Completed**: as duas verificadas (PASS em cada `validation.md`). E2e 325, integração 471, unitários
+  2.461, build e `site:verificar` passaram em 2026-12-23. Sem migration nova.
 - **In-progress**: nada.
-- **Next step**: (1) merge na `main` e `git push`, já autorizados pelo dono em 2026-12-23; (2) conferir
-  no CI as migrations `0005` e `0006`: até elas rodarem, falham sem gravar nada a
-  importação e, como já acontecia, a exclusão de uma compra desde a parcela 1; (3) a barra do mês numa
-  linha só no celular (`fix(mes)`) sobe no mesmo push, também autorizada.
-- **Blockers**: nenhum. O CI falhava em todo push na `main` desde 2026-11-01, por diferença de ordenação
-  entre a imagem do Postgres do CI e a local. O run de `abcf6f1` (2026-12-23) passou com a imagem do
-  docker-compose, e o job `migrate` terminou com sucesso, com a `0005` e a `0006` no repositório.
+- **Next step**: `git push` na `main`, já autorizado pelo dono em 2026-12-23, e conferir CI e Vercel.
+- **Em aberto com o dono**: se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
+  1.640 px (`ordenar-lancamentos/validation.md`, R2).
+- **Blockers**: nenhum.
 - **Uncommitted files**: só `next-env.d.ts`, que o `next dev` regrava.
-- **Branch**: `feat/reenviar-planilha`.
 - **Observação**: rodar e2e e integração com `DATABASE_URL_TEST` próprio quando outra sessão estiver
-  usando o `mybilling_test`.
+  usando o `mybilling_test`. `lessons.py list` e `add` apagam lições antigas: não rodar sem checar o diff.
 - **Contexto completo de retomada**: `.specs/HANDOFF.md`.
