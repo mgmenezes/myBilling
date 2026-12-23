@@ -9,6 +9,7 @@ import {
   ViolacaoDeConservacao,
 } from "@/application/ports/repositories";
 import {
+  type CamposDoLancamento,
   type Cents,
   type Competencia,
   type DomainError,
@@ -156,6 +157,21 @@ export class CompraRepositoryDrizzle implements CompraRepository {
     await this.db.transaction(async (tx) => {
       await tx.update(compraParcelada).set({ categoriaId }).where(eq(compraParcelada.id, compraId));
       await tx.update(movimento).set({ categoriaId }).where(eq(movimento.compraId, compraId));
+    });
+  }
+
+  /**
+   * As duas escritas na mesma transação, como em `trocarCategoria`. O plano não
+   * tem a data do evento, então ela fica fora do `SET` da compra; se só ela
+   * mudou, não há o que gravar lá, e o Drizzle recusa um `SET` vazio.
+   */
+  async editarDados(compraId: string, campos: Partial<CamposDoLancamento>): Promise<void> {
+    const { dataEvento: _soNasParcelas, ...daCompra } = campos;
+    await this.db.transaction(async (tx) => {
+      if (Object.keys(daCompra).length > 0) {
+        await tx.update(compraParcelada).set(daCompra).where(eq(compraParcelada.id, compraId));
+      }
+      await tx.update(movimento).set(campos).where(eq(movimento.compraId, compraId));
     });
   }
 

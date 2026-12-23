@@ -6,6 +6,7 @@ import type {
 } from "@/application/ports/repositories";
 import {
   type CamposDaSerie,
+  type CamposDoAvulso,
   type Cents,
   type Competencia,
   dataDeVencimento,
@@ -283,6 +284,16 @@ export class MovimentoRepositoryDrizzle implements MovimentoRepository {
   /** O `WHERE` é o id e o `SET` é só a categoria (TRC-03 AC 4). */
   async trocarCategoria(id: string, categoriaId: string | null): Promise<void> {
     await this.db.update(movimento).set({ categoriaId }).where(eq(movimento.id, id));
+  }
+
+  /** `origem` e `cancelado_em` no `WHERE` pela mesma razão de `cancelar` (EDL-01 ACs 1 e 11). */
+  async editarAvulso(id: string, campos: Partial<CamposDoAvulso>): Promise<void> {
+    await this.db
+      .update(movimento)
+      .set(campos)
+      .where(
+        and(eq(movimento.id, id), eq(movimento.origem, "AVULSO"), isNull(movimento.canceladoEm)),
+      );
   }
 
   async ocorrenciasDoMes(competencia: Competencia): Promise<ReadonlyArray<Lancamento>> {

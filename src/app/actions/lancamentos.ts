@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { cancelarLancamento as cancelarUso } from "@/application/mes/cancelar-lancamento/handler";
 import { criarLancamentoAvulso as criarAvulso } from "@/application/mes/criar-lancamento-avulso/handler";
+import { editarLancamento as editarTudoUso } from "@/application/mes/editar-lancamento/handler";
 import { editarValor as editarUso } from "@/application/mes/editar-valor/handler";
 import { trocarCategoria as trocarUso } from "@/application/mes/trocar-categoria/handler";
+import { entradaEdicaoDeLancamentoSchema } from "@/application/schemas/edicao-de-lancamento.schema";
 import { entradaEdicaoDeValorSchema } from "@/application/schemas/edicao-de-valor.schema";
 import { entradaLancamentoAvulsoSchema } from "@/application/schemas/lancamento-avulso.schema";
 import { entradaTrocaDeCategoriaSchema } from "@/application/schemas/troca-de-categoria.schema";
@@ -212,6 +214,49 @@ export async function editarValor(payload: unknown): Promise<ResultadoAction<Val
     return { ok: true, data: validado.data };
   } catch (erro) {
     return falhaInesperada("editar valor", erro);
+  }
+}
+
+/**
+ * Salvar a janela de edição de um avulso ou de uma parcela (EDL-01).
+ *
+ * Revalida pelo padrão das rotas, e não por mês: trocar o cartão de uma compra
+ * muda todos os meses dela. Cadastros entra porque mostra o uso de cada cartão e
+ * de cada categoria no mês.
+ */
+export async function editarLancamento(
+  payload: unknown,
+): Promise<ResultadoAction<{ readonly mudou: boolean }>> {
+  const sessao = await requireSession().catch(apenasErroDeSessao);
+  if (sessao instanceof ErroDeSessao) {
+    return erroDeAction(sessao.codigo);
+  }
+
+  const validado = entradaEdicaoDeLancamentoSchema.safeParse(payload);
+  if (!validado.success) {
+    return erroDeValidacao(validado.error.issues);
+  }
+
+  try {
+    const { valorCentavos, ...dados } = validado.data;
+    const resultado = await editarTudoUso(new TransacaoDrizzle(db()), {
+      ...dados,
+      valor: valorCentavos as Cents,
+    });
+    if (!resultado.ok) {
+      return erroDeAction(resultado.error.code);
+    }
+
+    revalidatePath("/[competencia]/lancamentos", "page");
+    revalidatePath("/[competencia]", "page");
+    revalidatePath("/[competencia]/simular", "page");
+    revalidatePath("/[competencia]/cadastros/categorias", "page");
+    revalidatePath("/[competencia]/cadastros/meios-de-pagamento", "page");
+    revalidatePath("/");
+
+    return { ok: true, data: resultado.value };
+  } catch (erro) {
+    return falhaInesperada("editar lançamento", erro);
   }
 }
 

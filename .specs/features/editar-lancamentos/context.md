@@ -1,5 +1,9 @@
 # Editar lançamentos — contexto e decisões
 
+> **Usado em 2026-12-23.** O dono pediu para editar nome, data e cartão, e a fatia vigente é a
+> `spec.md` deste diretório. As decisões "(dono)" abaixo valem; das "(autor)", só as que a spec repete.
+> Editar o número de parcelas continua fora.
+
 > **RASCUNHO, não aprovado.** Em 2026-10-28 o dono reduziu o escopo para os fixos — a fatia
 > vigente é `.specs/features/editar-fixos/`. Este documento fica como ponto de partida para editar
 > avulso, entrada avulsa e compra parcelada: as decisões "(dono)" sobre esses tipos valem; as

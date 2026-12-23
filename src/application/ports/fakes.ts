@@ -1,5 +1,7 @@
 import {
   type CamposDaSerie,
+  type CamposDoAvulso,
+  type CamposDoLancamento,
   type Categoria,
   type Cents,
   type Competencia,
@@ -160,7 +162,9 @@ export class FakeCompraRepository implements CompraRepository {
       throw new ViolacaoDeConservacao(soma, valorTotal);
     }
     for (const parcela of atualizadas) {
-      this.estado.movimentos.set(parcela.id, parcela);
+      /* Só o valor, como o `UPDATE`: a cópia da compra não sabe o que foi pago depois. */
+      const gravada = this.estado.movimentos.get(parcela.id) ?? parcela;
+      this.estado.movimentos.set(parcela.id, { ...gravada, valor: parcela.valor });
     }
     this.estado.compras.set(compraId, { ...compra, valorTotal, parcelas: atualizadas });
   }
@@ -181,6 +185,21 @@ export class FakeCompraRepository implements CompraRepository {
       this.estado.compras.set(compraId, {
         ...compra,
         parcelas: compra.parcelas.map((parcela) => ({ ...parcela, categoriaId })),
+      });
+    }
+  }
+
+  async editarDados(compraId: string, campos: Partial<CamposDoLancamento>): Promise<void> {
+    for (const [id, atual] of this.estado.movimentos) {
+      if (atual.compraId === compraId) {
+        this.estado.movimentos.set(id, { ...atual, ...campos });
+      }
+    }
+    const compra = this.estado.compras.get(compraId);
+    if (compra) {
+      this.estado.compras.set(compraId, {
+        ...compra,
+        parcelas: compra.parcelas.map((parcela) => ({ ...parcela, ...campos })),
       });
     }
   }
@@ -593,6 +612,14 @@ export class FakeMovimentoRepository implements MovimentoRepository {
       return;
     }
     this.estado.movimentos.set(id, { ...atual, categoriaId });
+  }
+
+  /** Só o avulso não cancelado, como o `WHERE` do Drizzle. */
+  async editarAvulso(id: string, campos: Partial<CamposDoAvulso>): Promise<void> {
+    const atual = this.estado.movimentos.get(id);
+    if (atual?.origem === "AVULSO" && atual.canceladoEm === null) {
+      this.estado.movimentos.set(id, { ...atual, ...campos });
+    }
   }
 
   async ocorrenciasDoMes(competencia: Competencia): Promise<ReadonlyArray<Lancamento>> {

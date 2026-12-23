@@ -1,5 +1,7 @@
 import type {
   CamposDaSerie,
+  CamposDoAvulso,
+  CamposDoLancamento,
   Categoria,
   Cents,
   CodigoErro,
@@ -163,6 +165,13 @@ export interface CompraRepository {
    * número, data nem pagamento de nenhuma.
    */
   trocarCategoria(compraId: string, categoriaId: string | null): Promise<void>;
+  /**
+   * Grava os campos informados na compra e em **todas** as parcelas, pagas
+   * inclusive, numa transação (EDL-01 AC 3). Campo ausente não é tocado, nem
+   * valor, número, mês, pagamento ou cancelamento. A data só existe nas
+   * parcelas: a compra guarda o mês da primeira.
+   */
+  editarDados(compraId: string, campos: Partial<CamposDoLancamento>): Promise<void>;
   /**
    * Amortizado, quantidade do plano e as parcelas **não canceladas** de cada
    * compra informada, em ordem de número, numa consulta. É o que a lista do mês
@@ -335,6 +344,12 @@ export interface MovimentoRepository {
    * Não toca em valor, previsto, data, pagamento nem cancelamento.
    */
   trocarCategoria(id: string, categoriaId: string | null): Promise<void>;
+  /**
+   * Grava os campos informados **só** neste avulso (EDL-01 AC 1). Campo ausente
+   * não é tocado. O mês não está entre eles: a edição não muda um lançamento de
+   * mês (AC 2). Parcela, ocorrência de fixo e cancelado não são alcançados.
+   */
+  editarAvulso(id: string, campos: Partial<CamposDoAvulso>): Promise<void>;
   /** As ocorrências de fixo da competência, **inclusive as canceladas** (REEN-02 AC 6). */
   ocorrenciasDoMes(competencia: Competencia): Promise<ReadonlyArray<Lancamento>>;
   /**

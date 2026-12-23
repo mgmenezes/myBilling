@@ -46,7 +46,8 @@ export type CodigoErro =
   | "CICLO_NAO_CORRESPONDE_AO_TIPO"
   | "HORIZONTE_INVALIDO"
   | "PRIMEIRA_PARCELA_FORA_DO_HORIZONTE"
-  | "NADA_A_EXCLUIR";
+  | "NADA_A_EXCLUIR"
+  | "ENTRADA_EM_CARTAO";
 
 export type DomainError = {
   readonly code: CodigoErro;

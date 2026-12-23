@@ -90,6 +90,13 @@ export { cancelamentoPermitido } from "./mes/cancelamento-permitido";
 export type { FatiaDeComposicao, TotaisPorBloco } from "./mes/composicao-de-blocos";
 export { composicaoDeBlocos } from "./mes/composicao-de-blocos";
 export { dataPadraoDoLancamento } from "./mes/data-padrao-do-lancamento";
+export type {
+  CamposDoAvulso,
+  CamposDoLancamento,
+  LancamentoEditado,
+  PlanoDaEdicao,
+} from "./mes/edicao-do-lancamento";
+export { planejarEdicaoDoLancamento } from "./mes/edicao-do-lancamento";
 export type { ComprometimentoFuturo } from "./mes/projecao";
 export { projetarProximosMeses } from "./mes/projecao";
 export type { ResumoDoMes } from "./mes/resumo-mensal";

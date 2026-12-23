@@ -401,6 +401,7 @@ var SimuladorDaLanding = (() => {
     // SPEC_DEVIATION: a mensagem entrou com o código, em T1, e não em T5.
     // Reason: todo `CodigoErro` do domínio é exibível, e o código sem mensagem não compila.
     CATEGORIA_EM_RECEITA: "Entrada não tem categoria.",
+    ENTRADA_EM_CARTAO: "Dinheiro não entra em cartão de crédito. Escolha uma conta.",
     CICLO_NAO_CORRESPONDE_AO_TIPO: "Dia de fechamento e de vencimento existem só no cartão de crédito, e nele são obrigatórios.",
     LANCAMENTO_NAO_CONFIRMAVEL: "Só gasto fixo tem valor a confirmar.",
     LANCAMENTO_DE_FIXO: "O valor de um fixo se confirma na própria linha dele.",
