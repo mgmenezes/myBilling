@@ -100,7 +100,7 @@ T5 → T6 → T7 → T8
 
 **Done when**:
 
-- [ ] Fake e Drizzle com o mesmo comportamento; a ocorrência cancelada não é rematerializada
+- [x] Fake e Drizzle com o mesmo comportamento; a ocorrência cancelada não é rematerializada
 
 **Tests**: integration
 **Gate**: full

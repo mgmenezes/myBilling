@@ -94,6 +94,27 @@ export class ViolacaoDeConservacao extends Error {
   }
 }
 
+/** Compra cuja primeira parcela gravada cai numa competência (REEN-03 AC 4). */
+export interface CompraComInicio {
+  readonly compraId: string;
+  readonly descricao: string;
+  readonly meioPagamentoId: string;
+  readonly qtdParcelas: number;
+  readonly parcelaInicial: number;
+  /** Valor da parcela inicial. */
+  readonly valor: Cents;
+}
+
+/** A parcela que entra antes da inicial, com o amortizado e o total já refeitos. */
+export interface ParcelaAnterior {
+  readonly numero: number;
+  readonly competencia: Competencia;
+  readonly dataEvento: string;
+  readonly valor: Cents;
+  readonly valorAmortizadoAnterior: Cents;
+  readonly valorTotal: Cents;
+}
+
 /** As parcelas não canceladas de uma compra, com a quantidade do plano (o "de 4"). */
 export type CompraVigenteComQtd = CompraVigente & { readonly qtdParcelas: number };
 
@@ -165,6 +186,15 @@ export interface CompraRepository {
     valorTotal: Cents,
     canceladoEm: string,
   ): Promise<void>;
+  /** As compras cuja parcela inicial, não cancelada, cai na competência. */
+  comecamEm(competencia: Competencia): Promise<ReadonlyArray<CompraComInicio>>;
+  /**
+   * Põe no razão a parcela que vem antes da inicial e grava a parcela inicial,
+   * o amortizado e o total novos, numa transação, com o mesmo assert de
+   * conservação de `reprecificar` (REEN-03 AC 4 e 6). A parcela nova herda da
+   * compra descrição, categoria, pessoa e meio.
+   */
+  acrescentarParcelaAnterior(compraId: string, parcela: ParcelaAnterior): Promise<void>;
 }
 
 /** Uma ocorrência de recorrência pronta para virar linha de `movimento`. */
@@ -305,6 +335,20 @@ export interface MovimentoRepository {
    * Não toca em valor, previsto, data, pagamento nem cancelamento.
    */
   trocarCategoria(id: string, categoriaId: string | null): Promise<void>;
+  /** As ocorrências de fixo da competência, **inclusive as canceladas** (REEN-02 AC 6). */
+  ocorrenciasDoMes(competencia: Competencia): Promise<ReadonlyArray<Lancamento>>;
+  /**
+   * Tira o fixo de um mês só (REEN-02 AC 4). A linha cancelada continua
+   * ocupando `(recorrência, competência)`, e é isso que impede a materialização
+   * de recriá-la. Ocorrência paga ou já cancelada não muda.
+   */
+  cancelarOcorrencia(
+    recorrenciaId: string,
+    competencia: Competencia,
+    canceladoEm: string,
+  ): Promise<void>;
+  /** Desfaz o cancelamento e grava o valor do mês; o previsto fica (REEN-02 AC 6). */
+  reativarOcorrencia(recorrenciaId: string, competencia: Competencia, valor: Cents): Promise<void>;
 }
 
 /** Os campos descritivos da recorrência. O valor vem separado, na versão. */
@@ -427,6 +471,14 @@ export interface ImportacaoRegistrada {
   readonly usuarioId: string;
 }
 
+/** O que veio de planilha, por id (REEN-05). */
+export interface OrigemDaPlanilha {
+  readonly recorrencias: ReadonlySet<string>;
+  readonly compras: ReadonlySet<string>;
+  /** Só os da competência consultada. */
+  readonly avulsos: ReadonlySet<string>;
+}
+
 export interface ImportacaoRepository {
   /** A maior competência registrada; `null` antes da primeira importação (IMP-02 AC 4). */
   ultimaCompetenciaImportada(): Promise<Competencia | null>;
@@ -443,6 +495,19 @@ export interface ImportacaoRepository {
    * viola a unicidade e lança (IMP-02 AC 7).
    */
   registrar(importacao: ImportacaoRegistrada, decisoes: DecisoesDaImportacao): Promise<void>;
+  /** Todas as competências registradas, em ordem crescente (REEN-01). */
+  competenciasImportadas(): Promise<ReadonlyArray<Competencia>>;
+  /**
+   * Atualiza o registro da competência com o arquivo e a pessoa do reenvio, e as
+   * decisões por upsert. A competência sem registro lança.
+   */
+  registrarReenvio(importacao: ImportacaoRegistrada, decisoes: DecisoesDaImportacao): Promise<void>;
+  origemDaPlanilha(competencia: Competencia): Promise<OrigemDaPlanilha>;
+  /** Marca fixos e compras recém-criados como vindos de planilha. */
+  marcarOrigem(criados: {
+    readonly recorrencias: ReadonlyArray<string>;
+    readonly compras: ReadonlyArray<string>;
+  }): Promise<void>;
 }
 
 /** Os repositórios de uma transação, todos sobre o mesmo `tx`. */

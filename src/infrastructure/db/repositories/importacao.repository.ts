@@ -1,8 +1,19 @@
-import { desc, sql } from "drizzle-orm";
-import type { ImportacaoRegistrada, ImportacaoRepository } from "@/application/ports/repositories";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import type {
+  ImportacaoRegistrada,
+  ImportacaoRepository,
+  OrigemDaPlanilha,
+} from "@/application/ports/repositories";
 import type { Competencia, DecisaoDeEntrada, DecisoesDaImportacao } from "@/domain";
 import type { Executor } from "../client";
-import { compraParcelada, importacao, importacaoDecisao, movimento, recorrencia } from "../schema";
+import {
+  compraParcelada,
+  importacao,
+  importacaoDecisao,
+  importacaoOrigem,
+  movimento,
+  recorrencia,
+} from "../schema";
 import { deCompetencia, paraCompetencia } from "./mapeadores";
 
 /**
@@ -73,33 +84,99 @@ export class ImportacaoRepositoryDrizzle implements ImportacaoRepository {
         usuarioId: registro.usuarioId,
       });
 
-      const linhas = [
-        ...[...decisoes.meios].map(([nomeNormalizado, meioPagamentoId]) => ({
-          tipo: "MEIO" as const,
-          nomeNormalizado,
-          meioPagamentoId,
-          classe: null,
-        })),
-        ...[...decisoes.entradas].map(([nomeNormalizado, decisao]) => ({
-          tipo: "ENTRADA" as const,
-          nomeNormalizado,
-          meioPagamentoId: decisao.contaId,
-          classe: decisao.classe,
-        })),
-      ];
-      if (linhas.length === 0) {
-        return;
-      }
-      await tx
-        .insert(importacaoDecisao)
-        .values(linhas)
-        .onConflictDoUpdate({
-          target: [importacaoDecisao.tipo, importacaoDecisao.nomeNormalizado],
-          set: {
-            meioPagamentoId: sql`excluded.meio_pagamento_id`,
-            classe: sql`excluded.classe`,
-          },
-        });
+      await lembrarDecisoes(tx, decisoes);
     });
   }
+
+  async competenciasImportadas(): Promise<ReadonlyArray<Competencia>> {
+    const linhas = await this.db
+      .select({ competencia: importacao.competencia })
+      .from(importacao)
+      .orderBy(asc(importacao.competencia));
+    return linhas.map((linha) => paraCompetencia(linha.competencia, "importacao.competencia"));
+  }
+
+  /** `importada_em` passa a ser o do reenvio: é a última vez que a aba entrou. */
+  async registrarReenvio(
+    registro: ImportacaoRegistrada,
+    decisoes: DecisoesDaImportacao,
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const atualizadas = await tx
+        .update(importacao)
+        .set({
+          nomeArquivo: registro.nomeArquivo,
+          usuarioId: registro.usuarioId,
+          importadaEm: sql`now()`,
+        })
+        .where(eq(importacao.competencia, deCompetencia(registro.competencia)))
+        .returning({ id: importacao.id });
+      if (atualizadas.length === 0) {
+        throw new Error(`reenvio de mês sem importação: ${registro.competencia}`);
+      }
+      await lembrarDecisoes(tx, decisoes);
+    });
+  }
+
+  async origemDaPlanilha(competencia: Competencia): Promise<OrigemDaPlanilha> {
+    const planos = await this.db.select().from(importacaoOrigem);
+    const avulsos = await this.db
+      .select({ id: movimento.id })
+      .from(movimento)
+      .where(
+        and(
+          eq(movimento.competencia, deCompetencia(competencia)),
+          eq(movimento.origemDado, "PLANILHA"),
+        ),
+      );
+    return {
+      recorrencias: new Set(planos.flatMap((p) => p.recorrenciaId ?? [])),
+      compras: new Set(planos.flatMap((p) => p.compraId ?? [])),
+      avulsos: new Set(avulsos.map((a) => a.id)),
+    };
+  }
+
+  async marcarOrigem(criados: {
+    readonly recorrencias: ReadonlyArray<string>;
+    readonly compras: ReadonlyArray<string>;
+  }): Promise<void> {
+    const linhas = [
+      ...criados.recorrencias.map((recorrenciaId) => ({ recorrenciaId })),
+      ...criados.compras.map((compraId) => ({ compraId })),
+    ];
+    if (linhas.length > 0) {
+      await this.db.insert(importacaoOrigem).values(linhas);
+    }
+  }
+}
+
+/** Upsert em `(tipo, nome_normalizado)`: decidir de novo substitui (IMP-04 AC 4). */
+async function lembrarDecisoes(tx: Executor, decisoes: DecisoesDaImportacao): Promise<void> {
+  const linhas = [
+    ...[...decisoes.meios].map(([nomeNormalizado, meioPagamentoId]) => ({
+      tipo: "MEIO" as const,
+      nomeNormalizado,
+      meioPagamentoId,
+      classe: null,
+    })),
+    ...[...decisoes.entradas].map(([nomeNormalizado, decisao]) => ({
+      tipo: "ENTRADA" as const,
+      nomeNormalizado,
+      meioPagamentoId: decisao.contaId,
+      classe: decisao.classe,
+    })),
+  ];
+  if (linhas.length === 0) {
+    return;
+  }
+  await tx
+    .insert(importacaoDecisao)
+    .values(linhas)
+    .onConflictDoUpdate({
+      target: [importacaoDecisao.tipo, importacaoDecisao.nomeNormalizado],
+      set: {
+        meioPagamentoId: sql`excluded.meio_pagamento_id`,
+        classe: sql`excluded.classe`,
+      },
+    });
 }

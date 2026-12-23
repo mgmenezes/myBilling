@@ -1,13 +1,16 @@
 import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import {
+  type CompraComInicio,
   type CompraPersistida,
   type CompraRepository,
   type CompraVigenteComQtd,
   type EntradaSalvarCompra,
+  type ParcelaAnterior,
   ViolacaoDeConservacao,
 } from "@/application/ports/repositories";
 import {
   type Cents,
+  type Competencia,
   type DomainError,
   err,
   ok,
@@ -72,6 +75,23 @@ function ehColisaoDeIdempotencia(erro: unknown): boolean {
   return false;
 }
 
+/** Amortizado + soma das parcelas não canceladas, **relida do banco**, tem que dar o total. */
+async function conferirConservacao(
+  tx: Executor,
+  compraId: string,
+  amortizado: number,
+  valorTotal: Cents,
+): Promise<void> {
+  const [agregado] = await tx
+    .select({ soma: sql<string>`coalesce(sum(${movimento.valorCentavos}), 0)::text` })
+    .from(movimento)
+    .where(and(eq(movimento.compraId, compraId), isNull(movimento.canceladoEm)));
+  const soma = Number.parseInt(agregado?.soma ?? "0", 10) + amortizado;
+  if (soma !== valorTotal) {
+    throw new ViolacaoDeConservacao(soma, valorTotal);
+  }
+}
+
 export class CompraRepositoryDrizzle implements CompraRepository {
   constructor(private readonly db: Executor) {}
 
@@ -123,14 +143,7 @@ export class CompraRepositoryDrizzle implements CompraRepository {
         throw new Error(`compra_parcelada inexistente: ${compraId}`);
       }
 
-      const [agregado] = await tx
-        .select({ soma: sql<string>`coalesce(sum(${movimento.valorCentavos}), 0)::text` })
-        .from(movimento)
-        .where(and(eq(movimento.compraId, compraId), isNull(movimento.canceladoEm)));
-      const soma = Number.parseInt(agregado?.soma ?? "0", 10) + compra.amortizado;
-      if (soma !== valorTotal) {
-        throw new ViolacaoDeConservacao(soma, valorTotal);
-      }
+      await conferirConservacao(tx, compraId, compra.amortizado, valorTotal);
     });
   }
 
@@ -236,14 +249,75 @@ export class CompraRepositoryDrizzle implements CompraRepository {
         throw new Error(`compra_parcelada inexistente: ${compraId}`);
       }
 
-      const [agregado] = await tx
-        .select({ soma: sql<string>`coalesce(sum(${movimento.valorCentavos}), 0)::text` })
-        .from(movimento)
-        .where(and(eq(movimento.compraId, compraId), isNull(movimento.canceladoEm)));
-      const soma = Number.parseInt(agregado?.soma ?? "0", 10) + compra.amortizado;
-      if (soma !== valorTotal) {
-        throw new ViolacaoDeConservacao(soma, valorTotal);
+      await conferirConservacao(tx, compraId, compra.amortizado, valorTotal);
+    });
+  }
+
+  async comecamEm(competencia: Competencia): Promise<ReadonlyArray<CompraComInicio>> {
+    const linhas = await this.db
+      .select({
+        compraId: compraParcelada.id,
+        descricao: compraParcelada.descricao,
+        meioPagamentoId: compraParcelada.meioPagamentoId,
+        qtdParcelas: compraParcelada.qtdParcelas,
+        parcelaInicial: compraParcelada.parcelaInicial,
+        valor: movimento.valorCentavos,
+      })
+      .from(compraParcelada)
+      .innerJoin(
+        movimento,
+        and(
+          eq(movimento.compraId, compraParcelada.id),
+          eq(movimento.numeroParcela, compraParcelada.parcelaInicial),
+        ),
+      )
+      .where(
+        and(eq(movimento.competencia, deCompetencia(competencia)), isNull(movimento.canceladoEm)),
+      )
+      .orderBy(asc(compraParcelada.id));
+    return linhas.map((linha) => ({
+      ...linha,
+      valor: paraCents(linha.valor, "movimento.valor_centavos"),
+    }));
+  }
+
+  /**
+   * O formato de `reprecificar`: as escritas e o assert na mesma transação.
+   * `competencia_compra` não muda, porque é a da parcela 1.
+   */
+  async acrescentarParcelaAnterior(compraId: string, parcela: ParcelaAnterior): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const [compra] = await tx
+        .update(compraParcelada)
+        .set({
+          parcelaInicial: parcela.numero,
+          valorAmortizadoAnteriorCentavos: parcela.valorAmortizadoAnterior,
+          valorTotalCentavos: parcela.valorTotal,
+        })
+        .where(eq(compraParcelada.id, compraId))
+        .returning();
+      if (!compra) {
+        throw new Error(`compra_parcelada inexistente: ${compraId}`);
       }
+      await tx.insert(movimento).values({
+        natureza: "DESPESA",
+        origem: "PARCELA",
+        descricao: compra.descricao,
+        competencia: deCompetencia(parcela.competencia),
+        dataEvento: parcela.dataEvento,
+        valorCentavos: parcela.valor,
+        categoriaId: compra.categoriaId,
+        usuarioId: compra.usuarioId,
+        meioPagamentoId: compra.meioPagamentoId,
+        compraId,
+        numeroParcela: parcela.numero,
+      });
+      await conferirConservacao(
+        tx,
+        compraId,
+        compra.valorAmortizadoAnteriorCentavos,
+        parcela.valorTotal,
+      );
     });
   }
 

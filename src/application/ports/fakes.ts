@@ -22,6 +22,7 @@ import {
 } from "@/domain";
 import {
   type CadastroRepository,
+  type CompraComInicio,
   type CompraPersistida,
   type CompraRepository,
   type CompraVigenteComQtd,
@@ -33,6 +34,8 @@ import {
   type ImportacaoRepository,
   type MovimentoRepository,
   type OcorrenciaParaMaterializar,
+  type OrigemDaPlanilha,
+  type ParcelaAnterior,
   type RecorrenciaComVersoes,
   type RecorrenciaRepository,
   type RepositoriosDaImportacao,
@@ -70,6 +73,8 @@ export interface EstadoEmMemoria {
   };
   /** `origem_dado` e `origem_hash` dos avulsos importados, por id do lançamento. */
   readonly origensDeDado: Map<string, NonNullable<EntradaLancamentoAvulso["origemDado"]>>;
+  /** Fixos e compras de `importacao_origem`. */
+  readonly daPlanilha: { readonly recorrencias: Set<string>; readonly compras: Set<string> };
 }
 
 export function criarEstadoEmMemoria(): EstadoEmMemoria {
@@ -83,6 +88,7 @@ export function criarEstadoEmMemoria(): EstadoEmMemoria {
     importacoes: [],
     decisoes: { meios: new Map(), entradas: new Map() },
     origensDeDado: new Map(),
+    daPlanilha: { recorrencias: new Set(), compras: new Set() },
   };
 }
 
@@ -256,6 +262,61 @@ export class FakeCompraRepository implements CompraRepository {
       this.estado.movimentos.set(parcela.id, parcela);
     }
     this.estado.compras.set(compraId, { ...compra, valorTotal, parcelas: atualizadas });
+  }
+
+  async comecamEm(competencia: Competencia): Promise<ReadonlyArray<CompraComInicio>> {
+    return [...this.estado.compras.values()].flatMap((compra) =>
+      this.parcelasNoRazao(compra.id)
+        .filter(
+          (parcela) =>
+            parcela.numeroParcela === compra.parcelaInicial &&
+            parcela.competencia === competencia &&
+            parcela.canceladoEm === null,
+        )
+        .map((parcela) => ({
+          compraId: compra.id,
+          descricao: parcela.descricao,
+          meioPagamentoId: parcela.meioPagamentoId,
+          qtdParcelas: compra.qtdParcelas,
+          parcelaInicial: compra.parcelaInicial,
+          valor: parcela.valor,
+        })),
+    );
+  }
+
+  /** Mesmo assert do Drizzle, antes de tocar no estado. */
+  async acrescentarParcelaAnterior(compraId: string, nova: ParcelaAnterior): Promise<void> {
+    const compra = this.estado.compras.get(compraId);
+    const modelo = this.parcelasNoRazao(compraId)[0];
+    if (!compra || !modelo) {
+      throw new Error(`compra inexistente: ${compraId}`);
+    }
+    const parcela: Lancamento = {
+      ...modelo,
+      id: `${compraId}#${nova.numero}`,
+      numeroParcela: nova.numero,
+      competencia: nova.competencia,
+      dataEvento: nova.dataEvento,
+      valor: nova.valor,
+      pagoEm: null,
+      canceladoEm: null,
+    };
+    const parcelas = [parcela, ...this.parcelasNoRazao(compraId)];
+    const soma = somar(
+      somarParcelas(parcelas.filter((p) => p.canceladoEm === null)),
+      nova.valorAmortizadoAnterior,
+    );
+    if (soma !== nova.valorTotal) {
+      throw new ViolacaoDeConservacao(soma, nova.valorTotal);
+    }
+    this.estado.movimentos.set(parcela.id, parcela);
+    this.estado.compras.set(compraId, {
+      ...compra,
+      parcelaInicial: nova.numero,
+      valorAmortizadoAnterior: nova.valorAmortizadoAnterior,
+      valorTotal: nova.valorTotal,
+      parcelas,
+    });
   }
 
   private parcelasNoRazao(compraId: string): Lancamento[] {
@@ -528,6 +589,41 @@ export class FakeMovimentoRepository implements MovimentoRepository {
     }
     this.estado.movimentos.set(id, { ...atual, categoriaId });
   }
+
+  async ocorrenciasDoMes(competencia: Competencia): Promise<ReadonlyArray<Lancamento>> {
+    return [...this.estado.movimentos.values()].filter(
+      (m) => m.origem === "RECORRENCIA" && m.competencia === competencia,
+    );
+  }
+
+  /** Só a não paga e não cancelada, como o `WHERE` do Drizzle. */
+  async cancelarOcorrencia(
+    recorrenciaId: string,
+    competencia: Competencia,
+    canceladoEm: string,
+  ): Promise<void> {
+    for (const atual of await this.ocorrenciasDoMes(competencia)) {
+      if (
+        atual.recorrenciaId === recorrenciaId &&
+        atual.pagoEm === null &&
+        atual.canceladoEm === null
+      ) {
+        this.estado.movimentos.set(atual.id, { ...atual, canceladoEm });
+      }
+    }
+  }
+
+  async reativarOcorrencia(
+    recorrenciaId: string,
+    competencia: Competencia,
+    valor: Cents,
+  ): Promise<void> {
+    for (const atual of await this.ocorrenciasDoMes(competencia)) {
+      if (atual.recorrenciaId === recorrenciaId) {
+        this.estado.movimentos.set(atual.id, { ...atual, valor, canceladoEm: null });
+      }
+    }
+  }
 }
 
 export class FakeCadastroRepository implements CadastroRepository, EdicaoDeMeioRepository {
@@ -677,6 +773,52 @@ export class FakeImportacaoRepository implements ImportacaoRepository {
       throw new ViolacaoDeUnicidade("importacao_competencia_unique");
     }
     this.estado.importacoes.push(importacao);
+    this.lembrar(decisoes);
+  }
+
+  async competenciasImportadas(): Promise<ReadonlyArray<Competencia>> {
+    return this.estado.importacoes.map((i) => i.competencia).sort(compararCompetencias);
+  }
+
+  async registrarReenvio(
+    importacao: ImportacaoRegistrada,
+    decisoes: DecisoesDaImportacao,
+  ): Promise<void> {
+    const indice = this.estado.importacoes.findIndex(
+      (i) => i.competencia === importacao.competencia,
+    );
+    if (indice === -1) {
+      throw new Error(`reenvio de mês sem importação: ${importacao.competencia}`);
+    }
+    this.estado.importacoes[indice] = importacao;
+    this.lembrar(decisoes);
+  }
+
+  async origemDaPlanilha(competencia: Competencia): Promise<OrigemDaPlanilha> {
+    return {
+      recorrencias: new Set(this.estado.daPlanilha.recorrencias),
+      compras: new Set(this.estado.daPlanilha.compras),
+      avulsos: new Set(
+        [...this.estado.origensDeDado.keys()].filter(
+          (id) => this.estado.movimentos.get(id)?.competencia === competencia,
+        ),
+      ),
+    };
+  }
+
+  async marcarOrigem(criados: {
+    readonly recorrencias: ReadonlyArray<string>;
+    readonly compras: ReadonlyArray<string>;
+  }): Promise<void> {
+    for (const id of criados.recorrencias) {
+      this.estado.daPlanilha.recorrencias.add(id);
+    }
+    for (const id of criados.compras) {
+      this.estado.daPlanilha.compras.add(id);
+    }
+  }
+
+  private lembrar(decisoes: DecisoesDaImportacao): void {
     for (const [chave, meioPagamentoId] of decisoes.meios) {
       this.estado.decisoes.meios.set(chave, meioPagamentoId);
     }

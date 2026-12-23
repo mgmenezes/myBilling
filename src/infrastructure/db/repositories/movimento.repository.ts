@@ -284,4 +284,57 @@ export class MovimentoRepositoryDrizzle implements MovimentoRepository {
   async trocarCategoria(id: string, categoriaId: string | null): Promise<void> {
     await this.db.update(movimento).set({ categoriaId }).where(eq(movimento.id, id));
   }
+
+  async ocorrenciasDoMes(competencia: Competencia): Promise<ReadonlyArray<Lancamento>> {
+    const linhas = await this.db
+      .select()
+      .from(movimento)
+      .where(
+        and(
+          eq(movimento.competencia, deCompetencia(competencia)),
+          eq(movimento.origem, "RECORRENCIA"),
+        ),
+      )
+      .orderBy(asc(movimento.id));
+    return linhas.map(paraLancamento);
+  }
+
+  /**
+   * Cancela em vez de apagar: a linha continua ocupando
+   * `movimento_recorrencia_competencia_uq`, e o `onConflictDoNothing` da
+   * materialização não a recria quando o mês é aberto (REEN-02 AC 4).
+   */
+  async cancelarOcorrencia(
+    recorrenciaId: string,
+    competencia: Competencia,
+    canceladoEm: string,
+  ): Promise<void> {
+    await this.db
+      .update(movimento)
+      .set({ canceladoEm: new Date(canceladoEm) })
+      .where(
+        and(
+          eq(movimento.recorrenciaId, recorrenciaId),
+          eq(movimento.competencia, deCompetencia(competencia)),
+          isNull(movimento.pagoEm),
+          isNull(movimento.canceladoEm),
+        ),
+      );
+  }
+
+  async reativarOcorrencia(
+    recorrenciaId: string,
+    competencia: Competencia,
+    valor: Cents,
+  ): Promise<void> {
+    await this.db
+      .update(movimento)
+      .set({ canceladoEm: null, valorCentavos: valor })
+      .where(
+        and(
+          eq(movimento.recorrenciaId, recorrenciaId),
+          eq(movimento.competencia, deCompetencia(competencia)),
+        ),
+      );
+  }
 }
