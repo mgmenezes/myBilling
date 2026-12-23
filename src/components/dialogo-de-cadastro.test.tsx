@@ -161,6 +161,21 @@ describe("DialogoDeCadastro — variante do botão (TRES-01, azul escasso)", () 
     );
   });
 
+  it("com ícone, o nome do botão continua sendo o texto (TRES-01, AC 9)", () => {
+    render(
+      <DialogoDeCadastro
+        rotuloDoBotao="Importar planilha"
+        titulo="Importar planilha"
+        icone={<svg data-testid="icone" />}
+      >
+        <p>conteúdo</p>
+      </DialogoDeCadastro>,
+    );
+
+    const botao = screen.getByRole("button", { name: "Importar planilha" });
+    expect(botao.contains(screen.getByTestId("icone"))).toBe(true);
+  });
+
   it("a variante discreta não usa o azul de ação", () => {
     render(
       <DialogoDeCadastro

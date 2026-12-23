@@ -26,8 +26,8 @@ import { sessaoDaUI } from "./sessao";
  * ordem: a última dá o mês esperado, e todas podem ser reenviadas (REEN-01). O diálogo recebe quem está logado, porque tudo entra em
  * nome dessa pessoa.
  *
- * Em 400 pixels o menu vira a barra do topo, que quebra em linhas, e a página
- * não rola na horizontal (UI-03, AC 9; TRES-01, AC 10). Sem `overflow-x:
+ * Em 400 pixels o menu vira a barra do topo, numa linha só, e a página não
+ * rola na horizontal (UI-03, AC 9; TRES-01, AC 10). Sem `overflow-x:
  * hidden` em lugar nenhum: esconder a barra faria a medição passar sem
  * significar nada.
  *

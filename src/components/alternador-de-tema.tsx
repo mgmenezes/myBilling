@@ -96,7 +96,7 @@ export function AlternadorDeTema() {
   }
 
   return (
-    <fieldset className="flex items-center gap-0.5 rounded-pill bg-surface-strong p-0.5">
+    <fieldset className="flex shrink-0 items-center gap-0.5 rounded-pill bg-surface-strong p-0.5">
       <legend className="sr-only">Tema da interface</legend>
       {OPCOES.map(({ valor, rotulo, Icone }) => {
         const ativo = tema === valor;

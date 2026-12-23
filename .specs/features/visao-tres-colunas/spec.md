@@ -89,7 +89,9 @@ conteúdo ocupando o resto da tela, para não ter metade do monitor vazia.
    abas Categorias e Meios de pagamento, a partir de 1.536 px, **substituído por CADCOL-09, AC 4**
    (`cadastros-colunas`, AD-022)
 9. WHEN a janela tem menos de 768 px THEN o sistema SHALL exibir a navegação na barra inferior, como
-   hoje, e no topo uma barra com a marca, "Importar planilha", o alternador de tema e o nome
+   hoje, e no topo uma barra **numa linha só** com a marca, "Importar planilha", o alternador de tema
+   e o nome; abaixo de 640 px "Importar planilha" é um ícone com esse nome acessível, e o nome que não
+   couber é cortado com reticências (emenda de 2026-12-23, pedida pelo dono)
 10. WHEN qualquer tela autenticada é exibida em 400 px de largura THEN o sistema SHALL caber sem
     rolagem horizontal da página
 

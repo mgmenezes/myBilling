@@ -1,6 +1,6 @@
 "use client";
 
-import { WarningCircleIcon } from "@phosphor-icons/react";
+import { FileArrowUpIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import type {
   importarPlanilha as importarPlanilhaAction,
@@ -149,6 +149,7 @@ export function DialogoImportacao({
       rotuloDoBotao="Importar planilha"
       titulo="Importar planilha"
       variante="discreto"
+      icone={<FileArrowUpIcon size={22} />}
     >
       <div className="flex flex-col gap-5">
         {indiceDoPasso === null ? null : (

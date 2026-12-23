@@ -31,6 +31,9 @@ import { useEffect, useId, useRef, useState } from "react";
  * **Duas variantes de botão.** A primária é o azul de ação, para o cadastro
  * que é a tarefa da área. A discreta, sem preenchimento, é a do rodapé do menu
  * lateral: importar é ferramenta de largada, e o azul é escasso (TRES-01).
+ *
+ * **Com `icone`, o botão mostra só ele abaixo de 640 px.** O texto continua no
+ * botão, para leitor de tela, e o nome acessível é o mesmo em toda largura.
  */
 
 const CLASSE_DO_BOTAO = {
@@ -44,11 +47,14 @@ export function DialogoDeCadastro({
   rotuloDoBotao,
   titulo,
   variante = "primario",
+  icone,
   children,
 }: {
   readonly rotuloDoBotao: string;
   readonly titulo: string;
   readonly variante?: keyof typeof CLASSE_DO_BOTAO;
+  /** Toma o lugar do texto no celular. Decorativo: o nome é o `rotuloDoBotao`. */
+  readonly icone?: React.ReactNode;
   readonly children: React.ReactNode;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -66,9 +72,18 @@ export function DialogoDeCadastro({
         onClick={abrir}
         aria-haspopup="dialog"
         aria-expanded={aberto}
-        className={CLASSE_DO_BOTAO[variante]}
+        className={`${CLASSE_DO_BOTAO[variante]} ${icone === undefined ? "" : "shrink-0 max-sm:relative max-sm:size-11 max-sm:justify-center max-sm:px-0"}`}
       >
-        {rotuloDoBotao}
+        {icone === undefined ? (
+          rotuloDoBotao
+        ) : (
+          <>
+            <span aria-hidden="true" className="sm:hidden">
+              {icone}
+            </span>
+            <span className="max-sm:sr-only">{rotuloDoBotao}</span>
+          </>
+        )}
       </button>
 
       <Dialogo ref={dialogo} titulo={titulo} aoFechar={() => setAberto(false)}>
