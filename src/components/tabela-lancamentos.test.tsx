@@ -20,6 +20,11 @@ const CATEGORIAS = new Map([
   ["cat-1", "Categoria Um"],
   ["cat-arquivada", "Categoria Arquivada"],
 ]);
+/** Os ids são os de `meioPagamentoId`; o segundo está arquivado no cadastro. */
+const CARTOES = new Map([
+  ["m1", "Cartão Roxo"],
+  ["m2", "Cartão Preto"],
+]);
 const OPCOES = [{ id: "cat-1", nome: "Categoria Um", cor: "verde" }] as const;
 
 /**
@@ -160,6 +165,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -196,6 +202,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -216,6 +223,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -243,6 +251,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
         competenciaCorrente={MARCO}
         lancamentos={[item({ id: "3", origem: "AVULSO" })]}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -262,6 +271,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -294,6 +304,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -315,6 +326,7 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -352,6 +364,7 @@ describe("identificação da parcela (PARC-08, AC 7)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -385,6 +398,7 @@ describe("identificação da parcela (PARC-08, AC 7)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -429,6 +443,7 @@ describe("parcela na linha da descrição (LST-05, DENS-01)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -497,6 +512,7 @@ describe("valores e situação", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -531,6 +547,7 @@ describe("estado vazio (UI-02, AC 6)", () => {
         competenciaCorrente={MARCO}
         lancamentos={[]}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -558,6 +575,7 @@ describe("categoria na lista", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -586,6 +604,7 @@ describe("categoria na lista", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -608,6 +627,7 @@ describe("categoria na lista", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -627,6 +647,7 @@ describe("categoria na lista", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -653,6 +674,7 @@ describe("Receita na entrada e seletor no gasto (TRC-01, TRC-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -758,6 +780,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -783,6 +806,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -817,6 +841,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -839,6 +864,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -867,6 +893,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -907,6 +934,7 @@ describe('o "⋯" da parcela exclui desta em diante (EXC-01, EXC-02)', () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -1031,6 +1059,7 @@ describe("a situação vencida aparece na linha (VENC-01, AC 6)", () => {
       <TabelaLancamentos
         competenciaCorrente={corrente}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -1095,6 +1124,7 @@ describe("os dois controles da linha continuam separados (TOQUE-01)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -1131,6 +1161,7 @@ describe("o vazio do mês oferece a saída (VAZIO-01, ACs 1 e 4)", () => {
           competenciaCorrente={MARCO}
           lancamentos={[]}
           categorias={CATEGORIAS}
+          cartoes={CARTOES}
           alternarPagamento={alternarOk}
           confirmarValor={confirmarOk}
           editarValor={editarOk}
@@ -1220,6 +1251,7 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={opcoes.corrente ?? MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -1404,6 +1436,7 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -1479,6 +1512,7 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
       <TabelaLancamentos
         competenciaCorrente={MARCO}
         categorias={CATEGORIAS}
+        cartoes={CARTOES}
         alternarPagamento={alternarOk}
         confirmarValor={confirmarOk}
         editarValor={editarOk}
@@ -1504,5 +1538,74 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
     ).toBeDefined();
     expect(linha("Conta fixa").queryByRole("button", { name: /editar o valor/ })).toBeNull();
     expect(linha("Conta fixa").queryByRole("button", { name: /^Mais ações/ })).toBeNull();
+  });
+});
+
+describe("em qual cartão está cada compra (ORD-02)", () => {
+  function montar() {
+    render(
+      <TabelaLancamentos
+        competenciaCorrente={MARCO}
+        categorias={CATEGORIAS}
+        cartoes={CARTOES}
+        alternarPagamento={alternarOk}
+        confirmarValor={confirmarOk}
+        editarValor={editarOk}
+        excluir={excluirOk}
+        excluirCompra={excluirCompraOk}
+        opcoesDeCategoria={OPCOES}
+        trocarCategoria={trocarOk}
+        lancamentos={[
+          item(
+            {
+              id: "p-1",
+              origem: "PARCELA",
+              descricao: "Compra A",
+              compraId: "c1",
+              numeroParcela: 2,
+            },
+            { numero: 2, total: 4, restantes: 2 },
+          ),
+          item({ id: "a-1", descricao: "Compra B", meioPagamentoId: "m2" }, null, "CARTAO"),
+          item({ id: "a-2", descricao: "Gasto do mês" }),
+          item({ id: "a-3", descricao: "Entrada avulsa", natureza: "RECEITA" }),
+          item({ id: "f-1", origem: "RECORRENCIA", recorrenciaId: "r1", descricao: "Conta fixa" }),
+        ]}
+      />,
+    );
+  }
+
+  const bloco = (nome: string) => within(screen.getByRole("region", { name: nome }));
+
+  it("o bloco do cartão ganha a coluna Cartão, entre Categoria e Data (AC 1)", () => {
+    montar();
+
+    expect(
+      bloco("Cartão de Crédito")
+        .getAllByRole("columnheader")
+        .map((coluna) => coluna.textContent),
+    ).toEqual(["Descrição", "Categoria", "Cartão", "Data", "Situação", "Valor"]);
+  });
+
+  it.each([
+    ["Compra A", "Cartão Roxo"],
+    ["Compra B", "Cartão Preto"],
+  ])("%s diz %s na célula do cartão e embaixo da categoria (ACs 1 e 3)", (compra, cartao) => {
+    montar();
+    const celulas = within(screen.getByText(compra).closest("tr") as HTMLElement).getAllByRole(
+      "cell",
+    );
+
+    expect(celulas[2]?.textContent).toBe(cartao);
+    /* O nome inteiro, para quando a coluna o corta (Edge Case). */
+    expect(within(celulas[2] as HTMLElement).getByTitle(cartao)).toBeDefined();
+    expect(within(celulas[1] as HTMLElement).getByText(cartao)).toBeDefined();
+  });
+
+  it.each(["Entradas", "Fixos", "Gastos do Mês"])("%s não mostra cartão (AC 4)", (nome) => {
+    montar();
+
+    expect(bloco(nome).getAllByRole("columnheader")).toHaveLength(5);
+    expect(bloco(nome).queryByText(/^Cartão (Roxo|Preto)$/)).toBeNull();
   });
 });

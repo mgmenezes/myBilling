@@ -20,7 +20,7 @@ const { replace, estado } = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ replace, refresh: vi.fn() }),
   useSearchParams: () => estado.parametros,
 }));
 
@@ -43,6 +43,7 @@ function montar(exibidos?: {
       categorias={CATEGORIAS}
       meios={MEIOS}
       usuarios={USUARIOS}
+      ordem="DATA"
       totalVisivel={exibidos?.totalVisivel ?? "R$ 120,00"}
       quantidadeVisivel={exibidos?.quantidadeVisivel ?? 2}
     />,
@@ -166,8 +167,9 @@ describe("os chips no lugar do select de categoria (LST-01)", () => {
     const { container: cartao } = montar();
 
     expect(within(cartao).queryByRole("combobox", { name: "Categoria" })).toBeNull();
-    expect(within(cartao).getAllByRole("combobox")).toHaveLength(3);
-    for (const rotulo of ["Meio de pagamento", "Pessoa", "Situação"]) {
+    /* "Ordenar por" chegou depois, com ORD-01. */
+    expect(within(cartao).getAllByRole("combobox")).toHaveLength(4);
+    for (const rotulo of ["Meio de pagamento", "Pessoa", "Situação", "Ordenar por"]) {
       expect(within(cartao).getByRole("combobox", { name: rotulo })).toBeDefined();
     }
   });

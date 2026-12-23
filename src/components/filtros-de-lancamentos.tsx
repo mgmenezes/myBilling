@@ -2,9 +2,11 @@
 
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { useId } from "react";
+import type { OrdemDosLancamentos } from "@/application/mes/ordenar-lancamentos";
 import { ChipsDeCategoria, type TotalDeCategoria } from "./chips-de-categoria";
 import { useFiltrosNaUrl } from "./filtros-na-url";
 import type { OpcaoDeCadastro } from "./form-compra";
+import { SeletorDeOrdem } from "./seletor-de-ordem";
 
 /**
  * Busca e filtros da lista de lançamentos.
@@ -37,6 +39,7 @@ export function FiltrosDeLancamentos({
   categorias,
   meios,
   usuarios,
+  ordem,
   totalVisivel,
   quantidadeVisivel,
 }: {
@@ -44,6 +47,8 @@ export function FiltrosDeLancamentos({
   readonly categorias: ReadonlyArray<TotalDeCategoria>;
   readonly meios: ReadonlyArray<OpcaoDeCadastro>;
   readonly usuarios: ReadonlyArray<OpcaoDeCadastro>;
+  /** A ordem em uso. Não é filtro: não conta em "com N filtros" (ORD-01). */
+  readonly ordem: OrdemDosLancamentos;
   readonly totalVisivel: string;
   readonly quantidadeVisivel: number;
 }) {
@@ -113,7 +118,7 @@ export function FiltrosDeLancamentos({
         aoEscolher={(categoriaId) => navegarCom({ categoriaId: categoriaId ?? "" })}
       />
 
-      <div className="grid gap-3 sm:grid-cols-3 2xl:grid-cols-1">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-1">
         {seletor("meioPagamentoId", "Meio de pagamento", meios)}
         {seletor("usuarioId", "Pessoa", usuarios)}
         <div className="flex flex-col gap-1">
@@ -132,6 +137,7 @@ export function FiltrosDeLancamentos({
             <option value="VENCIDO">Vencido</option>
           </select>
         </div>
+        <SeletorDeOrdem ordem={ordem} className={CAMPO} />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 2xl:order-first 2xl:border-t-0 2xl:border-b 2xl:pt-0 2xl:pb-3">

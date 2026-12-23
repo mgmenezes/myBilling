@@ -131,6 +131,7 @@ const CABECALHO = "md:px-4 md:pb-2 text-left text-[13px] font-medium text-ink-mu
 export function TabelaLancamentos({
   lancamentos,
   categorias,
+  cartoes,
   competenciaCorrente,
   alternarPagamento,
   confirmarValor,
@@ -148,6 +149,11 @@ export function TabelaLancamentos({
    * ainda a tem precisa vê-la pelo nome (TRC-02, AC 3).
    */
   readonly categorias: ReadonlyMap<string, string>;
+  /**
+   * Id para nome dos cartões que aparecem no mês, **inclusive os arquivados**:
+   * a compra continua no cartão em que foi feita (ORD-02, AC 5).
+   */
+  readonly cartoes: ReadonlyMap<string, string>;
   /** As ativas, na ordem dos formulários: são as opções do seletor. */
   readonly opcoesDeCategoria: SeletorDeCategoriaProps["categorias"];
   /**
@@ -192,6 +198,7 @@ export function TabelaLancamentos({
         recolhido={recolhidos.includes("ENTRADAS")}
         titulo="Entradas"
         categorias={categorias}
+        cartoes={cartoes}
         competenciaCorrente={competenciaCorrente}
         alternarPagamento={alternarPagamento}
         confirmarValor={confirmarValor}
@@ -210,6 +217,7 @@ export function TabelaLancamentos({
           recolhido={recolhidos.includes(bloco.bloco)}
           titulo={bloco.titulo}
           categorias={categorias}
+          cartoes={cartoes}
           competenciaCorrente={competenciaCorrente}
           alternarPagamento={alternarPagamento}
           confirmarValor={confirmarValor}
@@ -248,6 +256,7 @@ function BlocoDeLancamentos({
   titulo,
   itens,
   categorias,
+  cartoes,
   competenciaCorrente,
   alternarPagamento,
   confirmarValor,
@@ -264,6 +273,7 @@ function BlocoDeLancamentos({
   readonly titulo: string;
   readonly itens: ReadonlyArray<LancamentoDoMes>;
   readonly categorias: ReadonlyMap<string, string>;
+  readonly cartoes: ReadonlyMap<string, string>;
   readonly competenciaCorrente: Competencia;
   readonly alternarPagamento: typeof alternarPagamentoAction;
   readonly confirmarValor: typeof confirmarValorAction;
@@ -274,6 +284,8 @@ function BlocoDeLancamentos({
   readonly opcoesDeCategoria: SeletorDeCategoriaProps["categorias"];
   readonly trocarCategoria: typeof trocarCategoriaAction;
 }) {
+  /* Só o bloco do cartão diz em qual cartão a compra está (ORD-02, AC 4). */
+  const mostraCartao = chave === "CARTAO";
   return (
     <BlocoRecolhivel
       id={id}
@@ -295,6 +307,11 @@ function BlocoDeLancamentos({
               <th scope="col" className={CABECALHO}>
                 Categoria
               </th>
+              {mostraCartao ? (
+                <th scope="col" className={`${CABECALHO} hidden xl:table-cell`}>
+                  Cartão
+                </th>
+              ) : null}
               <th scope="col" className={CABECALHO}>
                 Data
               </th>
@@ -309,6 +326,7 @@ function BlocoDeLancamentos({
           <tbody className="block md:table-row-group">
             {itens.map((item) => {
               const { lancamento, parcela } = item;
+              const cartao = mostraCartao ? cartoes.get(lancamento.meioPagamentoId) : undefined;
               return (
                 <tr
                   key={lancamento.id}
@@ -352,7 +370,24 @@ function BlocoDeLancamentos({
                         trocarCategoria={trocarCategoria}
                       />
                     )}
+                    {/* De 768 a 1.279 px não cabe mais uma coluna: o cartão vai
+                        embaixo da categoria (ORD-02, AC 3). */}
+                    {cartao === undefined ? null : (
+                      <span className="mt-1 hidden text-[13px] text-ink-muted md:block xl:hidden">
+                        {cartao}
+                      </span>
+                    )}
                   </td>
+                  {/* No celular a célula é uma linha do cartão do lançamento. No
+                      computador o nome comprido é cortado, e não quebra: a linha
+                      continua baixa (DENS-01, AC 1). */}
+                  {mostraCartao ? (
+                    <td className={`${CELULA} text-ink-muted md:max-xl:hidden!`}>
+                      <span title={cartao} className="block truncate xl:max-w-36">
+                        {cartao}
+                      </span>
+                    </td>
+                  ) : null}
                   <td className={`${CELULA} tabular text-ink-muted`}>
                     {formatarData(lancamento.dataEvento)}
                   </td>

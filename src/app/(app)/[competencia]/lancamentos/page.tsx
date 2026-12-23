@@ -10,7 +10,9 @@ import {
   type Situacao,
 } from "@/application/mes/filtrar-lancamentos";
 import { filtrosAtivos } from "@/application/mes/filtros-ativos";
+import { nomesDosCartoes } from "@/application/mes/nomes-dos-cartoes";
 import { obterVisaoMensal } from "@/application/mes/obter-visao-mensal/handler";
+import { ordenarLancamentos } from "@/application/mes/ordenar-lancamentos";
 import { totaisPorCategoria } from "@/application/mes/totais-por-categoria";
 import {
   MESES_DE_PROJECAO,
@@ -34,6 +36,7 @@ import { db } from "@/infrastructure/db/client";
 import { RecorrenciaRepositoryDrizzle } from "@/infrastructure/db/repositories/recorrencia.repository";
 import { COOKIE_BLOCOS_RECOLHIDOS, lerBlocosRecolhidos } from "@/lib/blocos-recolhidos";
 import { formatarBRL } from "@/lib/formatar";
+import { COOKIE_ORDEM, lerOrdem } from "@/lib/ordem-dos-lancamentos";
 import { hojeEm } from "@/lib/relogio";
 import { sessaoDaUI } from "../../sessao";
 import { CadastroDeLancamento } from "../cadastro-de-lancamento";
@@ -142,6 +145,7 @@ export default async function PaginaDeLancamentos({
     ZERO_CENTS,
   );
   const temFiltro = contarFiltrosAtivos(filtro) > 0;
+  const nomePorCartao = await nomesDosCartoes(repositorios.cadastros, visao.lancamentos, meios);
   /* O lançamento carrega só o id da categoria; o nome vive no cadastro, e é
      aqui que os dois se encontram — uma vez, e não por linha da tabela. Todas,
      arquivadas inclusive: o gasto que ainda tem uma arquivada a vê pelo nome no
@@ -174,7 +178,10 @@ export default async function PaginaDeLancamentos({
   const dataPadrao = dataPadraoDoLancamento(resultado.value, hoje);
   /* Lido aqui, e não no navegador: o bloco que a pessoa recolheu já sai
      fechado no HTML, sem abrir e fechar diante dela (LST-02, AC 4). */
-  const recolhidos = lerBlocosRecolhidos((await cookies()).get(COOKIE_BLOCOS_RECOLHIDOS)?.value);
+  const cookiesDaPagina = await cookies();
+  const recolhidos = lerBlocosRecolhidos(cookiesDaPagina.get(COOKIE_BLOCOS_RECOLHIDOS)?.value);
+  /* Também do cookie: a lista já sai na última ordem escolhida (ORD-01, AC 9). */
+  const ordem = lerOrdem(cookiesDaPagina.get(COOKIE_ORDEM)?.value);
   /* Os filtros da URL com o nome que a barra compacta mostra (LST-03, AC 4).
      O nome da categoria sai do mesmo mapa da tabela, arquivadas inclusive. */
   const ativos = filtrosAtivos(filtro, {
@@ -227,6 +234,7 @@ export default async function PaginaDeLancamentos({
             categorias={gastoPorCategoria}
             meios={meios.map((m) => ({ id: m.id, nome: m.nome }))}
             usuarios={usuarios.map((u) => ({ id: u.id, nome: u.nome }))}
+            ordem={ordem}
             totalVisivel={formatarBRL(total)}
             quantidadeVisivel={visiveis.length}
           />
@@ -247,7 +255,8 @@ export default async function PaginaDeLancamentos({
           </p>
         ) : (
           <TabelaLancamentos
-            lancamentos={temFiltro ? visiveis : visao.lancamentos}
+            lancamentos={ordenarLancamentos(temFiltro ? visiveis : visao.lancamentos, ordem)}
+            cartoes={nomePorCartao}
             categorias={nomePorCategoria}
             opcoesDeCategoria={opcoesDeCategoria}
             competenciaCorrente={corrente.value}

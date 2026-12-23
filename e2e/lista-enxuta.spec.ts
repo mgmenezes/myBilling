@@ -481,7 +481,12 @@ for (const largura of [1024, 1280, 1440]) {
       }
       await expect(
         page.getByRole("region", { name: "Cartão de Crédito" }).getByRole("columnheader"),
-      ).toHaveText(["Descrição", "Categoria", "Data", "Situação", "Valor"]);
+      ).toHaveText(
+        /* A coluna Cartão existe a partir de 1.280 px (ORD-02). */
+        ["Descrição", "Categoria", "Cartão", "Data", "Situação", "Valor"].filter(
+          (coluna) => largura >= 1280 || coluna !== "Cartão",
+        ),
+      );
     });
   });
 }

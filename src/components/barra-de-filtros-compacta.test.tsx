@@ -209,6 +209,7 @@ function Pagina() {
           categorias={[]}
           meios={[]}
           usuarios={[]}
+          ordem="DATA"
           totalVisivel="R$ 0,00"
           quantidadeVisivel={0}
         />

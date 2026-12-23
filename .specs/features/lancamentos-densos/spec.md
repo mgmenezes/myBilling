@@ -81,7 +81,8 @@ deles por tela.
    esquerda dele; de 768 a 1.279 px, embaixo do valor e alinhado à direita com ele, como antes desta
    fatia (limiar confirmado pelo dono em 2026-10-31)
 6. The system SHALL manter as colunas Descrição, Categoria, Data, Situação e Valor, e o seletor de
-   categoria na linha, com o comportamento de hoje (TRC)
+   categoria na linha, com o comportamento de hoje (TRC). **No bloco Cartão de Crédito**, a
+   coluna Cartão entra entre Categoria e Data a partir de 1.280 px (ORD-02, `ordenar-lancamentos`, 2026-12-23)
 
 **Independent Test**: em 1.920 px, com uma compra em 3 parcelas, um fixo confirmado e um avulso,
 toda linha mede até 48 px e a parcela mostra "2/3 · faltam 1" ao lado da descrição.
