@@ -7,7 +7,7 @@
 > **2026-12-23: um mês já importado aceita a planilha de novo** (fatia `reenviar-planilha`, AD-029,
 > branch `feat/reenviar-planilha`): o reenvio compara a aba com o que o mês tem e grava só a
 > diferença; o pago e o feito à mão não saem, e os fixos dos meses seguintes não mudam. A migration
-> `0005` cria `importacao_origem`. Spec em `.specs/features/reenviar-planilha/spec.md`.
+> `0005` cria `importacao_origem`, e a `0006` aceita compra de total zero. Spec em `.specs/features/reenviar-planilha/spec.md`.
 >
 > **2026-11-02: o app também virou Jano** (fatia `renomear-jano`, AD-028, branch `feat/renomear-jano`,
 > worktree `.worktrees/renomear-jano`): login com o herói da landing, marca de dois arcos no menu e na

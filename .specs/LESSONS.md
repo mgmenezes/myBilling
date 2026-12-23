@@ -534,6 +534,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: F5 REEN-03 AC 3 e AC 5 / src/domain/importacao/planejar-reenvio.ts:400 (spec,importacao)
 - last seen: 2026-12-23T14:45:59Z
 
+### L-091 - Quando a spec ou o guia indicar uma saída manual para uma limitação, execute essa saída no app antes de escrevê-la.
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `spec,docs` · harmful: 0
+- features: reenviar-planilha
+- evidence: H1 / docs/importacao.md:127 (spec,docs)
+- last seen: 2026-12-23T14:54:57Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

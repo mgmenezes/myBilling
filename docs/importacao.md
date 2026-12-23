@@ -124,7 +124,8 @@ o CSV e escolha o mês. O app avisa que ele já foi importado, e a conferência 
 - **Compras novas** entram com as parcelas dos meses seguintes.
 - **Linha que o app não conseguiu ler** não tira nada: o que já estava no mês fica como está.
 - **Atenção ao renomear uma compra parcelada.** Se a parcela de um mês seguinte já está paga, ela fica
-  com o nome antigo e a compra nova traz outra no mesmo mês. Exclua uma das duas.
+  com o nome antigo e a compra nova traz outra no mesmo mês. Para resolver, desmarque o pagamento da
+  antiga, exclua-a e marque a nova como paga.
 - **O próximo mês esperado não muda.**
 
 ---

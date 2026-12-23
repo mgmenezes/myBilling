@@ -123,7 +123,8 @@ nos meses que já importei depois.
    sistema SHALL aplicar de M em diante, respectivamente, nova vigência, recorrência sem fim ou
    encerramento
 6. WHEN a linha de um fixo cuja ocorrência de M foi cancelada por um reenvio volta à planilha THEN o
-   sistema SHALL reativar a ocorrência com o valor da linha
+   sistema SHALL reativar a ocorrência com o valor da linha, salvo se um homônimo do mês a receber antes
+   (ver Edge Cases)
 7. WHEN uma linha reconhecida tem valor ilegível THEN o sistema SHALL manter o valor da ocorrência e
    listar a linha como não lida
 
@@ -275,7 +276,8 @@ situações na conferência, gravar e encontrar outubro atualizado e novembro ig
   depois os que um reenvio tirou, e em cada grupo os de valor igual antes dos demais
 - WHEN um reenvio renomeia ou corrige uma compra cuja parcela de M não está paga e alguma seguinte
   está THEN a parcela paga fica na compra antiga e a nova nasce inteira: aquele mês fica com as duas
-  (limitação conhecida; é a soma de REEN-03 AC 3 e AC 5, e a paga se exclui à mão)
+  (limitação conhecida; é a soma de REEN-03 AC 3 e AC 5). A saída é
+  desmarcar o pagamento da antiga, excluí-la e marcar a nova como paga
 - WHEN a linha já está no mês e a categoria dela foi renomeada ou arquivada no Jano THEN o reenvio
   SHALL não recriá-la nem reativá-la; só item novo cria ou reativa categoria
 - WHEN o arquivo tem linhas em outra ordem e o mesmo conteúdo THEN o reenvio SHALL não alterar nada
@@ -286,13 +288,13 @@ situações na conferência, gravar e encontrar outubro atualizado e novembro ig
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| REEN-01 | P1: Escolher um mês já importado | T1 a T8 | Implemented |
-| REEN-02 | P1: Fixos e entradas fixas | T1 a T8 | Implemented |
-| REEN-03 | P1: Compras parceladas | T1 a T8 | Implemented |
-| REEN-04 | P1: Gastos do mês e entradas avulsas | T1 a T8 | Implemented |
-| REEN-05 | P1: Pago e feito à mão | T1 a T8 | Implemented |
-| REEN-06 | P1: Gravar com segurança | T1 a T8 | Implemented |
-| REEN-07 | P1: Conferir antes de gravar | T1 a T8 | Implemented |
+| REEN-01 | P1: Escolher um mês já importado | T1 a T8, F1 a F7 | Verified |
+| REEN-02 | P1: Fixos e entradas fixas | T1 a T8, F1 a F7 | Verified |
+| REEN-03 | P1: Compras parceladas | T1 a T8, F1 a F7 | Verified |
+| REEN-04 | P1: Gastos do mês e entradas avulsas | T1 a T8, F1 a F7 | Verified |
+| REEN-05 | P1: Pago e feito à mão | T1 a T8, F1 a F7 | Verified |
+| REEN-06 | P1: Gravar com segurança | T1 a T8, F1 a F7 | Verified |
+| REEN-07 | P1: Conferir antes de gravar | T1 a T8, F1 a F7 | Verified |
 
 **Coverage:** 7 total, 7 mapped to tasks, 0 unmapped.
 

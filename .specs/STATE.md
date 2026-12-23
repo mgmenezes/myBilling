@@ -452,8 +452,8 @@
   `.worktrees/reenviar-planilha`, a partir da `main` em `fde68b6`. Spec, design e tasks em
   `.specs/features/reenviar-planilha/`.
 - **O que é**: um mês já importado aceita a planilha de novo, e só a diferença entra.
-- **Completed**: T1 a T8; rodadas 1 e 2 da verificação FAIL, lacunas corrigidas.
-- **In-progress**: verificação independente (`validation.md`).
+- **Completed**: T1 a T8; verificação PASS na rodada 3 (`validation.md`).
+- **In-progress**: nada.
 - **Next step**: (1) merge na `main` e `git push`, já autorizados pelo dono em 2026-12-23; (2) conferir
   no CI as migrations `0005` e `0006`: até elas rodarem, falham sem gravar nada a
   importação e, como já acontecia, a exclusão de uma compra desde a parcela 1; (3) a barra do mês numa

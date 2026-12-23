@@ -1,8 +1,113 @@
 # Reenviar a planilha de um mês já importado — Validação
 
-## Validation: reenviar-planilha — **FAIL** ❌
+## Validation: reenviar-planilha — **PASS** ✅
 
-**Rodada vigente**: 2 (2026-12-23). A rodada 1 fica abaixo como foi escrita, com o veredito da época.
+**Rodada vigente**: 3 (2026-12-23). As rodadas 1 e 2 ficam abaixo, com o veredito de cada época.
+**Spec**: `.specs/features/reenviar-planilha/spec.md`
+**Intervalo do diff**: `0ef1c3a..a871c74`, sem o `817fffd` (barra do mês, fora da spec). Com as rodadas
+anteriores, a fatia inteira é `fde68b6..a871c74`.
+**Verifier**: subagente independente (autor ≠ verificador)
+
+As lacunas G1, G2, G3 e R20 estão fechadas, e nenhum mutante sobreviveu. O código cumpre a spec. Fica
+**uma correção de texto a fazer antes de publicar** (H1): a saída que a spec e o guia dão para a compra
+renomeada não funciona no app.
+
+---
+
+# Rodada 3
+
+## O que fechou
+
+| Lacuna | Situação | Evidência |
+| --- | --- | --- |
+| G1: entrada ilegível | ✅ | `src/domain/importacao/planejar-reenvio.ts:282`; teste em `src/domain/importacao/planejar-reenvio.test.ts:762`; a sonda em Postgres que dava `retirados: 1` agora dá `0` |
+| G2 e S6: ordem das passadas | ✅ | `src/domain/importacao/planejar-reenvio.test.ts:326`, `:354`, `:360` e `:367`; edge case em `spec.md:274` |
+| G3: categoria de item novo | ✅ | `src/application/importacao/gravar-reenvio/handler.test.ts:399`: fixo, compra e gasto, conferindo a categoria no lançamento gravado |
+| R20: total negativo | ✅ | `src/infrastructure/db/restricoes.integration.test.ts:320` |
+| F5: declarar a limitação | ⚠️ Declarada, com saída errada | H1 |
+| Regra da linha não lida nas premissas | ✅ | `spec.md:55`, marcada como não confirmada |
+| Nota do STATE | ✅ | Diz que a exclusão desde a parcela 1 também espera a `0006` |
+
+## A ordem nova das passadas
+
+Sonda de propriedade no plano, com 20.000 casos gerados (até quatro fixos homônimos em dois meios,
+pagos, à mão ou tirados, até três linhas, com e sem linha ilegível), aplicando o plano e reenviando:
+
+- o segundo envio não muda nada;
+- toda linha da aba fica no mês, com o valor dela;
+- nada pago ou feito à mão sai;
+- sem linha ilegível, o que sobra no mês fora da aba está sempre em "Fica".
+
+A sonda mantém a ordem dos fixos entre os envios, como o app faz (por início e id).
+
+## O que fica aberto
+
+### H1 (texto, corrigir antes de publicar): a saída indicada para F5 não funciona
+
+- **Onde**: `spec.md:278` ("a paga se exclui à mão") e `docs/importacao.md:127` ("Exclua uma das duas").
+- **Prova em Postgres, pela action**: excluir a parcela paga é recusado com `NADA_A_EXCLUIR`. Excluir a
+  nova a partir daquele mês é aceito e tira também as parcelas seguintes, que já não existem na compra
+  antiga: no caso testado saíram três, e dois meses ficaram sem a compra.
+- **O que funciona, também provado**: desmarcar o pagamento da parcela antiga e excluí-la. Depois,
+  marcar a parcela da compra nova como paga.
+- **Correção**: trocar as duas frases por essa sequência. Não muda código nem pede nova verificação.
+
+### H2 (baixo, decisão do dono): tirar e devolver uma linha pode não voltar ao ponto de partida
+
+Há um fixo de planilha de 1200 e um homônimo, à mão ou pago, de 1000. Um reenvio tira o de 1200; outro
+o devolve. A linha pega o homônimo, que passa de 1000 a 1200, e o tirado não volta: o mês fica com um
+fixo em vez de dois. Provado no plano. É o preço da ordem nova e segue a premissa aprovada; a
+conferência mostra a mudança de valor. Só acontece com homônimos de mesmo meio e atinge só o mês
+reenviado. A ordem antiga acertava este caso e errava o S6.
+
+### Menores
+
+- REEN-02 AC 6 (`spec.md:125`) diz sem ressalva que a ocorrência tirada volta. O edge case abre uma
+  exceção que o critério não cita.
+- S10 e a janela de milissegundos em `MovimentoRepository.cancelar` continuam como na rodada 2.
+
+## Sensor de discriminação
+
+33 mutantes em worktree temporário, já removido: **33 mortos, nenhum vivo**.
+
+| # | Falha injetada | Resultado |
+| --- | --- | --- |
+| R01 | Tirado de valor igual antes de todos | Morto |
+| R02, R02b | Valor diferente: tirado antes do que está no mês, em duas formas | Mortos |
+| R04 | Ordem antiga (igual tirado antes de qualquer ativo) | Morto |
+| R04b, R04c | Qualquer valor antes do igual, entre ativos e entre tirados | Mortos |
+| R03 | Sem as passadas de valor igual | Morto |
+| N01 | Entrada volta a consultar o "Tipo" vazio | Morto |
+| N02, N03 | Meio ignorado em todos os blocos; nome ignorado | Mortos |
+| N04, R10, R11 | Categoria de gasto, de compra e de fixo novos não é criada | Mortos |
+| N05 | Passada sem separar ativo de tirado | Morto |
+| R20 | `<= 0` na `0006` | Morto |
+| R05 a R09, R12 a R19, M01b, M03, M18, M27, M34 | Falhas da rodada 2 refeitas | Mortos |
+
+**Profundidade**: P0.
+
+## Gate em `a871c74`
+
+| Parte | Situação |
+| --- | --- |
+| `next typegen` e `tsc --noEmit` | ✅ |
+| `biome check` | ✅ 422 arquivos |
+| Unitários, com cobertura | ✅ 2365 passaram |
+| Integração (Postgres) | ✅ 463 passaram |
+| Sondas das rodadas 1 e 2 | ✅ Menos as duas de F5, limitação declarada, e a S10, conforme a letra |
+| Build e e2e | Não rodei: em execução pelo coordenador. Este veredito não os cobre |
+
+Nenhum teste foi apagado, pulado ou enfraquecido. O teste do gasto novo virou três casos e confere mais.
+
+---
+
+# Rodada 2
+
+**Veredito da rodada 2**: FAIL ❌
+
+Os números de linha desta seção são os de `0ef1c3a`.
+
+**Data**: 2026-12-23
 **Spec**: `.specs/features/reenviar-planilha/spec.md`
 **Intervalo do diff**: `fde68b6..0ef1c3a` (correções: `788635e..0ef1c3a`). O `817fffd`, da barra do
 mês no celular, está fora da spec e fora desta verificação.
@@ -15,7 +120,7 @@ edge cases (G2 e G3). G1 é correção de uma linha; G2 e G3 são só teste.
 
 ---
 
-# Rodada 2
+## Detalhe da rodada 2
 
 ## Lacunas, em ordem
 
