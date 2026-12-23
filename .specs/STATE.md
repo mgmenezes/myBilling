@@ -458,7 +458,9 @@
   no CI as migrations `0005` e `0006`: até elas rodarem, falham sem gravar nada a
   importação e, como já acontecia, a exclusão de uma compra desde a parcela 1; (3) a barra do mês numa
   linha só no celular (`fix(mes)`) sobe no mesmo push, também autorizada.
-- **Blockers**: nenhum.
+- **Blockers**: o run de `69b816f` falhou no e2e de Cadastros, como todo push na `main` desde
+  2026-11-01, por diferença de ordenação entre a imagem do Postgres do CI e a local. O job `migrate`
+  foi pulado: a produção está sem a `0005` e a `0006` até um run passar. Correção em `ci.yml`.
 - **Uncommitted files**: só `next-env.d.ts`, que o `next dev` regrava.
 - **Branch**: `feat/reenviar-planilha`.
 - **Observação**: rodar e2e e integração com `DATABASE_URL_TEST` próprio quando outra sessão estiver

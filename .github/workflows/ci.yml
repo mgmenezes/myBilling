@@ -19,8 +19,11 @@ jobs:
     # deixaria de ser o mesmo comando que roda no terminal.
     services:
       postgres:
-        # 18, a mesma de produção no Neon — ver docker-compose.yml.
-        image: postgres:18
+        # 18, a versão de produção no Neon, e a **mesma imagem** do
+        # docker-compose.yml. A variante sem `-alpine` ordena texto pela glibc:
+        # "conta Azul" sai na ordem do português, e o e2e de Cadastros, que
+        # confere que o banco **não** faz isso, falhava só aqui.
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: mybilling
           POSTGRES_PASSWORD: mybilling
