@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { cancelarLancamento as cancelarUso } from "@/application/mes/cancelar-lancamento/handler";
 import { criarLancamentoAvulso as criarAvulso } from "@/application/mes/criar-lancamento-avulso/handler";
+import { editarValor as editarUso } from "@/application/mes/editar-valor/handler";
 import { trocarCategoria as trocarUso } from "@/application/mes/trocar-categoria/handler";
+import { entradaEdicaoDeValorSchema } from "@/application/schemas/edicao-de-valor.schema";
 import { entradaLancamentoAvulsoSchema } from "@/application/schemas/lancamento-avulso.schema";
 import { entradaTrocaDeCategoriaSchema } from "@/application/schemas/troca-de-categoria.schema";
-import type { AlcanceDaTroca } from "@/domain";
+import type { AlcanceDaTroca, Cents } from "@/domain";
 import { ErroDeSessao, requireSession } from "@/infrastructure/auth/sessao";
 import { criarRepositorios } from "@/infrastructure/container";
 import { db } from "@/infrastructure/db/client";
@@ -167,6 +169,49 @@ export async function trocarCategoria(payload: unknown): Promise<ResultadoAction
     };
   } catch (erro) {
     return falhaInesperada("trocar categoria", erro);
+  }
+}
+
+export interface ValorEditado {
+  readonly lancamentoId: string;
+  readonly valorCentavos: number;
+}
+
+/**
+ * Corrige o valor de um avulso ou de uma parcela na linha da lista (EDV-01).
+ *
+ * Revalida o que `excluirCompraDestaParcela` revalida, e pela mesma razão: o
+ * valor novo muda o saldo do mês dele, o acumulado dos meses seguintes, o que
+ * Simular projeta e o ano da home.
+ */
+export async function editarValor(payload: unknown): Promise<ResultadoAction<ValorEditado>> {
+  const sessao = await requireSession().catch(apenasErroDeSessao);
+  if (sessao instanceof ErroDeSessao) {
+    return erroDeAction(sessao.codigo);
+  }
+
+  const validado = entradaEdicaoDeValorSchema.safeParse(payload);
+  if (!validado.success) {
+    return erroDeValidacao(validado.error.issues);
+  }
+
+  try {
+    const resultado = await editarUso(criarRepositorios(), {
+      lancamentoId: validado.data.lancamentoId,
+      valor: validado.data.valorCentavos as Cents,
+    });
+    if (!resultado.ok) {
+      return erroDeAction(resultado.error.code);
+    }
+
+    revalidatePath("/[competencia]/lancamentos", "page");
+    revalidatePath("/[competencia]", "page");
+    revalidatePath("/[competencia]/simular", "page");
+    revalidatePath("/");
+
+    return { ok: true, data: validado.data };
+  } catch (erro) {
+    return falhaInesperada("editar valor", erro);
   }
 }
 

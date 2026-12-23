@@ -34,10 +34,13 @@ vi.mock("@/infrastructure/auth/auth", async (original) => ({
   auth: async () => sessaoAtual,
 }));
 
-const { cancelarLancamento, criarLancamentoAvulso, trocarCategoria } = await import(
+const { cancelarLancamento, criarLancamentoAvulso, editarValor, trocarCategoria } = await import(
   "./lancamentos"
 );
 const { criarCliente, criarPool } = await import("@/infrastructure/db/client");
+const { CompraRepositoryDrizzle } = await import(
+  "@/infrastructure/db/repositories/compra.repository"
+);
 const { MovimentoRepositoryDrizzle } = await import(
   "@/infrastructure/db/repositories/movimento.repository"
 );
@@ -698,5 +701,170 @@ describe("trocarCategoria (TRC-03, TRC-04 AC 5, TRC-05)", () => {
       falha.mockRestore();
       log.mockRestore();
     }
+  });
+});
+
+describe("editarValor (EDV-01)", () => {
+  const INEXISTENTE = "99999999-9999-4999-8999-999999999999";
+  let compraId: string;
+
+  /** R$ 40,00 em 4x de R$ 10,00, de dezembro a março, com janeiro (a 2/4) pago. */
+  beforeEach(async () => {
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO compra_parcelada
+         (descricao, modo_entrada, valor_total_centavos, qtd_parcelas, parcela_inicial,
+          competencia_compra, politica_residuo, valor_amortizado_anterior_centavos,
+          usuario_id, meio_pagamento_id, idempotency_key)
+       VALUES ('Compra A', 'VALOR_PARCELA', 4000, 4, 1, '2026-12-01', 'PRIMEIRAS', 0, $1, $2, $3)
+       RETURNING id`,
+      [base.usuarioId, base.cartaoId, `chave-${crypto.randomUUID()}`],
+    );
+    compraId = rows[0]?.id ?? "";
+    for (const [indice, mes] of ["2026-12", "2027-01", "2027-02", "2027-03"].entries()) {
+      await pool.query(
+        `INSERT INTO movimento
+           (natureza, origem, descricao, competencia, data_evento, valor_centavos, pago_em,
+            usuario_id, meio_pagamento_id, compra_id, numero_parcela)
+         VALUES ('DESPESA', 'PARCELA', 'Compra A', $1, $1, 1000, $2, $3, $4, $5, $6)`,
+        [
+          `${mes}-01`,
+          mes === "2027-01" ? "2027-01-05" : null,
+          base.usuarioId,
+          base.cartaoId,
+          compraId,
+          indice + 1,
+        ],
+      );
+    }
+    revalidatePath.mockClear();
+  });
+
+  async function parcela(numero: number): Promise<string> {
+    const { rows } = await pool.query<{ id: string }>(
+      "SELECT id FROM movimento WHERE compra_id = $1 AND numero_parcela = $2",
+      [compraId, numero],
+    );
+    return rows[0]?.id ?? "";
+  }
+
+  async function avulso(): Promise<string> {
+    const criado = await criarLancamentoAvulso(entrada({ jaPago: true }));
+    if (!criado.ok) {
+      throw new Error(criado.erro.mensagem);
+    }
+    revalidatePath.mockClear();
+    return criado.data.id;
+  }
+
+  async function fotografia() {
+    return {
+      compras: (await pool.query("SELECT * FROM compra_parcelada ORDER BY id")).rows,
+      movimentos: (await pool.query("SELECT * FROM movimento ORDER BY id")).rows,
+    };
+  }
+
+  it("`requireSession` é a primeira instrução da action (AC 8)", () => {
+    const fonte = readFileSync(new URL("./lancamentos.ts", import.meta.url), "utf8");
+    const corpo = fonte.slice(fonte.indexOf("export async function editarValor"));
+    const primeira =
+      corpo
+        .slice(corpo.indexOf("{") + 1)
+        .trim()
+        .split("\n")[0] ?? "";
+
+    expect(primeira).toContain("requireSession()");
+  });
+
+  it("muda só a parcela, mantém o pagamento e ajusta o total da compra (ACs 2, 3 e 4)", async () => {
+    const lancamentoId = await parcela(2);
+    const antes = await fotografia();
+
+    const resultado = await editarValor({ lancamentoId, valorCentavos: 1234 });
+
+    expect(resultado).toEqual({ ok: true, data: { lancamentoId, valorCentavos: 1234 } });
+    expect(await fotografia()).toEqual({
+      compras: antes.compras.map((c) => ({ ...c, valor_total_centavos: "4234" })),
+      movimentos: antes.movimentos.map((m) =>
+        m.id === lancamentoId ? { ...m, valor_centavos: "1234" } : m,
+      ),
+    });
+  });
+
+  it("no avulso pago muda só o valor dele (ACs 1 e 4)", async () => {
+    const lancamentoId = await avulso();
+    const antes = await fotografia();
+
+    const resultado = await editarValor({ lancamentoId, valorCentavos: 1234 });
+
+    expect(resultado.ok).toBe(true);
+    expect(await fotografia()).toEqual({
+      compras: antes.compras,
+      movimentos: antes.movimentos.map((m) =>
+        m.id === lancamentoId ? { ...m, valor_centavos: "1234" } : m,
+      ),
+    });
+  });
+
+  it("revalida Lançamentos, a Visão geral, Simular e a home (AC 9)", async () => {
+    await editarValor({ lancamentoId: await parcela(2), valorCentavos: 1234 });
+
+    expect(revalidatePath.mock.calls.map(([rota]) => rota).sort()).toEqual([
+      "/",
+      "/[competencia]",
+      "/[competencia]/lancamentos",
+      "/[competencia]/simular",
+    ]);
+  });
+
+  it.each([
+    ["sem sessão (AC 8)", "NAO_AUTENTICADO"],
+    ["valor zero (AC 5)", "VALIDACAO"],
+    ["lançamento inexistente (AC 6)", "LANCAMENTO_NAO_ENCONTRADO"],
+  ])("recusa %s, sem gravar nem revalidar", async (_, code) => {
+    if (code === "NAO_AUTENTICADO") {
+      sessaoAtual = null;
+    }
+    const antes = await fotografia();
+
+    const resultado = await editarValor({
+      lancamentoId: code === "LANCAMENTO_NAO_ENCONTRADO" ? INEXISTENTE : await parcela(2),
+      valorCentavos: code === "VALIDACAO" ? 0 : 1234,
+    });
+
+    expect(resultado.ok ? "gravou" : resultado.erro.code).toBe(code);
+    if (!resultado.ok && code === "LANCAMENTO_NAO_ENCONTRADO") {
+      expect(resultado.erro.mensagem).toBe("Esse lançamento não existe mais.");
+    }
+    expect(await fotografia()).toEqual(antes);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("falha do banco vira ERRO_INESPERADO com código, sem gravar nada", async () => {
+    /* Uma compra cujo total já não fecha: o assert de conservação derruba a
+       transação, como derrubaria a segunda de duas edições simultâneas. */
+    const lancamentoId = await parcela(2);
+    const registro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const original = CompraRepositoryDrizzle.prototype.parcelasVigentes;
+    const espia = vi
+      .spyOn(CompraRepositoryDrizzle.prototype, "parcelasVigentes")
+      .mockImplementation(async function (this: never, ids) {
+        const lidas = await original.call(this, ids);
+        await pool.query(
+          "UPDATE movimento SET valor_centavos = 1100 WHERE compra_id = $1 AND numero_parcela = 3",
+          [compraId],
+        );
+        return lidas;
+      });
+
+    const resultado = await editarValor({ lancamentoId, valorCentavos: 1234 });
+    espia.mockRestore();
+
+    expect(resultado.ok ? "gravou" : resultado.erro.code).toBe("ERRO_INESPERADO");
+    expect(registro).toHaveBeenCalled();
+    registro.mockRestore();
+    const { rows } = await pool.query("SELECT valor_centavos FROM movimento WHERE id = $1", [
+      lancamentoId,
+    ]);
+    expect(rows).toEqual([{ valor_centavos: "1000" }]);
   });
 });

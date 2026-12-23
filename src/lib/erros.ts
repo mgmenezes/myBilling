@@ -5,6 +5,7 @@ import type { CodigoErroImportacao } from "@/application/importacao/prever-impor
 import type { CodigoErroCancelamento } from "@/application/mes/cancelar-lancamento/handler";
 import type { CodigoErroConfirmacao } from "@/application/mes/confirmar-valor/handler";
 import type { CodigoErroAvulso } from "@/application/mes/criar-lancamento-avulso/handler";
+import type { CodigoErroEdicaoDeValor } from "@/application/mes/editar-valor/handler";
 import type { CodigoErroPagamento } from "@/application/mes/marcar-pagamento/handler";
 import type { CodigoErroTrocaDeCategoria } from "@/application/mes/trocar-categoria/handler";
 import type { CodigoErroRecorrencia } from "@/application/recorrencias/criar-recorrencia/handler";
@@ -44,6 +45,7 @@ export type CodigoErroExibivel =
   | CodigoErroCancelamento
   | CodigoErroPagamento
   | CodigoErroConfirmacao
+  | CodigoErroEdicaoDeValor
   | CodigoErroRecorrencia
   | CodigoErroVersao
   | CodigoErroEdicaoFixo
@@ -98,6 +100,7 @@ const MENSAGENS: Record<CodigoErroExibivel, string> = {
   CICLO_NAO_CORRESPONDE_AO_TIPO:
     "Dia de fechamento e de vencimento existem só no cartão de crédito, e nele são obrigatórios.",
   LANCAMENTO_NAO_CONFIRMAVEL: "Só gasto fixo tem valor a confirmar.",
+  LANCAMENTO_DE_FIXO: "O valor de um fixo se confirma na própria linha dele.",
   PLANILHA_ARQUIVO_INVALIDO:
     "Este arquivo não parece uma aba da planilha exportada em CSV. No Google Sheets: Arquivo → Fazer download → Valores separados por vírgula (.csv).",
   /* `{bloco}` é composto pela action a partir de `detalhes.bloco`. */
