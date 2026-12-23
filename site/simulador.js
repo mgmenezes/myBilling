@@ -403,6 +403,7 @@ var SimuladorDaLanding = (() => {
     CATEGORIA_EM_RECEITA: "Entrada não tem categoria.",
     CICLO_NAO_CORRESPONDE_AO_TIPO: "Dia de fechamento e de vencimento existem só no cartão de crédito, e nele são obrigatórios.",
     LANCAMENTO_NAO_CONFIRMAVEL: "Só gasto fixo tem valor a confirmar.",
+    LANCAMENTO_DE_FIXO: "O valor de um fixo se confirma na própria linha dele.",
     PLANILHA_ARQUIVO_INVALIDO: "Este arquivo não parece uma aba da planilha exportada em CSV. No Google Sheets: Arquivo → Fazer download → Valores separados por vírgula (.csv).",
     /* `{bloco}` é composto pela action a partir de `detalhes.bloco`. */
     PLANILHA_BLOCO_AUSENTE: "O arquivo não tem o bloco “{bloco}”. Exporte a aba de um mês da planilha.",
