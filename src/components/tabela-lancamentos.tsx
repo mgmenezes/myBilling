@@ -308,7 +308,10 @@ function BlocoDeLancamentos({
                 Categoria
               </th>
               {mostraCartao ? (
-                <th scope="col" className={`${CABECALHO} hidden xl:table-cell`}>
+                <th
+                  scope="col"
+                  className={`${CABECALHO} hidden xl:table-cell xl:w-26 min-[102.5rem]:w-36`}
+                >
                   Cartão
                 </th>
               ) : null}
@@ -353,7 +356,10 @@ function BlocoDeLancamentos({
                       </span>
                     )}
                   </td>
-                  <td className={CELULA}>
+                  {/* Com a coluna Cartão, quem cede largura é o seletor, e não a
+                      descrição: senão a parcela vencida quebra em duas linhas
+                      (DENS-01, AC 1; ORD-02, AC 7). */}
+                  <td className={mostraCartao ? `${CELULA} xl:[&_select]:w-36` : CELULA}>
                     {lancamento.natureza === "RECEITA" ? (
                       <Chip tom="positivo">Receita</Chip>
                     ) : (
@@ -380,10 +386,14 @@ function BlocoDeLancamentos({
                   </td>
                   {/* No celular a célula é uma linha do cartão do lançamento. No
                       computador o nome comprido é cortado, e não quebra: a linha
-                      continua baixa (DENS-01, AC 1). */}
+                      continua baixa (DENS-01, AC 1). `w-0 min-w-full` tira o
+                      nome da conta da largura, que é a do título da coluna. */}
                   {mostraCartao ? (
                     <td className={`${CELULA} text-ink-muted md:max-xl:hidden!`}>
-                      <span title={cartao} className="block truncate xl:max-w-36">
+                      <span
+                        title={cartao}
+                        className="block truncate xl:w-0 xl:min-w-full xl:text-[13px]"
+                      >
                         {cartao}
                       </span>
                     </td>

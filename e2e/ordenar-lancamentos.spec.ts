@@ -31,6 +31,10 @@ const COMPRAS = [
   { descricao: "Água", dia: 5, parcela: [2, 2], arquivado: false },
 ] as const;
 
+/** Parcelas 2/12 de R$ 1.234,56, uma em cada cartão: o que mais ocupa a linha. */
+const VENCIDO = { mes: "2026-03", descricao: "Compra onze" };
+const A_VENCER = { mes: "2027-07", descricao: "Compra de vinte letr" };
+
 const POR_DATA = ["Zebra", "Curso", "Bota", "abelha", "Água"];
 const POR_PARCELAS = ["Água", "Bota", "Curso", "abelha", "Zebra"];
 const POR_NOME = ["abelha", "Água", "Bota", "Curso", "Zebra"];
@@ -50,6 +54,11 @@ test.beforeAll(async () => {
   );
   for (const compra of COMPRAS) {
     await semear(compra, compra.arquivado ? (rows[0]?.id ?? "") : base.cartaoId);
+  }
+  for (const cheio of [VENCIDO, A_VENCER]) {
+    for (const meioId of [base.cartaoId, rows[0]?.id ?? ""]) {
+      await semearLinhaCheia(cheio, meioId);
+    }
   }
   for (const [descricao, mes] of [
     ["Pera", MARCO],
@@ -79,11 +88,12 @@ async function inserir(
   meioId: string,
   compraId: string | null,
   numero: number | null,
+  centavos = 1000,
 ): Promise<void> {
   await pool.query(
     `INSERT INTO movimento (natureza, origem, descricao, competencia, data_evento, valor_centavos,
        usuario_id, meio_pagamento_id, compra_id, numero_parcela)
-     VALUES ('DESPESA', $1, $2, $3, $4, 1000, $5, $6, $7, $8)`,
+     VALUES ('DESPESA', $1, $2, $3, $4, $9, $5, $6, $7, $8)`,
     [
       compraId === null ? "AVULSO" : "PARCELA",
       descricao,
@@ -93,6 +103,7 @@ async function inserir(
       meioId,
       compraId,
       numero,
+      centavos,
     ],
   );
 }
@@ -116,6 +127,25 @@ async function semear(compra: (typeof COMPRAS)[number], meioId: string): Promise
   for (let n = numero; n <= total; n += 1) {
     const mes = `2027-${String(3 + n - numero).padStart(2, "0")}`;
     await inserir(compra.descricao, mes, compra.dia, meioId, rows[0]?.id ?? "", n);
+  }
+}
+
+async function semearLinhaCheia({ mes, descricao }: typeof VENCIDO, meioId: string): Promise<void> {
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO compra_parcelada
+       (descricao, modo_entrada, valor_total_centavos, qtd_parcelas, parcela_inicial,
+        competencia_compra, politica_residuo, valor_amortizado_anterior_centavos,
+        usuario_id, meio_pagamento_id, idempotency_key)
+     VALUES ($1, 'VALOR_PARCELA', $2, 12, 2, $3, 'PRIMEIRAS', $4, $5, $6, $7)
+     RETURNING id`,
+    [descricao, 12 * 123456, `${mes}-01`, 123456, base.usuarioId, meioId, `${mes}-${meioId}`],
+  );
+  /* As dez seguintes existem: sem elas a linha diria "última", que é mais curto. */
+  const [ano, primeiro] = mes.split("-").map(Number) as [number, number];
+  for (let n = 2; n <= 12; n += 1) {
+    const indice = ano * 12 + primeiro - 1 + n - 2;
+    const competencia = `${Math.floor(indice / 12)}-${String((indice % 12) + 1).padStart(2, "0")}`;
+    await inserir(descricao, competencia, 5, meioId, rows[0]?.id ?? "", n, 123456);
   }
 }
 
@@ -223,6 +253,51 @@ for (const largura of [360, 768, 1024, 1280, 1440, 1920]) {
       if (largura >= 1280) {
         expect(medida.maisAlta).toBeLessThanOrEqual(48);
       }
+    }
+  });
+}
+
+/** Altura das linhas do bloco do cartão, e quanto a tabela e a página passam da margem. */
+async function medirBloco(page: Page) {
+  return page.evaluate(() => {
+    const secao = document.querySelector("#bloco-cartao")?.closest("section");
+    const tabela = secao?.querySelector("table");
+    return {
+      alturas: [...(tabela?.querySelectorAll("tbody tr") ?? [])].map(
+        (linha) => linha.getBoundingClientRect().height,
+      ),
+      sobra: (tabela?.scrollWidth ?? 1e6) - (secao?.clientWidth ?? 0),
+      pagina: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+}
+
+for (const largura of [1280, 1440, 1536, 1640, 1920]) {
+  test(`em ${largura} px, a parcela vencida e a de nome comprido continuam numa linha só (ORD-02, AC 7; DENS-01, AC 1)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    for (const { mes, descricao } of [VENCIDO, A_VENCER]) {
+      await abrir(page, `/${mes}/lancamentos`);
+      await expect(bloco(page, "Cartão de Crédito").getByText("Vencido")).toHaveCount(
+        mes === VENCIDO.mes ? 2 : 0,
+      );
+
+      await expect(bloco(page, "Cartão de Crédito").getByText("2/12 · faltam 10")).toHaveCount(2);
+
+      const fechado = await medirBloco(page);
+      expect(fechado.alturas, mes).toHaveLength(2);
+      expect(Math.max(...fechado.alturas), mes).toBeLessThanOrEqual(48);
+      expect(fechado.sobra, mes).toBeLessThanOrEqual(0);
+
+      await bloco(page, "Cartão de Crédito")
+        .getByRole("button", { name: new RegExp(`valor de ${descricao}`) })
+        .first()
+        .click();
+      await expect(page.getByLabel(`Valor de ${descricao}`)).toBeVisible();
+      const aberto = await medirBloco(page);
+      expect(aberto.sobra, `${mes}, campo aberto`).toBeLessThanOrEqual(0);
+      expect(aberto.pagina, `${mes}, campo aberto`).toBeLessThanOrEqual(0);
     }
   });
 }

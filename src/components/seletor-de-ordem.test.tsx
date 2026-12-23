@@ -44,4 +44,12 @@ describe("Ordenar por", () => {
     expect(refresh).toHaveBeenCalledOnce();
     expect(seletor().value).toBe("NOME");
   });
+
+  it("acompanha a lista quando ela chega em outra ordem, escolhida em outra aba", () => {
+    const { rerender } = render(<SeletorDeOrdem ordem="DATA" className="" />);
+
+    rerender(<SeletorDeOrdem ordem="NOME" className="" />);
+
+    expect(seletor().value).toBe("NOME");
+  });
 });

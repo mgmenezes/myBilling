@@ -8,8 +8,9 @@ import type { LancamentoDoMes } from "./obter-visao-mensal/handler";
  * estável para manter essa ordem nos empates.
  *
  * O lançamento sem parcela vai para o fim em `PARCELAS`, por nome. É a compra à
- * vista no cartão, e também tudo dos outros blocos: lá a escolha vira ordem
- * alfabética, em vez de não fazer nada.
+ * vista no cartão, e também quase tudo dos outros blocos (a exceção é a compra
+ * parcelada na conta, em Gastos do Mês): lá a escolha vira ordem alfabética, em
+ * vez de não fazer nada.
  */
 
 /** Na ordem em que o seletor as oferece. A primeira é o padrão. */
@@ -17,7 +18,7 @@ export const ORDENS = ["DATA", "PARCELAS", "NOME"] as const;
 
 export type OrdemDosLancamentos = (typeof ORDENS)[number];
 
-/** Acento e caixa não separam nomes: "água" fica junto de "Agua". */
+/** Acento e caixa não separam nomes, e "Compra 2" vem antes de "Compra 10". */
 const ALFABETO = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
 
 function porNome(a: LancamentoDoMes, b: LancamentoDoMes): number {

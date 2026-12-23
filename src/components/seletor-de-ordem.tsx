@@ -33,6 +33,14 @@ export function SeletorDeOrdem({
   const router = useRouter();
   const id = useId();
   const [escolhida, setEscolhida] = useState(ordem);
+  const [recebida, setRecebida] = useState(ordem);
+
+  /* A lista veio em outra ordem, escolhida em outra aba: o seletor acompanha,
+     senão diria "Data" sobre uma lista por nome. */
+  if (ordem !== recebida) {
+    setRecebida(ordem);
+    setEscolhida(ordem);
+  }
 
   function escolher(valor: string) {
     const nova = ORDENS.find((opcao) => opcao === valor);

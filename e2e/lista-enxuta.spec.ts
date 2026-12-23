@@ -406,7 +406,7 @@ for (const largura of [1024, 1280, 1440]) {
   test.describe(`em ${largura} pixels`, () => {
     test.use({ viewport: { width: largura, height: 900 } });
 
-    test("as tabelas terminam dentro da coluna de conteúdo, com a parcela na célula da descrição e o seletor de 36 por 176 px (LST-05, ACs 1, 3, 4 e 5)", async ({
+    test("as tabelas terminam dentro da coluna de conteúdo, com a parcela na célula da descrição e o seletor de 36 px de altura e largura fixa (LST-05, ACs 1, 3, 4 e 5)", async ({
       page,
     }) => {
       await page.goto(`/${MARCO}/lancamentos`);
@@ -443,14 +443,23 @@ for (const largura of [1024, 1280, 1440]) {
         .evaluateAll((elementos) =>
           elementos.map((elemento) => {
             const { height, width } = elemento.getBoundingClientRect();
-            return { nome: elemento.getAttribute("title"), altura: height, largura: width };
+            return {
+              nome: elemento.getAttribute("title"),
+              noCartao: elemento.closest("section")?.querySelector("#bloco-cartao") != null,
+              altura: height,
+              largura: width,
+            };
           }),
         );
       /* Os dez fixos, Compra B e os oito gastos avulsos. */
       expect(seletores).toHaveLength(FIXOS + 1 + GASTOS.length);
-      for (const { nome, altura, largura: larguraDoSeletor } of seletores) {
+      expect(seletores.filter(({ noCartao }) => noCartao)).toHaveLength(2);
+      for (const { nome, noCartao, altura, largura: larguraDoSeletor } of seletores) {
+        /* No bloco do cartão o seletor cede largura à coluna Cartão, que existe
+           a partir de 1.280 px (ORD-02, AC 7). */
+        const esperada = noCartao && largura >= 1280 ? 144 : 176;
         expect(altura, `altura do seletor com ${nome}`).toBeCloseTo(36, 0);
-        expect(larguraDoSeletor, `largura do seletor com ${nome}`).toBeCloseTo(176, 0);
+        expect(larguraDoSeletor, `largura do seletor com ${nome}`).toBeCloseTo(esperada, 0);
       }
 
       /* A parcela fica na célula da descrição, e não noutra coluna, e na mesma

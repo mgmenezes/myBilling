@@ -6,12 +6,12 @@ import { ordenarLancamentos } from "./ordenar-lancamentos";
 
 let sequencia = 0;
 
-/** `restantes` ausente é lançamento sem parcela. */
-function item(descricao: string, restantes?: number): LancamentoDoMes {
+/** `restantes` ausente é lançamento sem parcela. `numero` é a parcela deste mês. */
+function item(descricao: string, restantes?: number, numero = 1): LancamentoDoMes {
   sequencia += 1;
   return {
     lancamento: { id: `l-${sequencia}`, descricao },
-    parcela: restantes === undefined ? null : { numero: 1, total: 1 + restantes, restantes },
+    parcela: restantes === undefined ? null : { numero, total: numero + restantes, restantes },
   } as LancamentoDoMes;
 }
 
@@ -38,6 +38,13 @@ describe("Parcelas acabando (ORD-01, ACs 1 a 3)", () => {
     ]);
   });
 
+  it("conta o que falta, e não o total nem o número da parcela (AC 1)", () => {
+    /* 1/4, 1/2, 9/10 e 12/12: por total, por número e por nome a ordem seria outra. */
+    const lista = [item("A", 3, 1), item("C", 1, 1), item("B", 1, 9), item("D", 0, 12)];
+
+    expect(nomes(ordenarLancamentos(lista, "PARCELAS"))).toEqual(["D", "B", "C", "A"]);
+  });
+
   it("com o mesmo número de restantes, por nome (AC 2)", () => {
     const lista = [item("Curso", 1), item("bota", 1), item("Água", 1)];
 
@@ -59,9 +66,17 @@ describe("Nome, de A a Z (ORD-01, AC 4)", () => {
   });
 });
 
+describe("nomes com número", () => {
+  it("Compra 2 vem antes de Compra 10", () => {
+    const lista = [item("Compra 10"), item("Compra 2")];
+
+    expect(nomes(ordenarLancamentos(lista, "NOME"))).toEqual(["Compra 2", "Compra 10"]);
+  });
+});
+
 describe("empates e data (ORD-01, ACs 5 e 6)", () => {
   it.each(["NOME", "PARCELAS"] as const)("%s mantém a ordem recebida no empate", (ordem) => {
-    const lista = [item("Loja", 1), item("loja", 1), item("LOJA", 1)];
+    const lista = [item("Água", 1), item("agua", 1), item("ÁGUA", 1), item("Agua", 1)];
 
     expect(ordenarLancamentos(lista, ordem)).toEqual(lista);
   });
