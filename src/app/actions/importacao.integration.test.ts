@@ -803,4 +803,25 @@ describe("reenvio de outubro com novembro importado, em Postgres real (REEN-01 a
 
     expect(revalidatePath.mock.calls).toEqual([["/", "layout"]]);
   });
+
+  it("a compra 1/N que não está na planilha sai inteira (REEN-03 AC 5)", async () => {
+    await importarOutubroENovembro();
+    const conteudo = conteudoDaFixture("Outubro").replace(
+      ',,Fone,1/3,,03/10/2026,Cartão Roxo,Eletrônicos,"R$ 33,34"',
+      ",,,,,,,,",
+    );
+    expect(conteudo).not.toContain("Fone");
+
+    const resultado = await importarPlanilha({
+      ...payload("Outubro", "2026-10", { meios: {}, entradas: {} }),
+      conteudo,
+    });
+
+    expect(resultado.ok && resultado.data).toMatchObject({
+      criados: 0,
+      alterados: 0,
+      retirados: 1,
+    });
+    expect(await contar("movimento WHERE descricao = 'Fone' AND cancelado_em IS NULL")).toBe(0);
+  });
 });

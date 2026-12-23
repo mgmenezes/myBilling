@@ -1,0 +1,2 @@
+ALTER TABLE "compra_parcelada" DROP CONSTRAINT "compra_parcelada_parcela_min_um_centavo";--> statement-breakpoint
+ALTER TABLE "compra_parcelada" ADD CONSTRAINT "compra_parcelada_parcela_min_um_centavo" CHECK ("compra_parcelada"."valor_total_centavos" = 0 OR "compra_parcelada"."qtd_parcelas" <= "compra_parcelada"."valor_total_centavos");

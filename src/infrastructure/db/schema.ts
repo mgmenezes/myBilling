@@ -165,10 +165,14 @@ export const compraParcelada = pgTable(
       "compra_parcelada_parcela_inicial_valida",
       sql`${t.parcelaInicial} BETWEEN 1 AND ${t.qtdParcelas}`,
     ),
-    /** Mais parcelas que centavos deixaria alguma parcela em R$ 0,00 (PARC-01, AC 5). */
+    /**
+     * Mais parcelas que centavos deixaria alguma parcela em R$ 0,00 (PARC-01, AC 5).
+     * O zero é a compra de que toda parcela saiu, sem nada pago nem amortizado:
+     * o total continua sendo o amortizado mais o que ficou (EXC-03, REEN-03 AC 5).
+     */
     check(
       "compra_parcelada_parcela_min_um_centavo",
-      sql`${t.qtdParcelas} <= ${t.valorTotalCentavos}`,
+      sql`${t.valorTotalCentavos} = 0 OR ${t.qtdParcelas} <= ${t.valorTotalCentavos}`,
     ),
     check(
       "compra_parcelada_amortizado_nao_negativo",

@@ -43,6 +43,13 @@
       "when": 1798033277999,
       "tag": "0005_origem_da_planilha",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798036036193,
+      "tag": "0006_compra_inteira_excluida",
+      "breakpoints": true
     }
   ]
 }

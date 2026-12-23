@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 83,
+  "next_id": 87,
   "lessons": [
     {
       "id": "L-001",
@@ -1459,6 +1459,78 @@
       ],
       "created": "2026-11-02T19:18:38Z",
       "last_seen": "2026-11-02T19:18:38Z"
+    },
+    {
+      "id": "L-083",
+      "key": "ac_gap::teste em postgres real o extremo que zera uma coluna com check porque o fake em memoria nao reproduz a restricao",
+      "text": "Teste em Postgres real o extremo que zera uma coluna com CHECK, porque o fake em memória não reproduz a restrição.",
+      "signal": "ac_gap",
+      "scope": "repositorios,testes,banco",
+      "status": "candidate",
+      "features": [
+        "reenviar-planilha"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "REEN-03 AC 5 / src/infrastructure/db/schema.ts:170 (repositorios,testes,banco)"
+      ],
+      "created": "2026-12-23T14:24:51Z",
+      "last_seen": "2026-12-23T14:24:51Z"
+    },
+    {
+      "id": "L-084",
+      "key": "ac_gap::prove a idempotencia de um reconhecimento por nome com itens homonimos de valores diferentes gravados em ordem inversa a da entrada",
+      "text": "Prove a idempotência de um reconhecimento por nome com itens homônimos de valores diferentes gravados em ordem inversa à da entrada.",
+      "signal": "ac_gap",
+      "scope": "dominio,importacao",
+      "status": "candidate",
+      "features": [
+        "reenviar-planilha"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "REEN-06 AC 2 / src/domain/importacao/planejar-reenvio.ts:253 (dominio,importacao)"
+      ],
+      "created": "2026-12-23T14:24:51Z",
+      "last_seen": "2026-12-23T14:24:51Z"
+    },
+    {
+      "id": "L-085",
+      "key": "surviving_mutant::teste cada campo de protecao da carga do estado ate a gravacao para cada tipo de item e nao so no plano puro",
+      "text": "Teste cada campo de proteção da carga do estado até a gravação, para cada tipo de item, e não só no plano puro.",
+      "signal": "surviving_mutant",
+      "scope": "aplicacao,testes",
+      "status": "candidate",
+      "features": [
+        "reenviar-planilha"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M27 e M34 / src/application/importacao/carregar-estado-do-reenvio.ts:54 (aplicacao,testes)"
+      ],
+      "created": "2026-12-23T14:24:51Z",
+      "last_seen": "2026-12-23T14:24:51Z"
+    },
+    {
+      "id": "L-086",
+      "key": "spec_precision_gap::quando a ausencia de uma linha retira dados defina na spec o que acontece com a linha presente e ilegivel em todos os blocos",
+      "text": "Quando a ausência de uma linha retira dados, defina na spec o que acontece com a linha presente e ilegível em todos os blocos.",
+      "signal": "spec_precision_gap",
+      "scope": "spec,importacao",
+      "status": "candidate",
+      "features": [
+        "reenviar-planilha"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "REEN-03 AC 5 e REEN-04 AC 5 / src/domain/importacao/resolver-linhas.ts:172 (spec,importacao)"
+      ],
+      "created": "2026-12-23T14:24:51Z",
+      "last_seen": "2026-12-23T14:24:51Z"
     }
   ]
 }

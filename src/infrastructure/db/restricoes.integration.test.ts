@@ -317,6 +317,10 @@ describe("restrições dos demais agregados", () => {
     expect(erro.constraint).toBe("compra_parcelada_parcela_min_um_centavo");
   });
 
+  it("aceita total zero: é a compra de que todas as parcelas saíram — EXC-03, REEN-03 AC 5", async () => {
+    await expect(inserirCompra(3, 0)).resolves.toBeDefined();
+  });
+
   it("rejeita duas faturas do mesmo cartão na mesma competência", async () => {
     const inserir = () =>
       pool.query(

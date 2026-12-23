@@ -65,6 +65,8 @@ function temValor<L extends LinhaDeRecorrencia>(linha: L): linha is ComValor<L> 
 export function reconhecerRecorrencias<L extends LinhaDeRecorrencia, V extends RecorrenciaVigente>(
   linhas: ReadonlyArray<L>,
   vigentes: ReadonlyArray<V>,
+  /** Condição a mais para o par; o reenvio a usa para parear antes os valores iguais. */
+  aceita: (linha: L, vigente: V) => boolean = () => true,
 ): RecorrenciasReconhecidas<L, V> {
   const pareadas = new Set<V>();
   const destinos: DestinoDeRecorrencia<L>[] = [];
@@ -75,7 +77,8 @@ export function reconhecerRecorrencias<L extends LinhaDeRecorrencia, V extends R
       (candidata) =>
         !pareadas.has(candidata) &&
         normalizarNome(candidata.descricao) === chave &&
-        (linha.meioPagamentoId === null || candidata.meioPagamentoId === linha.meioPagamentoId),
+        (linha.meioPagamentoId === null || candidata.meioPagamentoId === linha.meioPagamentoId) &&
+        aceita(linha, candidata),
     );
     if (par === undefined) {
       if (temValor(linha)) {

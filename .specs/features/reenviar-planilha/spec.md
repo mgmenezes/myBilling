@@ -200,6 +200,9 @@ do mesmo arquivo mantém três avulsos e não cria nenhum.
    mantê-lo sem alteração
 3. WHEN um item pago recebe valor novo THEN o sistema SHALL preservar a data de pagamento
 4. The sistema SHALL não alterar nenhum lançamento de competência anterior a M
+5. IF um item vindo de planilha não é reconhecido, mas a planilha nova tem uma linha **não lida** no
+   mesmo bloco, com o mesmo nome normalizado e o mesmo meio (ou "Tipo" sem meio conhecido), THEN o
+   sistema SHALL mantê-lo sem alteração (acrescentado na rodada 1 da verificação)
 
 **Independent Test**: marcar um gasto como pago, lançar outro à mão e reenviar uma planilha sem os
 dois: ambos continuam no mês.
@@ -246,7 +249,8 @@ iguais às de um reenvio só.
 3. WHEN há itens que saem THEN o sistema SHALL listá-los na seção "Sai de <mês>", com nome e valor, e
    nas compras com a quantidade de parcelas e o último mês atingido
 4. WHEN há itens fora da planilha que ficam THEN o sistema SHALL listá-los na seção "Fica, mesmo fora
-   da planilha", com nome, valor e o motivo "já pago" ou "feito à mão"
+   da planilha", com nome, valor e o motivo "já pago", "feito à mão" ou "linha não
+   lida na planilha"
 5. WHEN há algo a gravar THEN o botão SHALL dizer "Atualizar <mês>"
 6. IF nada muda THEN o sistema SHALL exibir "Nada mudou em <mês>." e manter o botão desabilitado
 7. WHEN o reenvio termina THEN o resultado SHALL dizer "<mês> atualizado", com as quantidades de
@@ -265,6 +269,10 @@ situações na conferência, gravar e encontrar outubro atualizado e novembro ig
   resultado que produziria com ela materializada
 - WHEN a aba nova tem "Tipo" ou entrada desconhecidos THEN o passo "O que precisa de você" SHALL
   aparecer como na importação comum
+- WHEN há fixos de mesmo nome e meio THEN o sistema SHALL parear primeiro os de valor igual, e em
+  cada caso o que está no mês antes do que um reenvio tirou
+- WHEN a linha já está no mês e a categoria dela foi renomeada ou arquivada no Jano THEN o reenvio
+  SHALL não recriá-la nem reativá-la; só item novo cria ou reativa categoria
 - WHEN o arquivo tem linhas em outra ordem e o mesmo conteúdo THEN o reenvio SHALL não alterar nada
 
 ---

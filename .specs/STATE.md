@@ -428,7 +428,10 @@
   própria, e não coluna em `recorrencia` e `compra_parcelada`, porque a Vercel publica o código antes
   de o CI aplicar a migration: com a coluna, o app inteiro falharia nesse intervalo; com a tabela, só
   a importação depende dela. Fixo fora de um mês é ocorrência cancelada, porque a unicidade
-  `(recorrência, competência)` inclui a cancelada e a materialização não a recria.
+  `(recorrência, competência)` inclui a cancelada e a materialização não a recria. Item cuja linha está
+  na planilha mas não pôde ser lida **fica**: uma célula vazia não pode apagar parcelas. A migration
+  `0006` aceita total zero em `compra_parcelada`, a compra de que toda parcela saiu; sem ela, excluir
+  uma compra a partir da parcela 1 também falhava (EXC-03).
 - **Alternatives**: apagar o mês e importar de novo (perderia pagamentos e lançamentos à mão);
   aplicar a mudança de fixo a todos os meses seguintes; coluna de origem nas duas tabelas.
 - **Trade-offs**: a origem dos fixos importados antes desta fatia não estava gravada e foi inferida na
@@ -448,11 +451,11 @@
   `.worktrees/reenviar-planilha`, a partir da `main` em `fde68b6`. Spec, design e tasks em
   `.specs/features/reenviar-planilha/`.
 - **O que é**: um mês já importado aceita a planilha de novo, e só a diferença entra.
-- **Completed**: T1 a T8.
+- **Completed**: T1 a T8; rodada 1 da verificação FAIL, F1 a F4 corrigidas.
 - **In-progress**: verificação independente (`validation.md`).
 - **Next step**: (1) merge na `main` e `git push`, já autorizados pelo dono em 2026-12-23; (2) conferir
-  no CI a migration `0005`: até ela rodar, só a importação falha, sem gravar nada; (3) ajustar a barra
-  do mês no celular, pedida pelo dono em 2026-12-23 (a pílula quebra em duas linhas).
+  no CI as migrations `0005` e `0006`: até elas rodarem, só a importação falha, sem gravar nada; (3) a barra do
+  mês numa linha só no celular (`fix(mes)`) sobe no mesmo push, também autorizada.
 - **Blockers**: nenhum.
 - **Uncommitted files**: só `next-env.d.ts`, que o `next dev` regrava.
 - **Branch**: `feat/reenviar-planilha`.

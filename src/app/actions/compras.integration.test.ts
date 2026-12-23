@@ -419,6 +419,20 @@ describe("excluirCompraDestaParcela (excluir-compra T7, EXC-03, EXC-04, EXC-05)"
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it("a partir da 1/4 sem nada pago: a compra sai inteira e o total fica em zero (EXC-03 AC 1 e 4)", async () => {
+    const resultado = await excluirCompraDestaParcela({ lancamentoId: await parcela(1) });
+
+    expect(resultado).toEqual({ ok: true, data: { parcelasExcluidas: 4 } });
+    const { rows } = await pool.query(
+      `SELECT cp.valor_total_centavos::text AS total,
+              count(m.id) FILTER (WHERE m.cancelado_em IS NULL)::int AS vigentes
+         FROM compra_parcelada cp JOIN movimento m ON m.compra_id = cp.id
+        WHERE cp.id = $1 GROUP BY cp.id`,
+      [compraId],
+    );
+    expect(rows).toEqual([{ total: "0", vigentes: 0 }]);
+  });
+
   it("a partir da 2/4 com a 3 paga: 1 e 3 continuam somando e o total vira R$ 20,00 (EXC-03 AC 1 a 4)", async () => {
     await pagar(3, "2027-02-10");
 

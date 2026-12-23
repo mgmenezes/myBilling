@@ -486,6 +486,30 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: NOME-04 AC 1 — docs/design.md (docs,acceptance-criteria)
 - last seen: 2026-11-02T19:18:38Z
 
+### L-083 - Teste em Postgres real o extremo que zera uma coluna com CHECK, porque o fake em memória não reproduz a restrição.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `repositorios,testes,banco` · harmful: 0
+- features: reenviar-planilha
+- evidence: REEN-03 AC 5 / src/infrastructure/db/schema.ts:170 (repositorios,testes,banco)
+- last seen: 2026-12-23T14:24:51Z
+
+### L-084 - Prove a idempotência de um reconhecimento por nome com itens homônimos de valores diferentes gravados em ordem inversa à da entrada.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `dominio,importacao` · harmful: 0
+- features: reenviar-planilha
+- evidence: REEN-06 AC 2 / src/domain/importacao/planejar-reenvio.ts:253 (dominio,importacao)
+- last seen: 2026-12-23T14:24:51Z
+
+### L-085 - Teste cada campo de proteção da carga do estado até a gravação, para cada tipo de item, e não só no plano puro.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `aplicacao,testes` · harmful: 0
+- features: reenviar-planilha
+- evidence: M27 e M34 / src/application/importacao/carregar-estado-do-reenvio.ts:54 (aplicacao,testes)
+- last seen: 2026-12-23T14:24:51Z
+
+### L-086 - Quando a ausência de uma linha retira dados, defina na spec o que acontece com a linha presente e ilegível em todos os blocos.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `spec,importacao` · harmful: 0
+- features: reenviar-planilha
+- evidence: REEN-03 AC 5 e REEN-04 AC 5 / src/domain/importacao/resolver-linhas.ts:172 (spec,importacao)
+- last seen: 2026-12-23T14:24:51Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

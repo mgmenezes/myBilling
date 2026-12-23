@@ -21,7 +21,7 @@ import {
   reconhecerCompras,
   TOLERANCIA_DE_RECONHECIMENTO,
 } from "./reconhecer-compras";
-import { reconhecerRecorrencias } from "./reconhecer-recorrencias";
+import { type DestinoDeRecorrencia, reconhecerRecorrencias } from "./reconhecer-recorrencias";
 import {
   type CompraDaAba,
   planejarCategorias,
@@ -105,7 +105,7 @@ export interface ItemQueFica {
   readonly id: string;
   readonly descricao: string;
   readonly valor: Cents;
-  readonly motivo: "JA_PAGO" | "FEITO_A_MAO";
+  readonly motivo: "JA_PAGO" | "FEITO_A_MAO" | "LINHA_NAO_LIDA";
 }
 
 export interface OperacoesDoReenvio {
@@ -189,6 +189,48 @@ function reconhecerNoMes(
   };
 }
 
+type FixoDoMes = FixoGravado & { readonly id: string; readonly valorEmM: Cents };
+
+/**
+ * Pareia os fixos em quatro passadas: valor igual e depois qualquer valor, e em
+ * cada uma o que está no mês antes do que um reenvio tirou. Numa passada só,
+ * dois fixos homônimos se cruzariam conforme a ordem dos ids, e reenviar o
+ * mesmo arquivo trocaria os valores, inclusive o do que já está pago.
+ */
+function reconhecerFixosNoMes(
+  linhas: ReadonlyArray<RecorrenciaDaAba>,
+  gravados: ReadonlyArray<FixoDoMes>,
+): {
+  readonly destinos: ReadonlyArray<DestinoDeRecorrencia<RecorrenciaDaAba>>;
+  readonly semLinha: ReadonlyArray<FixoDoMes>;
+} {
+  const igual = (linha: RecorrenciaDaAba, fixo: FixoDoMes) => linha.valor === fixo.valor;
+  const qualquer = () => true;
+  let restantes = linhas;
+  let livres = gravados;
+  const pareados: DestinoDeRecorrencia<RecorrenciaDaAba>[] = [];
+  let novas: ReadonlyArray<DestinoDeRecorrencia<RecorrenciaDaAba>> = [];
+  for (const [aceita, cancelada] of [
+    [igual, false],
+    [igual, true],
+    [qualquer, false],
+    [qualquer, true],
+  ] as const) {
+    const { destinos, encerrar } = reconhecerRecorrencias(
+      restantes,
+      livres.filter((fixo) => fixo.cancelada === cancelada),
+      aceita,
+    );
+    const daPassada = destinos.filter((destino) => destino.tipo !== "NOVA");
+    const comPar = new Set<unknown>(daPassada.map((destino) => destino.linha));
+    pareados.push(...daPassada);
+    novas = destinos.filter((destino) => destino.tipo === "NOVA");
+    restantes = restantes.filter((linha) => !comPar.has(linha));
+    livres = [...livres.filter((fixo) => fixo.cancelada !== cancelada), ...encerrar];
+  }
+  return { destinos: [...pareados, ...novas], semLinha: livres };
+}
+
 /**
  * O plano do reenvio de um mês já importado: a diferença entre a aba e o que o
  * mês tem no banco. O que veio de planilha fica igual à aba; o que está pago ou
@@ -227,12 +269,38 @@ export function planejarReenvio(entrada: {
     const { posicao, nome, valor } = linha;
     linhas.push({ bloco, posicao, nome, valor, destino, valorAnterior });
   };
-  /** O que não aparece na aba sai, a menos que tenha sido feito à mão ou esteja pago. */
-  const motivoParaFicar = (item: {
-    readonly paga: boolean;
-    readonly daPlanilha: boolean;
-  }): ItemQueFica["motivo"] | null =>
-    item.daPlanilha ? (item.paga ? "JA_PAGO" : null) : "FEITO_A_MAO";
+  /**
+   * O item está na aba, numa linha que não pôde ser lida: tirá-lo por causa de
+   * uma célula vazia apagaria um gasto que continua. Um "Tipo" sem meio
+   * conhecido não distingue o meio, e protege todo item de mesmo nome.
+   */
+  const temLinhaNaoLida = (bloco: Bloco, descricao: string, meioPagamentoId: string): boolean =>
+    aba.naoLidas.some((linha) => {
+      const meio = entrada.decisoes.meios.get(normalizarNome(linha.tipo));
+      return (
+        linha.bloco === bloco &&
+        normalizarNome(linha.nome) === normalizarNome(descricao) &&
+        (meio === undefined || meio === meioPagamentoId)
+      );
+    });
+  /** O que não aparece na aba sai, a menos que seja feito à mão, pago ou de linha não lida. */
+  const motivoParaFicar = (
+    bloco: Bloco,
+    item: {
+      readonly paga: boolean;
+      readonly daPlanilha: boolean;
+      readonly descricao: string;
+      readonly meioPagamentoId: string;
+    },
+  ): ItemQueFica["motivo"] | null => {
+    if (!item.daPlanilha) {
+      return "FEITO_A_MAO";
+    }
+    if (item.paga) {
+      return "JA_PAGO";
+    }
+    return temLinhaNaoLida(bloco, item.descricao, item.meioPagamentoId) ? "LINHA_NAO_LIDA" : null;
+  };
 
   const recorrenciasNovas: Array<OperacoesDoReenvio["recorrenciasNovas"][number]> = [];
   const reajustes: Array<OperacoesDoReenvio["reajustes"][number]> = [];
@@ -250,7 +318,7 @@ export function planejarReenvio(entrada: {
       .filter((fixo) => fixo.natureza === natureza)
       .map((fixo) => ({ ...fixo, id: fixo.recorrenciaId, valorEmM: fixo.valor }));
     const canceladas = new Set(gravados.filter((f) => f.cancelada).map((f) => f.id));
-    const { destinos, encerrar } = reconhecerRecorrencias(daAba, gravados);
+    const { destinos, semLinha } = reconhecerFixosNoMes(daAba, gravados);
 
     for (const destino of destinos) {
       if (destino.tipo === "PRESENTE_SEM_VALOR") {
@@ -279,9 +347,9 @@ export function planejarReenvio(entrada: {
       }
     }
 
-    for (const fixo of encerrar.filter((f) => !f.cancelada)) {
+    for (const fixo of semLinha.filter((f) => !f.cancelada)) {
       const { id, descricao, valor } = fixo;
-      const motivo = motivoParaFicar(fixo);
+      const motivo = motivoParaFicar(bloco, fixo);
       if (motivo === null) {
         (temMesSeguinte ? foraDoMes : encerramentos).push(id);
         saem.push({ id, descricao, valor, parcelas: null });
@@ -356,7 +424,7 @@ export function planejarReenvio(entrada: {
   }
   for (const compra of compras.semLinha) {
     const { compraId, descricao, valorEmM } = compra;
-    const motivo = motivoParaFicar(compra);
+    const motivo = motivoParaFicar("CARTAO", compra);
     const exclusao = planejarExclusaoDestaEmDiante(compra.vigente, compra.numeroEmM);
     if (motivo !== null || !exclusao.ok) {
       // Sem motivo, a exclusão só é recusada quando não há parcela a tirar.
@@ -401,7 +469,7 @@ export function planejarReenvio(entrada: {
   }
   for (const avulso of avulsos.semLinha) {
     const { id, descricao, valor } = avulso;
-    const motivo = motivoParaFicar(avulso);
+    const motivo = motivoParaFicar(avulso.natureza === "RECEITA" ? "ENTRADAS" : "GASTOS", avulso);
     if (motivo === null) {
       cancelamentos.push(id);
       saem.push({ id, descricao, valor, parcelas: null });
@@ -409,6 +477,12 @@ export function planejarReenvio(entrada: {
       ficam.push({ id, descricao, valor, motivo });
     }
   }
+
+  // Só a categoria de um item novo é criada ou reativada: a de uma linha que já
+  // está no mês pode ter sido renomeada ou arquivada no Jano depois.
+  const chavesNovas = new Set(
+    [...recorrenciasNovas, ...comprasNovas, ...avulsosNovos].map((item) => item.chaveCategoria),
+  );
 
   return {
     ...comum,
@@ -418,7 +492,9 @@ export function planejarReenvio(entrada: {
     ficam,
     mudancas: linhas.filter((l) => !DESTINOS_SEM_ESCRITA.has(l.destino)).length + saem.length,
     operacoes: {
-      categorias: planejarCategorias(aba, estado.categorias),
+      categorias: planejarCategorias(aba, estado.categorias).filter((categoria) =>
+        chavesNovas.has(categoria.chave),
+      ),
       recorrenciasNovas,
       novasSoNoMes: temMesSeguinte,
       reajustes,

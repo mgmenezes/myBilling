@@ -77,6 +77,19 @@ export function contratoDoReenvio(preparar: () => Promise<AmbienteDoContrato>): 
     usuarioId: ambiente.usuarioId,
   });
 
+  describe("compra de que todas as parcelas saem (REEN-03 AC 5)", () => {
+    it("fica sem parcela vigente, com total zero", async () => {
+      const compraId = await criarCompra(1, "2026-10");
+
+      await repos.compras.excluirParcelas(compraId, [1, 2, 3, 4, 5], cents(0), AGORA);
+
+      expect((await repos.compras.parcelasVigentes([compraId])).get(compraId)?.parcelas).toEqual(
+        [],
+      );
+      expect((await repos.compras.buscarPorId(compraId))?.valorTotal).toBe(0);
+    });
+  });
+
   describe("ocorrência de fixo fora de um mês (REEN-02 AC 4 e 6)", () => {
     it("cancela só a do mês, e abrir o mês não a recria", async () => {
       const id = await criarFixo();

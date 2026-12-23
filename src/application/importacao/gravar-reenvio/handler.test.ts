@@ -315,6 +315,96 @@ describe("reenvio: fixos do último mês importado (REEN-02 AC 5)", () => {
   });
 });
 
+describe("reenvio: fixos pagos e feitos à mão no último mês (REEN-05 AC 1 e 2)", () => {
+  /* É onde o erro custa mais: no último mês, sair é encerrar dali em diante. */
+  it("o fixo pago que não está na planilha continua, sem ser encerrado", async () => {
+    const fakes = await cenario("Outubro");
+    const ids = [...fakes.estado.movimentos.values()].filter(
+      (m) => m.descricao === "Academia" && m.meioPagamentoId === ROXO,
+    );
+    await fakes.movimentos.marcarPagamento(ids[0]?.id ?? "", "2026-10-15");
+
+    const resumo = await enviar(fakes, "Outubro", [
+      [',,Academia,,FALSE,15/10/2026,Cartão Roxo,Saúde,"R$ 120,00"', ",,,,,,,,"],
+    ]);
+
+    expect(recorrencia(fakes, "Academia", ROXO)?.fim).toBeNull();
+    expect(chamados(fakes, "2026-10", "Academia")).toContain(`Academia|${ROXO}|-|12000|2026-10-15`);
+    expect(resumo).toMatchObject({ criados: 0, alterados: 0, retirados: 0 });
+  });
+
+  it("o fixo feito à mão continua, no mês e nos seguintes", async () => {
+    const fakes = await cenario("Outubro");
+    await fakes.recorrencias.criar({
+      dados: {
+        descricao: "Luz",
+        natureza: "DESPESA",
+        categoriaId: null,
+        usuarioId: PESSOA_A,
+        meioPagamentoId: CONTA,
+        competenciaInicio: c("2026-10"),
+        competenciaFim: null,
+        diaVencimento: 12,
+      },
+      valorInicial: 8000 as Cents,
+    });
+    await abrir(fakes, "Outubro");
+
+    const resumo = await enviar(fakes, "Outubro");
+    await abrir(fakes, "Novembro");
+
+    expect(recorrencia(fakes, "Luz", CONTA)?.fim).toBeNull();
+    expect(chamados(fakes, "2026-10", "Luz")).toEqual([`Luz|${CONTA}|-|8000|-`]);
+    expect(chamados(fakes, "2026-11", "Luz")).toEqual([`Luz|${CONTA}|-|8000|-`]);
+    expect(resumo).toMatchObject({ criados: 0, alterados: 0, retirados: 0 });
+  });
+});
+
+describe("reenvio: categorias", () => {
+  it("não recria nem reativa a categoria de linhas que já estão no mês", async () => {
+    const fakes = await cenario("Novembro");
+    for (const [indice, cat] of fakes.estado.categorias.entries()) {
+      if (cat.nome === "Moradia") {
+        fakes.estado.categorias[indice] = { ...cat, arquivadaEm: "2026-12-01T12:00:00.000Z" };
+      } else if (cat.nome === "Saúde") {
+        fakes.estado.categorias[indice] = { ...cat, nome: "Bem-estar" };
+      }
+    }
+    const antes = structuredClone(fakes.estado.categorias);
+
+    await enviar(fakes, "Outubro", [INTERNET_MAIS_CARA]);
+
+    expect(fakes.estado.categorias).toEqual(antes);
+  });
+
+  it("cria a categoria nova de um gasto novo", async () => {
+    const fakes = await cenario("Novembro");
+
+    await enviar(fakes, "Outubro", [
+      ["Farmácia,02/10/2026,Cartão Roxo,Saúde", "Teatro,02/10/2026,Cartão Roxo,Cultura"],
+    ]);
+
+    expect(fakes.estado.categorias.map((cat) => cat.nome)).toContain("Cultura");
+  });
+});
+
+describe("reenvio: linha que não deu para ler (REEN-05 AC 5)", () => {
+  it("compra e gasto com o valor vazio ficam como estão", async () => {
+    const fakes = await cenario("Novembro");
+    const outubro = doMes(fakes, "2026-10");
+    const novembro = doMes(fakes, "2026-11");
+
+    const resumo = await enviar(fakes, "Outubro", [
+      ['20/09/2026,Débito,Saúde,"R$ 80,00"', "20/09/2026,Débito,Saúde,"],
+      ['02/10/2026,Cartão Roxo,Saúde,"R$ 25,10"', "02/10/2026,Cartão Roxo,Saúde,"],
+    ]);
+
+    expect(doMes(fakes, "2026-10")).toEqual(outubro);
+    expect(doMes(fakes, "2026-11")).toEqual(novembro);
+    expect(resumo).toMatchObject({ criados: 0, alterados: 0, retirados: 0 });
+  });
+});
+
 describe("reenvio: compras parceladas (REEN-03)", () => {
   function compra(fakes: Fakes, descricao: string) {
     const parcelas = [...fakes.estado.movimentos.values()]

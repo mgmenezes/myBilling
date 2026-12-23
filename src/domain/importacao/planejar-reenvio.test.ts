@@ -286,6 +286,55 @@ describe("fixos com mês seguinte já importado (REEN-02)", () => {
   });
 });
 
+describe("fixos homônimos (REEN-02 AC 1, REEN-06 AC 2)", () => {
+  const duas: ReadonlyArray<Lida> = [
+    ["Academia", 1000],
+    ["Academia", 2000],
+  ];
+
+  it.each([
+    ["na ordem da aba", ["r-1", 1000], ["r-2", 2000]],
+    ["na ordem inversa", ["r-2", 2000], ["r-1", 1000]],
+  ] as const)("a mesma aba não troca os valores, com os gravados %s", (_, a, b) => {
+    const plano = planejar(
+      { fixos: duas },
+      { fixos: [fixo(a[0], "Academia", a[1]), fixo(b[0], "Academia", b[1])] },
+    );
+
+    expect(escritas(plano)).toEqual({});
+    expect(plano.mudancas).toBe(0);
+  });
+
+  it("a linha igual fica com o seu, e o pago de outro valor não muda", () => {
+    const plano = planejar(
+      { fixos: [["Academia", 2000]] },
+      {
+        fixos: [fixo("r-1", "Academia", 1000, { paga: true }), fixo("r-2", "Academia", 2000)],
+      },
+    );
+
+    expect(escritas(plano)).toEqual({});
+    expect(plano.ficam).toEqual([
+      { id: "r-1", descricao: "Academia", valor: 1000, motivo: "JA_PAGO" },
+    ]);
+  });
+
+  it("o que está no mês é reconhecido antes do que um reenvio tirou", () => {
+    const plano = planejar(
+      { fixos: [["Academia", 1000]] },
+      {
+        fixos: [
+          fixo("r-1", "Academia", 1000, { cancelada: true }),
+          fixo("r-2", "Academia", 1000, { daPlanilha: false }),
+        ],
+      },
+    );
+
+    expect(escritas(plano)).toEqual({});
+    expect(plano.mudancas).toBe(0);
+  });
+});
+
 describe("fixos no último mês importado (REEN-02 AC 5)", () => {
   it("alterado, novo e retirado valem do mês em diante", () => {
     const plano = planejar(
@@ -618,6 +667,68 @@ describe("o que está pago e o que foi feito à mão (REEN-05)", () => {
     expect(plano.ficam).toEqual([
       { id: "r-1", descricao: "Reserva", valor: 500, motivo: "FEITO_A_MAO" },
     ]);
+  });
+});
+
+describe("linha que não deu para ler (REEN-05 AC 5)", () => {
+  const ilegivel = (bloco: LinhaNaoLida["bloco"], nome: string, tipo: string): LinhaNaoLida => ({
+    bloco,
+    posicao: 0,
+    nome,
+    tipo,
+    motivo: "VALOR_VAZIO",
+  });
+
+  it("compra, gasto e entrada avulsa ficam, com o motivo", () => {
+    const plano = planejar(
+      {
+        naoLidas: [
+          ilegivel("CARTAO", "SOFÁ", "Cartão Roxo"),
+          ilegivel("GASTOS", "Feira", "Débito"),
+          ilegivel("ENTRADAS", "Reembolso", ""),
+        ],
+      },
+      {
+        compras: [compra("c-1", "Sofá", 1, 3, 300)],
+        avulsos: [
+          avulso("a-1", "Feira", 50),
+          avulso("a-2", "Reembolso", 70, { natureza: "RECEITA" }),
+        ],
+      },
+    );
+
+    expect(escritas(plano)).toEqual({});
+    expect(plano.saem).toEqual([]);
+    expect(plano.ficam).toEqual([
+      { id: "c-1", descricao: "Sofá", valor: 300, motivo: "LINHA_NAO_LIDA" },
+      { id: "a-1", descricao: "Feira", valor: 50, motivo: "LINHA_NAO_LIDA" },
+      { id: "a-2", descricao: "Reembolso", valor: 70, motivo: "LINHA_NAO_LIDA" },
+    ]);
+  });
+
+  it("um Tipo desconhecido na linha não lida protege pelo nome", () => {
+    const plano = planejar(
+      { naoLidas: [ilegivel("FIXOS", "Aluguel", "Vale")] },
+      { fixos: [fixo("r-1", "Aluguel", 1000)] },
+    );
+
+    expect(plano.ficam.map((item) => item.motivo)).toEqual(["LINHA_NAO_LIDA"]);
+  });
+
+  it("não protege o de outro nome, de outro meio nem de outro bloco", () => {
+    const plano = planejar(
+      {
+        naoLidas: [
+          ilegivel("GASTOS", "Padaria", "Débito"),
+          ilegivel("GASTOS", "Bolo", "Cartão Roxo"),
+          ilegivel("CARTAO", "Feira", "Débito"),
+        ],
+      },
+      { avulsos: [avulso("a-1", "Feira", 50), avulso("a-2", "Bolo", 60)] },
+    );
+
+    expect(plano.ficam).toEqual([]);
+    expect(plano.saem.map((item) => item.id)).toEqual(["a-1", "a-2"]);
   });
 });
 

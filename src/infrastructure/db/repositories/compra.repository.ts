@@ -335,7 +335,11 @@ export class CompraRepositoryDrizzle implements CompraRepository {
     return {
       id: compra.id,
       idempotencyKey: compra.idempotencyKey,
-      valorTotal: paraCents(compra.valorTotalCentavos, "compra_parcelada.valor_total_centavos"),
+      // Zero é a compra de que toda parcela saiu (EXC-03, REEN-03 AC 5).
+      valorTotal: paraCentsOuZero(
+        compra.valorTotalCentavos,
+        "compra_parcelada.valor_total_centavos",
+      ),
       qtdParcelas: compra.qtdParcelas,
       parcelaInicial: compra.parcelaInicial,
       valorAmortizadoAnterior: paraCentsOuZero(

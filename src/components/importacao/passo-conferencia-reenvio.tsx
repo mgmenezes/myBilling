@@ -39,6 +39,7 @@ export interface PassoConferenciaReenvioProps {
 const MOTIVO_DE_FICAR: Readonly<Record<ItemQueFica["motivo"], string>> = {
   JA_PAGO: "já pago",
   FEITO_A_MAO: "feito à mão",
+  LINHA_NAO_LIDA: "linha não lida na planilha",
 };
 
 function destinoDaLinha(linha: LinhaDoReenvio, competencia: Competencia): string {
@@ -158,7 +159,7 @@ export function PassoConferenciaReenvio({
 
       <ItensForaDaPlanilha
         titulo="Fica, mesmo fora da planilha"
-        explicacao="O reenvio não tira o que já foi pago nem o que você lançou no Jano."
+        explicacao="O reenvio não tira o que já foi pago, o que você lançou no Jano nem a linha que não deu para ler."
         itens={previa.ficam.map((item) => ({ ...item, nota: MOTIVO_DE_FICAR[item.motivo] }))}
       />
 

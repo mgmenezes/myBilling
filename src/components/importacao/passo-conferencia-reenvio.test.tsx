@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviaDeReenvioParaATela } from "@/app/actions/importacao";
+import type { Cents } from "@/domain";
 import { PassoConferenciaReenvio } from "./passo-conferencia-reenvio";
 import { previaDeReenvio } from "./previas-de-teste";
 
@@ -136,6 +137,18 @@ describe("PassoConferenciaReenvio — o que sai e o que fica (REEN-07, AC 3 e 4)
     expect(secao("Fica, mesmo fora da planilha")).toEqual([
       "Luz R$ 80,00 feito à mão",
       "Cama R$ 60,00 já pago",
+    ]);
+  });
+
+  it("a linha que não deu para ler também fica, e diz por quê (REEN-05, AC 5)", () => {
+    const previa = previaDeReenvio();
+    montar({
+      ...previa,
+      ficam: [{ id: "x", descricao: "Tapete", valor: 4000 as Cents, motivo: "LINHA_NAO_LIDA" }],
+    });
+
+    expect(secao("Fica, mesmo fora da planilha")).toEqual([
+      "Tapete R$ 40,00 linha não lida na planilha",
     ]);
   });
 

@@ -161,6 +161,21 @@ T5 → T6 → T7 → T8
 **Tests**: e2e
 **Gate**: build
 
+### F1 a F4: Correções da rodada 1 da verificação
+
+**What**: compra `1/N` sai inteira (migration `0006`), fixos homônimos sem troca, linha não lida
+protege o item, fixo pago e feito à mão testados até a gravação; categoria só de item novo
+**Where**: `src/domain/importacao/planejar-reenvio.ts`
+**Depends on**: T8
+**Requirement**: REEN-02, REEN-03, REEN-05, REEN-06, REEN-07
+
+**Done when**:
+
+- [x] Cada defeito da rodada 1 tem um teste que falhava antes da correção
+
+**Tests**: unit, integration
+**Gate**: full
+
 ## Conferências
 
 | Task | Granularidade | Diagrama = `Depends on` | Teste = matriz |
