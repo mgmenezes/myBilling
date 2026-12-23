@@ -60,6 +60,7 @@ function recusa(code: string, mensagem: string) {
 const RESPOSTA_DE_OUTUBRO = {
   ok: true as const,
   data: {
+    tipo: "IMPORTACAO" as const,
     competencia: "2026-10" as Competencia,
     proxima: "2026-11" as Competencia,
     criados: 16,
@@ -329,6 +330,7 @@ describe("DialogoImportacao — gravar (IMP-08, AC 6 e 8)", () => {
     const importar = vi.fn(async () => ({
       ok: true as const,
       data: {
+        tipo: "IMPORTACAO" as const,
         competencia: "2026-11" as Competencia,
         proxima: "2026-12" as Competencia,
         criados: 5,

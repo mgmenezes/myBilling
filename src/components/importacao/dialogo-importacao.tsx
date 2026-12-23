@@ -182,7 +182,7 @@ export function DialogoImportacao({
           />
         ) : null}
 
-        {passo.nome === "CONFERENCIA" ? (
+        {passo.nome === "CONFERENCIA" && passo.previa.tipo === "IMPORTACAO" ? (
           <PassoConferencia
             previa={passo.previa}
             gravando={gravando}

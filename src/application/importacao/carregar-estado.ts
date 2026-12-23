@@ -16,7 +16,7 @@ import {
 } from "@/domain";
 
 /** Início e, no empate, `id` comparado como texto: -1, 0 ou 1. */
-function porInicioEId(a: RecorrenciaComVersoes, b: RecorrenciaComVersoes): number {
+export function porInicioEId(a: RecorrenciaComVersoes, b: RecorrenciaComVersoes): number {
   const idA = a.recorrencia.id;
   const idB = b.recorrencia.id;
   return (

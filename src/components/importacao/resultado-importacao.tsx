@@ -32,14 +32,16 @@ export function ResultadoImportacao({ resumo, aoImportarOutra }: ResultadoImport
     <div className="flex flex-col gap-5">
       <p className="flex items-center gap-2 text-[22px] leading-tight text-ink">
         <CheckCircleIcon size={24} weight="fill" aria-hidden="true" className="shrink-0" />
-        {`${mes} importado`}
+        {resumo.tipo === "REENVIO" ? `${mes} atualizado` : `${mes} importado`}
       </p>
 
       <ul className="flex flex-wrap gap-2">
         {[
           contagem(resumo.criados, "criado", "criados"),
           contagem(resumo.alterados, "alterado", "alterados"),
-          contagem(resumo.encerrados, "encerrado", "encerrados"),
+          resumo.tipo === "REENVIO"
+            ? contagem(resumo.retirados, "retirado", "retirados")
+            : contagem(resumo.encerrados, "encerrado", "encerrados"),
         ].map((texto) => (
           <li
             key={texto}

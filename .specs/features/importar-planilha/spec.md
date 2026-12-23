@@ -163,11 +163,12 @@ qualquer gravação, para que o erro de ano não se repita.
    da competência seguinte à última importada, por extenso
 5. IF já existir importação registrada e a competência escolhida não for a seguinte à última
    importada THEN o sistema SHALL recusar com `IMPORTACAO_FORA_DE_ORDEM`, informando a competência
-   esperada, sem gravar nada
+   esperada, sem gravar nada (desde REEN-01, um mês já importado é aceito como reenvio)
 6. IF não houver importação registrada e existir qualquer linha em `movimento`, `compra_parcelada` ou
    `recorrencia` THEN o sistema SHALL recusar com `IMPORTACAO_BANCO_NAO_VAZIO`, sem gravar nada
 7. WHEN duas gravações da mesma competência chegam ao mesmo tempo THEN o sistema SHALL registrar
-   apenas uma, e a outra SHALL terminar com `IMPORTACAO_FORA_DE_ORDEM`
+   apenas uma importação, e a outra SHALL ver o que a primeira gravou e terminar como reenvio, sem
+   criar nada (antes de REEN-06 AC 3, terminava com `IMPORTACAO_FORA_DE_ORDEM`)
 
 **Independent Test**: com o banco vazio, o arquivo `Planilha 2026 - Outubro.csv` pré-seleciona
 outubro de 2026; importar dezembro em seguida é recusado nomeando novembro de 2026.

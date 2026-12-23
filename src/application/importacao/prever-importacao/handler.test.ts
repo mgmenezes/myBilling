@@ -143,7 +143,10 @@ describe("preverImportacao: abas seguintes (T17)", () => {
     if (!resultado.ok) {
       return;
     }
-    const { plano } = resultado.value;
+    const { tipo, plano } = resultado.value;
+    if (tipo !== "IMPORTACAO") {
+      throw new Error("novembro depois de outubro é importação de mês novo");
+    }
     expect(plano.pendencias).toEqual({ tiposSemMeio: [], entradasSemClasse: [] });
     expect(plano.quantidadeAImportar).toBe(9);
     expect(plano.deixamDeValer).toEqual([{ recorrenciaId: "rec-4", descricao: "Academia" }]);
@@ -156,6 +159,55 @@ describe("preverImportacao: abas seguintes (T17)", () => {
       { compraId: "compra-6", aPartirDe: 2, valor: 3002 },
     ]);
   });
+});
+
+describe("preverImportacao: mês já importado é reenvio (REEN-01)", () => {
+  async function depoisDeNovembro() {
+    const fakes = await depoisDeOutubro();
+    await fakes.importacoes.registrar(
+      { competencia: c("2026-11"), nomeArquivo: "Novembro.csv", usuarioId: PESSOA_A },
+      DECISOES_NOVAS_DE_NOVEMBRO,
+    );
+    return fakes;
+  }
+
+  it("com outubro e novembro importados, outubro é reenvio e o esperado segue dezembro (AC 3)", async () => {
+    const resultado = await preverImportacao(await depoisDeNovembro(), entrada());
+
+    expect(resultado.ok && resultado.value.tipo).toBe("REENVIO");
+    expect(resultado.ok && resultado.value.competenciaEsperada).toBe("2026-12");
+    expect(resultado.ok && resultado.value.plano.competencia).toBe("2026-10");
+  });
+
+  it("o último mês importado também é reenvio (AC 3)", async () => {
+    const resultado = await preverImportacao(await depoisDeNovembro(), novembro());
+
+    expect(resultado.ok && resultado.value.tipo).toBe("REENVIO");
+  });
+
+  it("dezembro, o seguinte, continua importação de mês novo", async () => {
+    const resultado = await preverImportacao(
+      await depoisDeNovembro(),
+      entrada({ conteudo: conteudoDaFixture("Dezembro"), competencia: c("2026-12") }),
+    );
+
+    expect(resultado.ok && resultado.value.tipo).toBe("IMPORTACAO");
+  });
+
+  it.each(["2026-09", "2027-01"])(
+    "%s, nem importado nem seguinte, é recusado (AC 4)",
+    async (mes) => {
+      const resultado = await preverImportacao(
+        await depoisDeNovembro(),
+        entrada({ competencia: c(mes) }),
+      );
+
+      expect(resultado).toEqual({
+        ok: false,
+        error: { code: "IMPORTACAO_FORA_DE_ORDEM", detalhes: { esperada: "2026-12" } },
+      });
+    },
+  );
 });
 
 describe("preverImportacao: arquivo (T17, IMP-01)", () => {
@@ -194,13 +246,14 @@ describe("preverImportacao: arquivo (T17, IMP-01)", () => {
 });
 
 describe("preverImportacao: não grava nada (T17, Decisão 2)", () => {
-  it("nem na prévia com pendência, nem na prévia completa, nem na recusa", async () => {
+  it("nem na prévia com pendência, nem na completa, nem na do reenvio, nem na recusa", async () => {
     const fakes = await depoisDeOutubro();
     const antes = fotografia(fakes);
 
     await preverImportacao(fakes, novembro());
     await preverImportacao(fakes, novembro({ decisoes: DECISOES_NOVAS_DE_NOVEMBRO }));
     await preverImportacao(fakes, entrada());
+    await preverImportacao(fakes, entrada({ competencia: c("2026-09") }));
 
     expect(fotografia(fakes)).toEqual(antes);
   });

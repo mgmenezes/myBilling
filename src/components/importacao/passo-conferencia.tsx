@@ -2,7 +2,7 @@
 
 import { CaretDownIcon, CheckIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
-import type { PreviaParaATela } from "@/app/actions/importacao";
+import type { PreviaDeMesNovoParaATela } from "@/app/actions/importacao";
 import {
   addMeses,
   type Bloco,
@@ -33,7 +33,7 @@ import { formatarBRL, formatarCompetencia } from "@/lib/formatar";
  */
 
 export interface PassoConferenciaProps {
-  readonly previa: PreviaParaATela;
+  readonly previa: PreviaDeMesNovoParaATela;
   readonly gravando: boolean;
   /** A mensagem de uma recusa do servidor, exibida dentro do passo (IMP-08, AC 8). */
   readonly erro: string | null;

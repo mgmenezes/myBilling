@@ -1,20 +1,19 @@
-import { criarCompraParcelada } from "@/application/compras/criar-compra-parcelada/handler";
 import type {
   RepositoriosDaImportacao,
   TransacaoDaImportacao,
 } from "@/application/ports/repositories";
-import { criarRecorrencia } from "@/application/recorrencias/criar-recorrencia/handler";
 import { encerrarRecorrencia } from "@/application/recorrencias/encerrar/handler";
 import { registrarVersao } from "@/application/recorrencias/registrar-versao/handler";
+import { addMeses, type Competencia, err, ok, type Result, reprecificarAPartirDe } from "@/domain";
 import {
-  addMeses,
-  type Competencia,
-  err,
-  type OperacoesDaImportacao,
-  ok,
-  type Result,
-  reprecificarAPartirDe,
-} from "@/domain";
+  type ContextoDaGravacao,
+  criarAvulsosDaAba,
+  criarComprasDaAba,
+  criarRecorrenciasDaAba,
+  exigir,
+  gravarCategorias,
+} from "../gravacao";
+import { executarReenvio } from "../gravar-reenvio/handler";
 import {
   type EntradaDaImportacao,
   type ErroImportacao,
@@ -41,15 +40,28 @@ export interface EntradaGravarImportacao extends EntradaDaImportacao {
   readonly agora: string;
 }
 
-export interface ResumoDaImportacao {
+interface ResumoComum {
   readonly competencia: Competencia;
+  /** A seguinte à última importada: um reenvio não a muda (REEN-06 AC 4). */
   readonly proxima: Competencia;
   /** Recorrências novas + compras novas + avulsos. */
   readonly criados: number;
   /** Reajustes + reprecificações. */
   readonly alterados: number;
+}
+
+export interface ResumoDeMesNovo extends ResumoComum {
+  readonly tipo: "IMPORTACAO";
   readonly encerrados: number;
 }
+
+export interface ResumoDeReenvio extends ResumoComum {
+  readonly tipo: "REENVIO";
+  /** Fixos, compras e avulsos que saíram do mês (REEN-07 AC 7). */
+  readonly retirados: number;
+}
+
+export type ResumoDaImportacao = ResumoDeMesNovo | ResumoDeReenvio;
 
 /**
  * Leva um erro da importação para fora de `executar`. Lançar é o que faz a
@@ -84,7 +96,7 @@ async function gravarDentroDaTransacao(
   if (!previa.ok) {
     throw new ImportacaoAbortada(previa.error);
   }
-  const { plano } = previa.value;
+  const { tipo, plano, competenciaEsperada } = previa.value;
   if (plano.operacoes === null) {
     throw new ImportacaoAbortada({ code: "IMPORTACAO_PENDENCIA_ABERTA" });
   }
@@ -92,27 +104,21 @@ async function gravarDentroDaTransacao(
     throw new ImportacaoAbortada({ code: "IMPORTACAO_DIVERGENCIA_NAO_CONFIRMADA" });
   }
 
-  const operacoes = plano.operacoes;
-  const competencia = entrada.competencia;
-  const dataEvento = `${competencia}-01`;
-  const categoriaDe = await gravarCategorias(repos, operacoes.categorias);
-
-  for (const nova of operacoes.recorrenciasNovas) {
-    exigir(
-      "criarRecorrencia",
-      await criarRecorrencia(repos, {
-        descricao: nova.descricao,
-        natureza: nova.natureza,
-        categoriaId: categoriaDe(nova.chaveCategoria),
-        usuarioId: entrada.usuarioId,
-        meioPagamentoId: nova.meioPagamentoId,
-        competenciaInicio: competencia,
-        competenciaFim: null,
-        diaVencimento: 1,
-        valorInicial: nova.valor,
-      }),
-    );
+  const { competencia } = entrada;
+  if (tipo === "REENVIO") {
+    const contagem = await executarReenvio(repos, entrada, plano.operacoes);
+    return { tipo, competencia, proxima: competenciaEsperada, ...contagem };
   }
+
+  const { operacoes } = plano;
+  const contexto: ContextoDaGravacao = {
+    repos,
+    competencia,
+    usuarioId: entrada.usuarioId,
+    categoriaDe: await gravarCategorias(repos, operacoes.categorias),
+  };
+
+  await criarRecorrenciasDaAba(contexto, operacoes.recorrenciasNovas, null);
   for (const reajuste of operacoes.reajustes) {
     exigir(
       "registrarVersao",
@@ -134,25 +140,7 @@ async function gravarDentroDaTransacao(
     );
   }
 
-  for (const compra of operacoes.comprasNovas) {
-    exigir(
-      "criarCompraParcelada",
-      await criarCompraParcelada(repos, {
-        idempotencyKey: crypto.randomUUID(),
-        descricao: compra.descricao,
-        modo: "VALOR_PARCELA",
-        valorCentavos: compra.valorParcela,
-        qtdParcelas: compra.qtdParcelas,
-        parcelaInicial: compra.parcelaInicial,
-        competenciaInicial: competencia,
-        politicaResiduo: "PRIMEIRAS",
-        categoriaId: categoriaDe(compra.chaveCategoria),
-        usuarioId: entrada.usuarioId,
-        meioPagamentoId: compra.meioPagamentoId,
-        dataEvento,
-      }),
-    );
-  }
+  await criarComprasDaAba(contexto, operacoes.comprasNovas);
   for (const { compraId, aPartirDe, valor } of operacoes.reprecificacoes) {
     const compra = await repos.compras.buscarPorId(compraId);
     if (compra === null) {
@@ -172,20 +160,7 @@ async function gravarDentroDaTransacao(
     await repos.compras.reprecificar(compraId, reprecificada.parcelas, reprecificada.valorTotal);
   }
 
-  for (const avulso of operacoes.avulsos) {
-    await repos.movimentos.criarAvulso({
-      natureza: avulso.natureza,
-      descricao: avulso.descricao,
-      competencia,
-      dataEvento,
-      valor: avulso.valor,
-      pagoEm: null,
-      categoriaId: categoriaDe(avulso.chaveCategoria),
-      usuarioId: entrada.usuarioId,
-      meioPagamentoId: avulso.meioPagamentoId,
-      origemDado: { fonte: "PLANILHA", chave: avulso.chaveDeOrigem },
-    });
-  }
+  await criarAvulsosDaAba(contexto, operacoes.avulsos);
 
   await repos.importacoes.registrar(
     { competencia, nomeArquivo: entrada.nomeArquivo, usuarioId: entrada.usuarioId },
@@ -193,6 +168,7 @@ async function gravarDentroDaTransacao(
   );
 
   return {
+    tipo: "IMPORTACAO",
     competencia,
     proxima: addMeses(competencia, 1),
     criados:
@@ -200,42 +176,4 @@ async function gravarDentroDaTransacao(
     alterados: operacoes.reajustes.length + operacoes.reprecificacoes.length,
     encerrados: operacoes.encerramentos.length,
   };
-}
-
-/**
- * Cria, reativa ou reaproveita cada categoria do plano e devolve quem
- * traduz a chave normalizada no id (IMP-03 AC 9 a 12).
- */
-async function gravarCategorias(
-  repos: RepositoriosDaImportacao,
-  categorias: OperacoesDaImportacao["categorias"],
-): Promise<(chave: string | null) => string | null> {
-  const ids = new Map<string, string>();
-  for (const { chave, grafia, acao, categoriaId } of categorias) {
-    // `CRIAR` é a única ação sem categoria existente, e por isso sem id.
-    if (categoriaId === null) {
-      ids.set(
-        chave,
-        (await repos.cadastros.criarCategoria({ nome: grafia, arquivadaEm: null })).id,
-      );
-    } else if (acao === "REATIVAR") {
-      ids.set(chave, (await repos.cadastros.reativarCategoria(categoriaId)).id);
-    } else {
-      ids.set(chave, categoriaId);
-    }
-  }
-  return (chave) => (chave === null ? null : (ids.get(chave) ?? null));
-}
-
-/**
- * Uma recusa de caso de uso reaproveitado não é erro da importação: o plano
- * saiu do mesmo banco, então ela só acontece com dado que mudou por fora (um
- * meio arquivado depois de lembrado, por exemplo). Lança, para a transação
- * desfazer tudo, e a action responde com o erro inesperado (IMP-06 AC 2 e 5).
- */
-function exigir<T>(operacao: string, resultado: Result<T, { readonly code: string }>): T {
-  if (!resultado.ok) {
-    throw new Error(`a importação não pôde gravar: ${operacao} devolveu ${resultado.error.code}`);
-  }
-  return resultado.value;
 }

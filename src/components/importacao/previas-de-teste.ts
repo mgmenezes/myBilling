@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PreviaParaATela } from "@/app/actions/importacao";
+import type { PreviaDeMesNovoParaATela } from "@/app/actions/importacao";
 import {
   type Cents,
   type Competencia,
@@ -156,7 +156,7 @@ function compra(
 export function previaDe(
   mes: Mes,
   opcoes: { readonly comDecisoes?: boolean; readonly competenciaEsperada?: string | null } = {},
-): PreviaParaATela {
+): PreviaDeMesNovoParaATela {
   const comDecisoes = opcoes.comDecisoes ?? true;
   const plano = planejarImportacao({
     aba: abaDe(mes),
@@ -166,6 +166,7 @@ export function previaDe(
       : { meios: new Map(), entradas: new Map() },
   });
   return {
+    tipo: "IMPORTACAO",
     competencia: plano.competencia,
     competenciaEsperada: (opcoes.competenciaEsperada ?? null) as Competencia | null,
     conferencia: plano.conferencia,

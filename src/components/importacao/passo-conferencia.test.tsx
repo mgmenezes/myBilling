@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PreviaParaATela } from "@/app/actions/importacao";
+import type { PreviaDeMesNovoParaATela } from "@/app/actions/importacao";
 import { PassoConferencia } from "./passo-conferencia";
 import { previaDe } from "./previas-de-teste";
 
@@ -14,7 +14,7 @@ import { previaDe } from "./previas-de-teste";
 afterEach(cleanup);
 
 function montar(
-  previa: PreviaParaATela,
+  previa: PreviaDeMesNovoParaATela,
   { gravando = false, erro = null }: { gravando?: boolean; erro?: string | null } = {},
 ) {
   const aoImportar = vi.fn();
@@ -91,7 +91,7 @@ describe("PassoConferencia — conferência por bloco (IMP-05, AC 1 a 3)", () =>
 
   it("bloco sem total legível na planilha é divergente", () => {
     const outubro = previaDe("Outubro");
-    const semTotal: PreviaParaATela = {
+    const semTotal: PreviaDeMesNovoParaATela = {
       ...outubro,
       conferencia: {
         ...outubro.conferencia,

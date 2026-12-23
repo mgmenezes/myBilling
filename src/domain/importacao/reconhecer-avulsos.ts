@@ -1,11 +1,12 @@
 import type { Cents } from "../shared/money";
+import type { Natureza as NaturezaDeLancamento } from "../tipos";
 import { normalizarNome } from "./celula";
 import type { Natureza } from "./planejar-importacao";
 
 /** Avulso não cancelado do mês reenviado. */
 export interface AvulsoGravado {
   readonly id: string;
-  readonly natureza: Natureza;
+  readonly natureza: NaturezaDeLancamento;
   readonly descricao: string;
   readonly meioPagamentoId: string;
   readonly valor: Cents;

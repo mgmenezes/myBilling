@@ -326,6 +326,7 @@ describe("gravarImportacao: outubro num banco vazio (T18, IMP-03)", () => {
     expect(resultado).toEqual({
       ok: true,
       value: {
+        tipo: "IMPORTACAO",
         competencia: "2026-10",
         proxima: "2026-11",
         criados: 16,
@@ -375,12 +376,12 @@ describe("gravarImportacao: recusas antes de qualquer escrita (T18)", () => {
     expect(fakes.estado).toEqual(antes);
   });
 
-  it("repetir outubro depois de gravado → IMPORTACAO_FORA_DE_ORDEM, nada gravado (IMP-02 AC 5)", async () => {
+  it("dezembro com só outubro gravado → IMPORTACAO_FORA_DE_ORDEM, nada gravado (IMP-02 AC 5)", async () => {
     const fakes = criarCenario();
     await gravarImportacao(fakes.transacao, outubro());
     const antes = structuredClone(fakes.estado);
 
-    const resultado = await gravarImportacao(fakes.transacao, outubro());
+    const resultado = await gravarImportacao(fakes.transacao, entrada("Dezembro", "2026-12"));
 
     expect(resultado).toEqual({
       ok: false,
@@ -500,6 +501,7 @@ describe("gravarImportacao: novembro depois de outubro (T18, IMP-07)", () => {
     expect(resultado).toEqual({
       ok: true,
       value: {
+        tipo: "IMPORTACAO",
         competencia: "2026-11",
         proxima: "2026-12",
         criados: 5,

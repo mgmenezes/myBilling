@@ -4,7 +4,7 @@ import {
 } from "../parcelamento/excluir-desta-em-diante";
 import type { Competencia } from "../shared/competencia";
 import { type Cents, multiplicar, somar } from "../shared/money";
-import type { Categoria } from "../tipos";
+import type { Categoria, Natureza as NaturezaDeLancamento } from "../tipos";
 import { normalizarNome } from "./celula";
 import { type Conferencia, conferirAba } from "./conferir-aba";
 import type { AbaLida, Bloco, LinhaNaoLida } from "./ler-aba";
@@ -33,7 +33,8 @@ import {
 /** Fixo ou entrada fixa que vale no mês reenviado, ou que tem ocorrência nele. */
 export interface FixoGravado {
   readonly recorrenciaId: string;
-  readonly natureza: Natureza;
+  /** Inclui investimento, que a planilha não importa e por isso só fica. */
+  readonly natureza: NaturezaDeLancamento;
   readonly descricao: string;
   readonly meioPagamentoId: string;
   /** O da ocorrência do mês; sem ocorrência, o da vigência. */
@@ -291,6 +292,12 @@ export function planejarReenvio(entrada: {
   };
   planejarFixos("FIXOS", "DESPESA", resolvidas.fixos);
   planejarFixos("ENTRADAS", "RECEITA", resolvidas.entradasFixas);
+  // A importação não lê investimento: o fixo dessa natureza foi feito à mão,
+  // qualquer que seja a origem que o backfill lhe tenha dado (REEN-05 AC 2).
+  for (const fixo of estado.fixos.filter((f) => f.natureza === "INVESTIMENTO" && !f.cancelada)) {
+    const { recorrenciaId: id, descricao, valor } = fixo;
+    ficam.push({ id, descricao, valor, motivo: "FEITO_A_MAO" });
+  }
 
   const comprasNovas: Array<OperacoesDoReenvio["comprasNovas"][number]> = [];
   const parcelas: Array<OperacoesDoReenvio["parcelas"][number]> = [];

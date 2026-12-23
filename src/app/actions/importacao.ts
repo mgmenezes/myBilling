@@ -9,6 +9,7 @@ import {
 import {
   type EntradaDaImportacao,
   type ErroImportacao,
+  type PreviaDaImportacao,
   preverImportacao,
 } from "@/application/importacao/prever-importacao/handler";
 import type { RepositoriosDaImportacao } from "@/application/ports/repositories";
@@ -17,7 +18,7 @@ import {
   entradaGravacaoImportacaoSchema,
   entradaPreviaImportacaoSchema,
 } from "@/application/schemas/importacao.schema";
-import type { Competencia, PlanoDeImportacao } from "@/domain";
+import type { Competencia, PlanoDeImportacao, PlanoDeReenvio } from "@/domain";
 import { ErroDeSessao, requireSession } from "@/infrastructure/auth/sessao";
 import { criarRepositorios } from "@/infrastructure/container";
 import { db } from "@/infrastructure/db/client";
@@ -43,12 +44,21 @@ import { formatarCompetencia } from "@/lib/formatar";
 /**
  * A prévia como o cliente a recebe: o plano sem `operacoes`, que é o que a
  * gravação recalcula e nunca sai do servidor, e sem `Map`, que não atravessa
- * a fronteira. Todos os campos são registros e listas simples.
+ * a fronteira. Todos os campos são registros e listas simples. `tipo` diz se a
+ * competência é um mês novo ou um já importado (REEN-01 AC 3).
  */
-export interface PreviaParaATela extends Omit<PlanoDeImportacao, "operacoes"> {
+export interface PreviaDeMesNovoParaATela extends Omit<PlanoDeImportacao, "operacoes"> {
+  readonly tipo: "IMPORTACAO";
   /** A seguinte à última importada; `null` antes da primeira importação. */
   readonly competenciaEsperada: Competencia | null;
 }
+
+export interface PreviaDeReenvioParaATela extends Omit<PlanoDeReenvio, "operacoes"> {
+  readonly tipo: "REENVIO";
+  readonly competenciaEsperada: Competencia;
+}
+
+export type PreviaParaATela = PreviaDeMesNovoParaATela | PreviaDeReenvioParaATela;
 
 export async function previaDaPlanilha(
   payload: unknown,
@@ -68,21 +78,7 @@ export async function previaDaPlanilha(
     if (!resultado.ok) {
       return erroDaImportacao(resultado.error);
     }
-    const { plano, competenciaEsperada } = resultado.value;
-    return {
-      ok: true,
-      data: {
-        competencia: plano.competencia,
-        competenciaEsperada,
-        conferencia: plano.conferencia,
-        pendencias: plano.pendencias,
-        linhas: plano.linhas,
-        naoLidas: plano.naoLidas,
-        deixamDeValer: plano.deixamDeValer,
-        naoAparecem: plano.naoAparecem,
-        quantidadeAImportar: plano.quantidadeAImportar,
-      },
-    };
+    return { ok: true, data: paraATela(resultado.value) };
   } catch (erro) {
     return erroInesperado("falha ao montar a prévia da planilha", erro);
   }
@@ -125,6 +121,16 @@ export async function importarPlanilha(
   } catch (erro) {
     return erroInesperado("falha ao gravar a importação da planilha", erro);
   }
+}
+
+/** Tira `operacoes` do plano: a gravação as recalcula, e elas não saem do servidor. */
+function paraATela(previa: PreviaDaImportacao): PreviaParaATela {
+  if (previa.tipo === "REENVIO") {
+    const { operacoes: _doServidor, ...plano } = previa.plano;
+    return { tipo: previa.tipo, competenciaEsperada: previa.competenciaEsperada, ...plano };
+  }
+  const { operacoes: _doServidor, ...plano } = previa.plano;
+  return { tipo: previa.tipo, competenciaEsperada: previa.competenciaEsperada, ...plano };
 }
 
 /** Os cinco repositórios sobre o banco, sem transação: a prévia só lê. */

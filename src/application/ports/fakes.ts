@@ -494,7 +494,12 @@ export class FakeMovimentoRepository implements MovimentoRepository {
       if (jaExiste) {
         continue;
       }
-      const id = `mov-rec-${this.estado.movimentos.size + 1}`;
+      // O tamanho do mapa sozinho repetiria o id depois de uma remoção.
+      let numero = this.estado.movimentos.size + 1;
+      while (this.estado.movimentos.has(`mov-rec-${numero}`)) {
+        numero += 1;
+      }
+      const id = `mov-rec-${numero}`;
       this.estado.movimentos.set(id, {
         id,
         natureza: o.natureza,

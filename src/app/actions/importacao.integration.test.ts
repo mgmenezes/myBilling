@@ -237,7 +237,7 @@ describe("previaDaPlanilha (T19)", () => {
     }
     expect(resultado.data.competencia).toBe("2026-10");
     expect(resultado.data.competenciaEsperada).toBeNull();
-    expect(resultado.data.quantidadeAImportar).toBe(16);
+    expect(resultado.data.tipo === "IMPORTACAO" && resultado.data.quantidadeAImportar).toBe(16);
     expect(resultado.data.conferencia.blocos.GASTOS.diferenca).toBe(-1200);
     expect("operacoes" in resultado.data).toBe(false);
     expect(JSON.parse(JSON.stringify(resultado.data))).toEqual(resultado.data);
@@ -295,6 +295,7 @@ describe("importarPlanilha: outubro → novembro → dezembro (T19, IMP-07)", ()
     expect(outubro).toEqual({
       ok: true,
       data: {
+        tipo: "IMPORTACAO",
         competencia: "2026-10",
         proxima: "2026-11",
         criados: 16,
@@ -318,7 +319,14 @@ describe("importarPlanilha: outubro → novembro → dezembro (T19, IMP-07)", ()
     const novembro = await importarPlanilha(payload("Novembro", "2026-11", novasDeNovembro, false));
     expect(novembro).toEqual({
       ok: true,
-      data: { competencia: "2026-11", proxima: "2026-12", criados: 5, alterados: 4, encerrados: 1 },
+      data: {
+        tipo: "IMPORTACAO",
+        competencia: "2026-11",
+        proxima: "2026-12",
+        criados: 5,
+        alterados: 4,
+        encerrados: 1,
+      },
     });
 
     const dezembro = await importarPlanilha(
@@ -326,7 +334,14 @@ describe("importarPlanilha: outubro → novembro → dezembro (T19, IMP-07)", ()
     );
     expect(dezembro).toEqual({
       ok: true,
-      data: { competencia: "2026-12", proxima: "2027-01", criados: 2, alterados: 0, encerrados: 1 },
+      data: {
+        tipo: "IMPORTACAO",
+        competencia: "2026-12",
+        proxima: "2027-01",
+        criados: 2,
+        alterados: 0,
+        encerrados: 1,
+      },
     });
 
     const { rows: recorrencias } = await pool.query<{
@@ -501,12 +516,12 @@ describe("importarPlanilha: outubro → novembro → dezembro (T19, IMP-07)", ()
     expect(pessoas).toEqual([{ usuario_id: base.usuarioId }]);
   });
 
-  it("repetir outubro depois de gravado é recusado nomeando novembro (IMP-02 AC 5)", async () => {
-    const { verde } = await importarOutubro();
+  it("dezembro com só outubro gravado é recusado nomeando novembro (IMP-02 AC 5)", async () => {
+    await importarOutubro();
     const antes = await fotografia();
 
     const resultado = await importarPlanilha(
-      payload("Outubro", "2026-10", decisoesDeOutubro(verde)),
+      payload("Dezembro", "2026-12", { meios: {}, entradas: {} }),
     );
 
     expect(resultado).toEqual({
@@ -563,7 +578,7 @@ describe("importarPlanilha: tudo ou nada (T19, IMP-06 AC 2 e 5)", () => {
 });
 
 describe("importarPlanilha: duas gravações de outubro ao mesmo tempo (T19, IMP-02 AC 7)", () => {
-  it("uma grava e a outra termina com IMPORTACAO_FORA_DE_ORDEM", async () => {
+  it("uma importa e a outra, já como reenvio, não acha nada a mudar (REEN-06 AC 3)", async () => {
     const verde = await criarCartao("Cartão Verde");
     const mesmoPayload = payload("Outubro", "2026-10", decisoesDeOutubro(verde));
 
@@ -572,16 +587,23 @@ describe("importarPlanilha: duas gravações de outubro ao mesmo tempo (T19, IMP
       importarPlanilha(mesmoPayload),
     ]);
 
-    expect(resultados.filter((r) => r.ok)).toHaveLength(1);
-    expect(resultados.filter((r) => !r.ok)).toEqual([
-      {
-        ok: false,
-        erro: {
-          code: "IMPORTACAO_FORA_DE_ORDEM",
-          mensagem: "As abas entram em sequência. A próxima é Novembro de 2026.",
-        },
-      },
-    ]);
+    const dados = resultados.map((r) => (r.ok ? r.data : r.erro));
+    expect(dados).toContainEqual({
+      tipo: "IMPORTACAO",
+      competencia: "2026-10",
+      proxima: "2026-11",
+      criados: 16,
+      alterados: 0,
+      encerrados: 0,
+    });
+    expect(dados).toContainEqual({
+      tipo: "REENVIO",
+      competencia: "2026-10",
+      proxima: "2026-11",
+      criados: 0,
+      alterados: 0,
+      retirados: 0,
+    });
     expect(await contar("importacao")).toBe(1);
     expect(await contar("recorrencia")).toBe(6);
   });

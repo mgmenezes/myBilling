@@ -114,7 +114,7 @@ T5 → T6 → T7 → T8
 
 **Done when**:
 
-- [ ] Cada operação do plano muda o estado esperado; o segundo envio igual não muda nada
+- [x] Cada operação do plano muda o estado esperado; o segundo envio igual não muda nada
 
 **Tests**: unit
 **Gate**: quick

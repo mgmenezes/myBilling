@@ -600,6 +600,25 @@ describe("o que está pago e o que foi feito à mão (REEN-05)", () => {
       { id: "a-2", descricao: "Bolo", valor: 60, motivo: "FEITO_A_MAO" },
     ]);
   });
+
+  it("investimento fica, mesmo que o backfill o tenha dado como de planilha (REEN-05 AC 2)", () => {
+    const investimento = { natureza: "INVESTIMENTO" as const };
+    const plano = planejar(
+      {},
+      {
+        fixos: [
+          fixo("r-1", "Reserva", 500, investimento),
+          fixo("r-2", "Previdência", 300, { ...investimento, cancelada: true }),
+        ],
+      },
+    );
+
+    expect(escritas(plano)).toEqual({});
+    expect(plano.saem).toEqual([]);
+    expect(plano.ficam).toEqual([
+      { id: "r-1", descricao: "Reserva", valor: 500, motivo: "FEITO_A_MAO" },
+    ]);
+  });
 });
 
 describe("o plano como um todo", () => {
