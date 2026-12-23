@@ -1474,6 +1474,28 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
     expect(editarOk).toHaveBeenCalledExactlyOnceWith({ lancamentoId: "p-2", valorCentavos: 1234 });
   });
 
+  it("fixo sem previsto gravado mostra o valor sem oferecer edição (AC 12)", () => {
+    render(
+      <TabelaLancamentos
+        competenciaCorrente={MARCO}
+        categorias={CATEGORIAS}
+        alternarPagamento={alternarOk}
+        confirmarValor={confirmarOk}
+        editarValor={editarOk}
+        excluir={excluirOk}
+        excluirCompra={excluirCompraOk}
+        opcoesDeCategoria={OPCOES}
+        trocarCategoria={trocarOk}
+        lancamentos={[
+          item({ id: "f-1", origem: "RECORRENCIA", recorrenciaId: "r1", descricao: "Conta fixa" }),
+        ]}
+      />,
+    );
+
+    expect(linha("Conta fixa").getByText(/R\$ 10,00/)).toBeDefined();
+    expect(linha("Conta fixa").queryByRole("button", { name: /o valor de/ })).toBeNull();
+  });
+
   it('o fixo continua com a confirmação própria e sem "⋯" (AC 12)', () => {
     montar();
 

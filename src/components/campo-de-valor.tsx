@@ -11,6 +11,9 @@ import type { ResultadoAction } from "@/lib/erros";
  * Enter grava e Escape desiste. A recusa, daqui ou do servidor, aparece embaixo
  * e o campo continua aberto com o que foi digitado. Quem o monta decide o que
  * o sucesso e a desistência fazem: os dois chamam `fechar`.
+ *
+ * Enquanto grava, nada mais vale: um segundo Enter gravaria de novo, e desistir
+ * no meio diria que não gravou o que o servidor já recebeu.
  */
 export function CampoDeValor({
   id,
@@ -39,6 +42,9 @@ export function CampoDeValor({
   const [pendente, iniciar] = useTransition();
 
   function submeter() {
+    if (pendente) {
+      return;
+    }
     const centavos = parseBRL(valor);
     if (!centavos.ok) {
       setErro("Informe um valor maior que zero.");
@@ -74,7 +80,7 @@ export function CampoDeValor({
             e.preventDefault();
             submeter();
           }
-          if (e.key === "Escape") {
+          if (e.key === "Escape" && !pendente) {
             fechar();
           }
         }}
@@ -98,7 +104,8 @@ export function CampoDeValor({
         <button
           type="button"
           onClick={fechar}
-          className="text-[13px] font-semibold text-ink-muted hover:text-ink"
+          disabled={pendente}
+          className="text-[13px] font-semibold text-ink-muted hover:text-ink disabled:opacity-60"
         >
           Cancelar
         </button>

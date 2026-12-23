@@ -13,6 +13,10 @@ function idDoValor(lancamentoId: string): string {
   return `valor-${lancamentoId}`;
 }
 
+function idDoCampo(lancamentoId: string): string {
+  return `editar-${lancamentoId}`;
+}
+
 /**
  * O valor de um avulso ou de uma parcela, que se corrige na própria linha
  * (EDV-02). O sublinhado é o mesmo do valor do fixo: nesta lista, ele já quer
@@ -46,7 +50,7 @@ export function ValorEditavel({
   if (estado === "ABERTO") {
     return (
       <CampoDeValor
-        id={`editar-${lancamentoId}`}
+        id={idDoCampo(lancamentoId)}
         rotulo={`Valor de ${descricao}`}
         inicial={formatarValorParaCampo(valor)}
         acao="Salvar"
@@ -96,6 +100,8 @@ export function BotaoEditarValor({
       onClick={() => {
         fechar();
         document.getElementById(idDoValor(lancamentoId))?.click();
+        /* Se o campo já estava aberto, não há valor para acionar: só o foco. */
+        document.getElementById(idDoCampo(lancamentoId))?.focus();
       }}
       className={`${BASE} whitespace-nowrap border border-line text-ink-muted hover:border-line-strong hover:text-ink`}
     >

@@ -26,7 +26,14 @@ process.env.AUTH_GOOGLE_SECRET ??= "client-secret-placeholder";
 process.env.EMAILS_PERMITIDOS = "pessoa-a@example.com,pessoa-b@example.com";
 
 const revalidatePath = vi.fn();
-vi.mock("next/cache", () => ({ revalidatePath: (rota: string) => revalidatePath(rota) }));
+/** "rota tipo", para o teste ver também o segundo argumento. */
+const tiposDeRevalidacao: string[] = [];
+vi.mock("next/cache", () => ({
+  revalidatePath: (rota: string, tipo?: string) => {
+    tiposDeRevalidacao.push(`${rota} ${tipo ?? "-"}`);
+    revalidatePath(rota);
+  },
+}));
 
 let sessaoAtual: { user: { email: string; name: string } } | null = null;
 vi.mock("@/infrastructure/auth/auth", async (original) => ({
@@ -737,6 +744,7 @@ describe("editarValor (EDV-01)", () => {
       );
     }
     revalidatePath.mockClear();
+    tiposDeRevalidacao.length = 0;
   });
 
   async function parcela(numero: number): Promise<string> {
@@ -808,11 +816,12 @@ describe("editarValor (EDV-01)", () => {
   it("revalida Lançamentos, a Visão geral, Simular e a home (AC 9)", async () => {
     await editarValor({ lancamentoId: await parcela(2), valorCentavos: 1234 });
 
-    expect(revalidatePath.mock.calls.map(([rota]) => rota).sort()).toEqual([
-      "/",
-      "/[competencia]",
-      "/[competencia]/lancamentos",
-      "/[competencia]/simular",
+    /* Rota dinâmica sem o "page" não revalida nada no Next. */
+    expect(tiposDeRevalidacao.toSorted()).toEqual([
+      "/ -",
+      "/[competencia] page",
+      "/[competencia]/lancamentos page",
+      "/[competencia]/simular page",
     ]);
   });
 

@@ -145,6 +145,14 @@ describe("editar o valor de uma parcela (EDV-01)", () => {
     expect(movimento(parcela(3)).canceladoEm).not.toBeNull();
   });
 
+  it("parcela anterior excluída também fica fora do total (Edge Case)", async () => {
+    await fakes.compras.excluirParcelas("compra-1", [1], 3000 as Cents, "2027-01-15T13:00:00.000Z");
+
+    await editarValor(fakes, { lancamentoId: parcela(2), valor: NOVO });
+
+    expect(total()).toBe(3234);
+  });
+
   it("compra em andamento mantém o amortizado anterior no total (Edge Case)", async () => {
     await criarCompra(3, "1c8d5f3b-2e4a-4b6c-9d7e-8f9a0b1c2d3e");
     const terceira = [...fakes.estado.movimentos.values()].find(

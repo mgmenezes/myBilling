@@ -97,9 +97,45 @@ describe("abrir o campo (EDV-02, ACs 2 e 3)", () => {
     expect(gatilho.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(campo());
   });
+
+  it('"Editar valor" com o campo já aberto só devolve o foco a ele, com o digitado (AC 11)', async () => {
+    const { usuario } = montar();
+    await usuario.click(botao());
+    await usuario.keyboard("12,34");
+
+    await usuario.click(screen.getByRole("button", { name: "Mais ações para Compra A" }));
+    await usuario.click(screen.getByRole("button", { name: "Editar valor, Compra A" }));
+
+    expect(document.activeElement).toBe(campo());
+    expect(campo().value).toBe("12,34");
+  });
 });
 
 describe("salvar (EDV-02, ACs 4, 5 e 7)", () => {
+  it("enquanto grava, outro Enter, Escape e os botões não fazem nada (Edge Case)", async () => {
+    let responder = (_: { ok: true; data: null }) => {};
+    const { usuario, acao } = montar({
+      acao: vi.fn(
+        () =>
+          new Promise((resolver) => {
+            responder = resolver;
+          }),
+      ),
+    });
+    await usuario.click(botao());
+    await usuario.keyboard("12,34{Enter}");
+
+    await usuario.keyboard("{Enter}{Escape}");
+    await usuario.click(screen.getByRole("button", { name: "Cancelar" }));
+    await usuario.click(screen.getByRole("button", { name: "Gravando…" }));
+
+    expect(campo().value).toBe("12,34");
+    expect(acao).toHaveBeenCalledOnce();
+
+    responder({ ok: true, data: null });
+    await waitFor(() => expect(document.activeElement).toBe(botao()));
+  });
+
   it.each(["Enter", "Salvar"])("%s grava os centavos, fecha e devolve o foco", async (gesto) => {
     const { usuario, acao } = montar();
 

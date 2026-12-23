@@ -33,9 +33,9 @@ qualquer valor já lançado sem ter que excluir.
 | Gesto | Tocar no valor sublinhado, como no fixo, ou "Editar valor" no "⋯" | O "⋯" foi onde o dono procurou; o sublinhado já significa "editável" nesta lista | n (decisão do autor) |
 | Campo aberto | Já preenchido com o valor atual, selecionado | É correção: a pessoa parte do que está gravado | n (decisão do autor) |
 | Total da compra | Passa a ser o amortizado mais a soma das parcelas | Conservação (AD-003, AD-005) | y |
-| Reenvio da planilha depois de editar | Vale a planilha para o mês reenviado | É a regra do reenvio (REEN-03 AC 2, REEN-04 AC 3) | n (decisão do autor) |
-| Parcela de mês ainda não importado, editada, e depois a aba desse mês com outro valor | Diferença acima de R$ 1,00 entra como compra nova | É a tolerância de hoje da importação (IMP-07); mudar o reconhecimento é outra fatia | n (decisão do autor) |
-| Duas pessoas editando a mesma compra ao mesmo tempo | A segunda gravação falha inteira, com erro, se o total não fechar | O assert de conservação já existe no banco | n (decisão do autor) |
+| Reenvio da planilha depois de editar | O que veio de planilha volta ao valor da planilha. O avulso feito à mão e editado deixa de ser reconhecido: a linha entra como nova, e o mês conta os dois | É a regra do reenvio (REEN-03 AC 2, REEN-04 ACs 2 e 3), que reconhece o feito à mão pelo valor igual | n (decisão do autor) |
+| Parcela de mês ainda não importado, editada, e depois a aba desse mês com outro valor | Diferença acima de R$ 1,00 entra como compra nova e a antiga continua: aquele mês e os seguintes contam as duas. Até R$ 1,00, a planilha vale para essa parcela e para as seguintes, e a edição se perde | É a regra de hoje da importação (IMP-07 AC 10 e a tolerância); mudar o reconhecimento é outra fatia | n (decisão do autor) |
+| Duas pessoas editando a mesma compra ao mesmo tempo | A segunda gravação falha inteira, com erro, se o total não fechar; na mesma parcela, vale a última | O assert de conservação já existe no banco | n (decisão do autor) |
 | Entre 768 e uns 870 px a lista já rola na horizontal, com tudo fechado | Fica fora desta fatia | Medido em 2026-12-23: 103 px de sobra em 768 px, antes de abrir o campo | n (decisão do autor) |
 
 **Open questions:** none - all resolved or logged above.
@@ -95,6 +95,7 @@ qualquer valor já lançado sem ter que excluir.
 ## Edge Cases
 
 - WHEN uma parcela anterior ou seguinte foi excluída THEN o sistema SHALL deixá-la fora do total da compra
+- WHILE uma gravação está em andamento the sistema SHALL ignorar outro Enter, Escape, "Salvar" e "Cancelar" daquele campo
 - WHEN a compra entrou em andamento THEN o sistema SHALL manter o amortizado anterior como está
 
 ---
@@ -103,8 +104,8 @@ qualquer valor já lançado sem ter que excluir.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| EDV-01 | P1: Gravar o valor novo | Execute | Implemented, à espera do Verifier |
-| EDV-02 | P1: Editar na linha | Execute | Implemented, à espera do Verifier |
+| EDV-01 | P1: Gravar o valor novo | Execute | Verified |
+| EDV-02 | P1: Editar na linha | Execute | Verified |
 
 **Coverage:** 2 total, 2 mapeados nos passos abaixo, 0 sem mapa.
 
