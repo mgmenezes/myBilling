@@ -181,3 +181,36 @@ describe("o atalho para o mês corrente (MES-01)", () => {
     ).toBeDefined();
   });
 });
+
+describe("trocar de mês mantém a área em que a pessoa está (MES-01, AC 4)", () => {
+  const AREAS = [
+    "",
+    "/lancamentos",
+    "/fixos",
+    "/cadastros/categorias",
+    "/cadastros/meios-de-pagamento",
+    "/simular",
+  ];
+
+  it.each(AREAS)("as setas, em /2026-12%s, levam à mesma área do mês vizinho", (area) => {
+    estado.caminho = `/2026-12${area}`;
+    montar("2026-12");
+
+    const anterior = screen.getByRole("link", { name: /Mês anterior/ });
+    const proximo = screen.getByRole("link", { name: /Próximo mês/ });
+
+    expect(anterior.getAttribute("href")).toBe(`/2026-11${area}`);
+    expect(proximo.getAttribute("href")).toBe(`/2027-01${area}`);
+  });
+
+  it.each(AREAS)("os campos, em /2026-12%s, levam à mesma área do mês escolhido", async (area) => {
+    estado.caminho = `/2026-12${area}`;
+    montar("2026-12");
+
+    await userEvent.selectOptions(screen.getByLabelText("Mês"), "03");
+    expect(push).toHaveBeenLastCalledWith(`/2026-03${area}`);
+
+    await userEvent.selectOptions(screen.getByLabelText("Ano"), "2028");
+    expect(push).toHaveBeenLastCalledWith(`/2028-12${area}`);
+  });
+});

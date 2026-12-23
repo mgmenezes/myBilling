@@ -12,6 +12,8 @@ import {
  * em duas, o pill virava uma elipse por cima dos próprios controles. Layout se
  * prova no navegador, com a caixa medida de cada controle.
  *
+ * E trocar de mês não troca de área: no fim do arquivo, em cada área do menu.
+ *
  * Setembro é o mês de nome mais largo entre os que o campo mostra.
  */
 
@@ -96,5 +98,42 @@ for (const largura of [360, 390, 640, 768, 1280]) {
     await expect(pill.getByText("Mês atual", { exact: true })).toBeVisible({
       visible: largura >= 640,
     });
+  });
+}
+
+/** O nome da área no menu, que é como a pessoa sabe onde está. */
+const AREAS = [
+  { caminho: "/lancamentos", item: "Lançamentos" },
+  { caminho: "/fixos", item: "Todo mês" },
+  { caminho: "/cadastros/meios-de-pagamento", item: "Cadastros" },
+  { caminho: "/simular", item: "Simular" },
+];
+
+for (const { caminho, item } of AREAS) {
+  test(`trocar de mês em ${caminho} muda o mês e continua na mesma área (MES-01, AC 4)`, async ({
+    page,
+  }) => {
+    await entrar(page);
+    await page.goto(`/2027-02${caminho}`);
+
+    const pill = page.getByRole("navigation", { name: "Navegação entre meses" });
+    const ativo = page
+      .getByRole("navigation", { name: "Áreas do Jano" })
+      .getByRole("link", { name: item });
+
+    const chegarEm = async (competencia: string) => {
+      await expect(page).toHaveURL(new RegExp(`/${competencia}${caminho}$`));
+      await expect(ativo).toHaveAttribute("aria-current", "page");
+      await expect(pill.getByLabel("Mês", { exact: true })).toHaveValue(competencia.slice(5));
+    };
+
+    await pill.getByLabel("Mês", { exact: true }).selectOption("03");
+    await chegarEm("2027-03");
+    await pill.getByRole("link", { name: /^Próximo mês/ }).click();
+    await chegarEm("2027-04");
+    await pill.getByRole("link", { name: /^Mês anterior/ }).click();
+    await chegarEm("2027-03");
+    await pill.getByLabel("Ano").selectOption("2028");
+    await chegarEm("2028-03");
   });
 }

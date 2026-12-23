@@ -29,8 +29,10 @@ import { formatarCompetencia, nomeDoMes } from "@/lib/formatar";
  * `seletor-periodo.tsx` próprio que nunca existiu; criar componente novo para
  * um botão seria inventar estrutura.
  *
- * **Ele preserva a área**, lida do caminho: de `/2026-03/lancamentos` vai para
- * `/<corrente>/lancamentos`, e não para a visão geral.
+ * **Trocar de mês nunca troca de área** (MES-01, AC 4): as setas, os dois campos
+ * e o atalho levam à mesma área, lida do caminho. De `/2026-03/lancamentos`
+ * vão para `/<outro mês>/lancamentos`, e não para a visão geral. Só o caminho
+ * vai junto: filtro e item aberto, que moram na query, ficam no mês de origem.
  *
  * **No mês corrente ele fica desabilitado, e não some.** Sumir mudaria o
  * layout do seletor conforme o mês, e um controle que aparece e desaparece é
@@ -109,7 +111,7 @@ export function SeletorCompetencia({
   function irPara(anoAlvo: string, mesAlvo: string) {
     const alvo = criarCompetencia(`${anoAlvo}-${mesAlvo}`);
     if (alvo.ok) {
-      router.push(`/${alvo.value}`);
+      router.push(`/${alvo.value}${area}`);
     }
   }
 
@@ -119,7 +121,7 @@ export function SeletorCompetencia({
       className="flex items-center rounded-pill border border-line bg-surface p-0.5 sm:gap-2 sm:p-2 lg:gap-3"
     >
       <Link
-        href={`/${anterior}`}
+        href={`/${anterior}${area}`}
         aria-label={`Mês anterior: ${formatarCompetencia(anterior)}`}
         className={SETA}
       >
@@ -159,7 +161,7 @@ export function SeletorCompetencia({
       </select>
 
       <Link
-        href={`/${proxima}`}
+        href={`/${proxima}${area}`}
         aria-label={`Próximo mês: ${formatarCompetencia(proxima)}`}
         className={SETA}
       >

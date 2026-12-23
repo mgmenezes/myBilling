@@ -113,6 +113,9 @@ passado.
 2. WHEN o controle é acionado THEN o sistema SHALL preservar a área em que a pessoa está
 3. WHILE a competência aberta já é a corrente, o sistema SHALL apresentar o controle desabilitado, e
    SHALL não ocultá-lo
+4. WHEN a pessoa troca de mês pelas setas, pelo campo Mês ou pelo campo Ano THEN o sistema SHALL
+   abrir o mês escolhido na mesma área em que ela está, sem levar filtro nem item aberto (emenda de
+   2026-12-23, pedido do dono: trocar de mês em Lançamentos levava à Visão geral)
 
 **Independent Test**: abrir `/2026-03/lancamentos`, acionar o controle, e chegar em
 `/<mês corrente>/lancamentos` — a área preservada.
@@ -254,7 +257,7 @@ instantânea.
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
 | VENC-01 | P1: "Vencido" volta a existir — ACs 1 a 6 | Execute | ACs 1 a 3 (T1); AC 5 (T5); ACs 4 e 6 (T6); percurso na tela (T7) |
-| MES-01 | P2: Voltar ao mês de hoje — ACs 1 a 3 | Execute | ACs 1 a 3 (T11) |
+| MES-01 | P2: Voltar ao mês de hoje — ACs 1 a 4 | Execute | ACs 1 a 3 (T11); AC 4 em `seletor-competencia.test.tsx`, nas seis telas de área, e no navegador em `e2e/seletor-de-mes.spec.ts` |
 | VAZIO-01 | P2: Todo estado vazio oferece saída — ACs 1 a 4 | Execute | ACs 1 e 4 (T10); ACs 2 e 3 (T3, T10) |
 | TOQUE-01 | P2: Os controles da linha respeitam a área de toque — ACs 1 a 3 | Execute | ACs 1 e 2 (T8); AC 3 (T9) |
 | REDE-01 | P1: A busca e os filtros ganham prova — ACs 1 a 6 | Execute | ACs 1 a 4 (T1); ACs 5 e 6 (T3); percurso na tela (T4) |

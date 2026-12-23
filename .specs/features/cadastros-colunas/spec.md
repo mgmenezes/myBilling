@@ -504,8 +504,8 @@ próxima fatia partir delas.
 - Salvar só os dias de um cartão não consulta o nome; salvar só o nome não mexe nos dias
 - O item aberto deixa de estar na tabela depois de uma resposta do servidor (por exemplo, arquivado
   em outra aba, quando arquivar existir): o painel volta ao vazio, e `?categoria=` ou `?meio=` sai
-- Trocar de mês pelo seletor: as setas levam à Visão geral do outro mês, como hoje; o atalho "Mês
-  atual" mantém a aba, sem o item aberto
+- Trocar de mês pelo seletor, por qualquer controle dele: mantém a aba, sem o item aberto (as setas
+  levavam à Visão geral até a emenda de 2026-12-23, MES-01, AC 4)
 - Mês sem lançamento nenhum: toda contagem é "0", e "Ver em Lançamentos" abre a lista vazia
 - Erro numa action: a mensagem aparece no painel, e o painel continua no mesmo modo
 - O formulário de criação de meio mais alto que a janela, a partir de 1.536 px: a coluna rola por
