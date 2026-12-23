@@ -72,7 +72,7 @@ T5 → T6 → T7 → T8
 
 **Done when**:
 
-- [ ] Os testes de `planejar-importacao` passam sem alteração
+- [x] Os testes de `planejar-importacao` passam sem alteração
 
 **Tests**: unit
 **Gate**: quick

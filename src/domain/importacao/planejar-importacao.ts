@@ -1,16 +1,20 @@
 import type { Competencia } from "../shared/competencia";
 import type { Cents } from "../shared/money";
 import type { Categoria } from "../tipos";
-import { normalizarNome } from "./celula";
 import { type Conferencia, conferirAba } from "./conferir-aba";
-import type { AbaLida, Bloco, LinhaLida, LinhaNaoLida } from "./ler-aba";
-import { type CompraEmCurso, type LinhaDeCompra, reconhecerCompras } from "./reconhecer-compras";
+import type { AbaLida, Bloco, LinhaNaoLida } from "./ler-aba";
+import { type CompraEmCurso, reconhecerCompras } from "./reconhecer-compras";
 import {
   type DestinoDeRecorrencia,
-  type LinhaDeRecorrencia,
   type RecorrenciaVigente,
   reconhecerRecorrencias,
 } from "./reconhecer-recorrencias";
+import {
+  planejarCategorias,
+  porPosicao,
+  type RecorrenciaDaAba,
+  resolverLinhas,
+} from "./resolver-linhas";
 
 export type ClasseEntrada = "FIXA" | "AVULSA";
 
@@ -65,7 +69,7 @@ export interface LinhaDaPrevia {
   readonly valorAnterior: Cents | null;
 }
 
-type Natureza = "DESPESA" | "RECEITA";
+export type Natureza = "DESPESA" | "RECEITA";
 
 export interface OperacoesDaImportacao {
   readonly categorias: ReadonlyArray<{
@@ -129,97 +133,12 @@ export interface PlanoDeImportacao {
   readonly operacoes: OperacoesDaImportacao | null;
 }
 
-/** Linha de fixo ou de entrada fixa, com o que o plano precisa para criá-la. */
-interface RecorrenciaDaAba extends LinhaDeRecorrencia {
-  /** O meio da recorrência criada: o do "Tipo" no fixo, a conta escolhida na entrada. */
-  readonly meioDoPlano: string;
-  readonly chaveCategoria: string | null;
-}
-
-interface CompraDaAba extends LinhaDeCompra {
-  readonly chaveCategoria: string | null;
-}
-
-interface ComMeio<L extends LinhaLida> {
-  readonly linha: L;
-  readonly meioPagamentoId: string;
-}
-
-interface EntradaClassificada {
-  readonly linha: LinhaLida;
-  readonly decisao: DecisaoDeEntrada;
-}
-
 const DESTINOS_QUE_IMPORTAM: ReadonlySet<DestinoDaLinha> = new Set<DestinoDaLinha>([
   "NOVO",
   "REAJUSTE",
   "CONTINUA_COM_NOVO_VALOR",
   "COMPRA_NOVA",
 ]);
-
-function chaveDaCategoria(texto: string): string | null {
-  const chave = normalizarNome(texto);
-  return chave === "" ? null : chave;
-}
-
-function porPosicao<T extends { readonly posicao: number }>(a: T, b: T): number {
-  return a.posicao - b.posicao;
-}
-
-/**
- * Liga cada linha lida ao meio do seu "Tipo". O "Tipo" sem decisão vira
- * pendência, uma por nome normalizado, contando as linhas lidas que o usam.
- */
-function ligarMeios<L extends LinhaLida>(
-  linhas: ReadonlyArray<L>,
-  meios: ReadonlyMap<string, string>,
-  semMeio: Map<string, { chave: string; nome: string; linhas: number }>,
-  usados: Map<string, string>,
-): ComMeio<L>[] {
-  const ligadas: ComMeio<L>[] = [];
-  for (const linha of linhas) {
-    const chave = normalizarNome(linha.tipo);
-    const meio = meios.get(chave);
-    if (meio === undefined) {
-      const pendente = semMeio.get(chave);
-      semMeio.set(chave, {
-        chave,
-        nome: pendente === undefined ? linha.tipo.trim() : pendente.nome,
-        linhas: pendente === undefined ? 1 : pendente.linhas + 1,
-      });
-      continue;
-    }
-    usados.set(chave, meio);
-    ligadas.push({ linha, meioPagamentoId: meio });
-  }
-  return ligadas;
-}
-
-function planejarCategorias(
-  aba: AbaLida,
-  existentes: ReadonlyArray<Categoria>,
-): OperacoesDaImportacao["categorias"] {
-  // A grafia que vale é a da primeira linha, e a tabela vem depois dos blocos
-  // (IMP-03 AC 10 e 11). Linha não lida não cria categoria.
-  const grafias = new Map<string, string>();
-  for (const texto of [
-    ...[...aba.fixos, ...aba.cartao, ...aba.gastos].map((linha) => linha.categoria),
-    ...aba.categoriasDaTabela,
-  ]) {
-    const chave = chaveDaCategoria(texto);
-    if (chave !== null && !grafias.has(chave)) {
-      grafias.set(chave, texto.trim());
-    }
-  }
-  return [...grafias].map(([chave, grafia]) => {
-    const existente = existentes.find((categoria) => normalizarNome(categoria.nome) === chave);
-    if (existente === undefined) {
-      return { chave, grafia, acao: "CRIAR" as const, categoriaId: null };
-    }
-    const acao = existente.arquivadaEm === null ? "REAPROVEITAR" : "REATIVAR";
-    return { chave, grafia, acao, categoriaId: existente.id };
-  });
-}
 
 /**
  * O plano inteiro de uma aba: o que criar, reajustar, encerrar, reprecificar
@@ -238,34 +157,9 @@ export function planejarImportacao(entrada: {
   const competencia = estado.competencia;
   const conferencia = conferirAba(aba);
 
-  // Pendências nascem só de linhas lidas (IMP-04 AC 1 e 3).
-  const semMeio = new Map<string, { chave: string; nome: string; linhas: number }>();
-  const meiosUsados = new Map<string, string>();
-  const fixos = ligarMeios(aba.fixos, decisoes.meios, semMeio, meiosUsados);
-  const cartao = ligarMeios(aba.cartao, decisoes.meios, semMeio, meiosUsados);
-  const gastos = ligarMeios(aba.gastos, decisoes.meios, semMeio, meiosUsados);
-
-  const semClasse = new Map<string, { chave: string; nome: string }>();
-  const entradasUsadas = new Map<string, DecisaoDeEntrada>();
-  const entradas: EntradaClassificada[] = [];
-  for (const linha of aba.entradas) {
-    const chave = normalizarNome(linha.nome);
-    const decisao = decisoes.entradas.get(chave);
-    if (decisao === undefined) {
-      if (!semClasse.has(chave)) {
-        semClasse.set(chave, { chave, nome: linha.nome.trim() });
-      }
-      continue;
-    }
-    entradasUsadas.set(chave, decisao);
-    entradas.push({ linha, decisao });
-  }
-
-  const pendencias: Pendencias = {
-    tiposSemMeio: [...semMeio.values()],
-    entradasSemClasse: [...semClasse.values()],
-  };
-  if (pendencias.tiposSemMeio.length > 0 || pendencias.entradasSemClasse.length > 0) {
+  const resolvidas = resolverLinhas(aba, decisoes);
+  const { pendencias } = resolvidas;
+  if (resolvidas.temPendencia) {
     return {
       competencia,
       conferencia,
@@ -332,84 +226,13 @@ export function planejarImportacao(entrada: {
     return linhas;
   };
 
-  // Fixos: as linhas lidas e, para o "presente sem valor", as não lidas cujo
-  // "Tipo" tem meio lembrado; sem meio, a não lida não reconhece nada.
-  const recorrenciasDosFixos: RecorrenciaDaAba[] = fixos.map(({ linha, meioPagamentoId }) => ({
-    bloco: "FIXOS",
-    posicao: linha.posicao,
-    nome: linha.nome,
-    meioPagamentoId,
-    valor: linha.valor,
-    meioDoPlano: meioPagamentoId,
-    chaveCategoria: chaveDaCategoria(linha.categoria),
-  }));
-  for (const linha of aba.naoLidas) {
-    const meio = decisoes.meios.get(normalizarNome(linha.tipo));
-    if (linha.bloco === "FIXOS" && meio !== undefined) {
-      recorrenciasDosFixos.push({
-        bloco: "FIXOS",
-        posicao: linha.posicao,
-        nome: linha.nome,
-        meioPagamentoId: meio,
-        valor: null,
-        meioDoPlano: meio,
-        chaveCategoria: null,
-      });
-    }
-  }
-  const despesas = reconhecerRecorrencias(
-    recorrenciasDosFixos.sort(porPosicao),
-    estado.despesasFixasVigentes,
-  );
-
-  // Entradas fixas: reconhecidas só pelo nome; a não lida entra quando o nome
-  // já está classificado como fixo.
-  const recorrenciasDasEntradas: RecorrenciaDaAba[] = entradas
-    .filter(({ decisao }) => decisao.classe === "FIXA")
-    .map(({ linha, decisao }) => ({
-      bloco: "ENTRADAS",
-      posicao: linha.posicao,
-      nome: linha.nome,
-      meioPagamentoId: null,
-      valor: linha.valor,
-      meioDoPlano: decisao.contaId,
-      chaveCategoria: null,
-    }));
-  for (const linha of aba.naoLidas) {
-    const decisao = decisoes.entradas.get(normalizarNome(linha.nome));
-    if (linha.bloco === "ENTRADAS" && decisao?.classe === "FIXA") {
-      recorrenciasDasEntradas.push({
-        bloco: "ENTRADAS",
-        posicao: linha.posicao,
-        nome: linha.nome,
-        meioPagamentoId: null,
-        valor: null,
-        meioDoPlano: decisao.contaId,
-        chaveCategoria: null,
-      });
-    }
-  }
-  const receitas = reconhecerRecorrencias(
-    recorrenciasDasEntradas.sort(porPosicao),
-    estado.receitasFixasVigentes,
-  );
+  const despesas = reconhecerRecorrencias(resolvidas.fixos, estado.despesasFixasVigentes);
+  const receitas = reconhecerRecorrencias(resolvidas.entradasFixas, estado.receitasFixasVigentes);
 
   const linhasDosFixos = aplicarRecorrencias("FIXOS", "DESPESA", despesas.destinos);
   const linhasDasEntradasFixas = aplicarRecorrencias("ENTRADAS", "RECEITA", receitas.destinos);
 
-  const compras = reconhecerCompras(
-    cartao.map(
-      ({ linha, meioPagamentoId }): CompraDaAba => ({
-        posicao: linha.posicao,
-        nome: linha.nome,
-        meioPagamentoId,
-        parcela: linha.parcela,
-        valor: linha.valor,
-        chaveCategoria: chaveDaCategoria(linha.categoria),
-      }),
-    ),
-    estado.comprasEmCurso,
-  );
+  const compras = reconhecerCompras(resolvidas.compras, estado.comprasEmCurso);
   const linhasDoCartao: LinhaDaPrevia[] = [];
   for (const destino of compras.destinos) {
     switch (destino.tipo) {
@@ -438,37 +261,26 @@ export function planejarImportacao(entrada: {
     }
   }
 
-  const linhasDosGastos = gastos.map(({ linha, meioPagamentoId }) => {
+  const linhasDosAvulsos = resolvidas.avulsos.map((avulso) => {
     avulsos.push({
-      natureza: "DESPESA",
-      descricao: linha.nome.trim(),
-      valor: linha.valor,
-      meioPagamentoId,
-      chaveCategoria: chaveDaCategoria(linha.categoria),
-      chaveDeOrigem: `${competencia}|GASTOS|${linha.posicao}`,
+      natureza: avulso.natureza,
+      descricao: avulso.nome.trim(),
+      valor: avulso.valor,
+      meioPagamentoId: avulso.meioPagamentoId,
+      chaveCategoria: avulso.chaveCategoria,
+      chaveDeOrigem: `${competencia}|${avulso.bloco}|${avulso.posicao}`,
     });
-    return previa("GASTOS", linha, "NOVO");
+    return previa(avulso.bloco, avulso, "NOVO");
   });
-
-  const linhasDasEntradasAvulsas = entradas
-    .filter(({ decisao }) => decisao.classe === "AVULSA")
-    .map(({ linha, decisao }) => {
-      avulsos.push({
-        natureza: "RECEITA",
-        descricao: linha.nome.trim(),
-        valor: linha.valor,
-        meioPagamentoId: decisao.contaId,
-        chaveCategoria: null,
-        chaveDeOrigem: `${competencia}|ENTRADAS|${linha.posicao}`,
-      });
-      return previa("ENTRADAS", linha, "NOVO");
-    });
 
   const linhas = [
     ...linhasDosFixos,
     ...linhasDoCartao,
-    ...linhasDosGastos,
-    ...[...linhasDasEntradasFixas, ...linhasDasEntradasAvulsas].sort(porPosicao),
+    ...linhasDosAvulsos.filter((linha) => linha.bloco === "GASTOS"),
+    ...[
+      ...linhasDasEntradasFixas,
+      ...linhasDosAvulsos.filter((linha) => linha.bloco === "ENTRADAS"),
+    ].sort(porPosicao),
   ];
   const encerradas = [...despesas.encerrar, ...receitas.encerrar];
 
@@ -496,7 +308,7 @@ export function planejarImportacao(entrada: {
       comprasNovas,
       reprecificacoes,
       avulsos,
-      decisoes: { meios: meiosUsados, entradas: entradasUsadas },
+      decisoes: resolvidas.decisoes,
     },
   };
 }
