@@ -25,12 +25,16 @@ function arquivo(conteudo: string, nome: string): File {
   return new File([conteudo], nome, { type: "text/csv" });
 }
 
-function montar(competenciaEsperada: string | null = null) {
+function montar(
+  competenciaEsperada: string | null = null,
+  competenciasImportadas: ReadonlyArray<string> = [],
+) {
   const aoContinuar = vi.fn();
   render(
     <PassoArquivo
       nomeDaPessoa="Pessoa A"
       competenciaEsperada={competenciaEsperada as Competencia | null}
+      competenciasImportadas={competenciasImportadas as Competencia[]}
       aoContinuar={aoContinuar}
     />,
   );
@@ -160,6 +164,44 @@ describe("PassoArquivo — o que o passo diz (IMP-02, AC 3 e 4; IMP-08, AC 5)", 
     montar(null);
 
     expect(screen.queryByText(/Próximo mês esperado/)).toBeNull();
+  });
+});
+
+describe("PassoArquivo — mês já importado (REEN-01, AC 1 e 2)", () => {
+  const PODE_REENVIAR = "Você também pode reenviar um mês já importado.";
+  const JA_IMPORTADO =
+    "Outubro de 2026 já foi importado. O reenvio atualiza o mês com esta planilha.";
+
+  it("com importação registrada, diz que um mês já importado pode ser reenviado", () => {
+    montar("2026-12", ["2026-10", "2026-11"]);
+
+    expect(screen.getByText(PODE_REENVIAR)).toBeDefined();
+  });
+
+  it("antes da primeira importação, não fala em reenvio", () => {
+    montar(null);
+
+    expect(screen.queryByText(PODE_REENVIAR)).toBeNull();
+  });
+
+  it("escolhido um mês já importado, avisa e deixa continuar", async () => {
+    const aoContinuar = montar("2026-12", ["2026-10", "2026-11"]);
+
+    soltar(arquivo(OUTUBRO, "Planilha 2026 - Outubro.csv"));
+
+    expect(await screen.findByText(JA_IMPORTADO)).toBeDefined();
+    await userEvent.click(continuar());
+    expect(aoContinuar).toHaveBeenCalledWith(expect.objectContaining({ competencia: "2026-10" }));
+  });
+
+  it("o aviso some quando o mês escolhido não foi importado", async () => {
+    montar("2026-12", ["2026-10", "2026-11"]);
+    soltar(arquivo(OUTUBRO, "Planilha 2026 - Outubro.csv"));
+    await screen.findByText(JA_IMPORTADO);
+
+    await userEvent.selectOptions(mes(), "12");
+
+    expect(screen.queryByText(/já foi importado/)).toBeNull();
   });
 });
 

@@ -14,6 +14,7 @@ import { DialogoDeCadastro } from "../dialogo-de-cadastro";
 import type { OpcaoDeMeio } from "../form-lancamento-avulso";
 import { type ArquivoEscolhido, PassoArquivo } from "./passo-arquivo";
 import { PassoConferencia } from "./passo-conferencia";
+import { PassoConferenciaReenvio } from "./passo-conferencia-reenvio";
 import { type DecisoesDoPasso, PassoPendencias } from "./passo-pendencias";
 import { ResultadoImportacao } from "./resultado-importacao";
 
@@ -30,6 +31,10 @@ import { ResultadoImportacao } from "./resultado-importacao";
  * devolve a conferência e o destino de cada linha. A gravação manda o mesmo
  * arquivo e as mesmas decisões, e o servidor recalcula tudo (IMP-06, AC 6).
  *
+ * **Um mês já importado passa pelos mesmos passos** e termina na conferência do
+ * reenvio, que mostra o que muda no mês (REEN-07). Quem decide qual das duas é
+ * o servidor, pelo `tipo` da prévia.
+ *
  * O `<dialog>` é o de `DialogoDeCadastro`: nativo, por `showModal`, com o
  * conteúdo montado ao fechar. Fechar no meio e reabrir volta ao mesmo passo.
  */
@@ -37,6 +42,8 @@ import { ResultadoImportacao } from "./resultado-importacao";
 export interface DialogoImportacaoProps {
   readonly nomeDaPessoa: string;
   readonly competenciaEsperada: Competencia | null;
+  /** Os meses que já entraram, e que por isso podem ser reenviados (REEN-01). */
+  readonly competenciasImportadas: ReadonlyArray<Competencia>;
   readonly meios: ReadonlyArray<OpcaoDeMeio>;
   readonly previaDaPlanilha: typeof previaDaPlanilhaAction;
   readonly importarPlanilha: typeof importarPlanilhaAction;
@@ -62,6 +69,7 @@ function temPendencia(previa: PreviaParaATela): boolean {
 export function DialogoImportacao({
   nomeDaPessoa,
   competenciaEsperada,
+  competenciasImportadas,
   meios,
   previaDaPlanilha,
   importarPlanilha,
@@ -77,6 +85,7 @@ export function DialogoImportacao({
    * importado; importar a partir de outro mês não a revalidaria.
    */
   const [esperadaDepoisDeGravar, setEsperadaDepoisDeGravar] = useState<Competencia | null>(null);
+  const [gravadasAqui, setGravadasAqui] = useState<ReadonlyArray<Competencia>>([]);
   /*
    * Ler e gravar são transições separadas. Com uma só, a conferência nascia
    * dentro da transição da leitura, ainda pendente, e o botão dizia
@@ -112,7 +121,9 @@ export function DialogoImportacao({
         setErro(resposta.erro.mensagem);
         return;
       }
-      setEsperadaDepoisDeGravar(resposta.data.proxima);
+      const { proxima, competencia } = resposta.data;
+      setEsperadaDepoisDeGravar(proxima);
+      setGravadasAqui((gravadas) => [...gravadas, competencia]);
       setPasso({ nome: "RESULTADO", resumo: resposta.data });
     });
   }
@@ -160,6 +171,7 @@ export function DialogoImportacao({
           <PassoArquivo
             nomeDaPessoa={nomeDaPessoa}
             competenciaEsperada={esperadaDepoisDeGravar ?? competenciaEsperada}
+            competenciasImportadas={[...competenciasImportadas, ...gravadasAqui]}
             aoContinuar={(escolhido) => {
               setArquivo(escolhido);
               setDecisoes(SEM_DECISOES);
@@ -188,6 +200,15 @@ export function DialogoImportacao({
             gravando={gravando}
             erro={erro === "" ? null : erro}
             aoImportar={gravar}
+          />
+        ) : null}
+
+        {passo.nome === "CONFERENCIA" && passo.previa.tipo === "REENVIO" ? (
+          <PassoConferenciaReenvio
+            previa={passo.previa}
+            gravando={gravando}
+            erro={erro === "" ? null : erro}
+            aoAtualizar={gravar}
           />
         ) : null}
 

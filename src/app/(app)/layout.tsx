@@ -22,8 +22,8 @@ import { sessaoDaUI } from "./sessao";
  *
  * **A importação abre do pé do menu, em qualquer tela** (TRES-01, ACs 5 e 6).
  * Ela saiu do título da Visão geral, e com ela as duas consultas que o diálogo
- * pede: os meios sem fatura, para "Cai em", e a última competência importada,
- * para o mês esperado. O diálogo recebe quem está logado, porque tudo entra em
+ * pede: os meios sem fatura, para "Cai em", e as competências importadas, em
+ * ordem: a última dá o mês esperado, e todas podem ser reenviadas (REEN-01). O diálogo recebe quem está logado, porque tudo entra em
  * nome dessa pessoa.
  *
  * Em 400 pixels o menu vira a barra do topo, que quebra em linhas, e a página
@@ -37,10 +37,11 @@ import { sessaoDaUI } from "./sessao";
 export default async function LayoutDoApp({ children }: LayoutProps<"/">) {
   const usuario = await sessaoDaUI();
 
-  const [meios, ultimaImportada] = await Promise.all([
+  const [meios, importadas] = await Promise.all([
     criarRepositorios().cadastros.listarMeiosDePagamentoDisponiveis(),
-    new ImportacaoRepositoryDrizzle(db()).ultimaCompetenciaImportada(),
+    new ImportacaoRepositoryDrizzle(db()).competenciasImportadas(),
   ]);
+  const ultimaImportada = importadas.at(-1) ?? null;
 
   return (
     <ProvedorDeAvisos>
@@ -51,6 +52,7 @@ export default async function LayoutDoApp({ children }: LayoutProps<"/">) {
             <DialogoImportacao
               nomeDaPessoa={usuario.nome}
               competenciaEsperada={ultimaImportada === null ? null : addMeses(ultimaImportada, 1)}
+              competenciasImportadas={importadas}
               /* "Cai em" lista só meio sem fatura (AD-015). */
               meios={meios.map((meio) => ({
                 id: meio.id,

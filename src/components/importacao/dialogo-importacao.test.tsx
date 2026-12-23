@@ -5,7 +5,7 @@ import type { importarPlanilha, PreviaParaATela, previaDaPlanilha } from "@/app/
 import type { criarMeioDePagamento } from "@/app/actions/meios-de-pagamento";
 import type { Competencia } from "@/domain";
 import { DialogoImportacao } from "./dialogo-importacao";
-import { conteudoDaFixture, ID, previaDe } from "./previas-de-teste";
+import { conteudoDaFixture, ID, previaDe, previaDeReenvio } from "./previas-de-teste";
 
 /**
  * Testes derivados de IMP-08 (AC 2, 6 e 8), IMP-04 (AC 6) e IMP-02 (AC 4 e 5),
@@ -75,15 +75,18 @@ function montar({
   previa,
   importar = resumoDeOutubro,
   competenciaEsperada = null,
+  competenciasImportadas = [],
 }: {
   previa: Previa;
   importar?: Importar;
   competenciaEsperada?: string | null;
+  competenciasImportadas?: ReadonlyArray<string>;
 }) {
   render(
     <DialogoImportacao
       nomeDaPessoa="Pessoa A"
       competenciaEsperada={competenciaEsperada as Competencia | null}
+      competenciasImportadas={competenciasImportadas as Competencia[]}
       meios={MEIOS}
       previaDaPlanilha={previa}
       importarPlanilha={importar}
@@ -392,5 +395,75 @@ describe("DialogoImportacao — a aba seguinte (IMP-02, AC 4)", () => {
 
     expect(screen.getByText("Próximo mês esperado: Novembro de 2026")).toBeDefined();
     expect(screen.getByRole("region", { name: "Área para soltar o arquivo" })).toBeDefined();
+  });
+});
+
+describe("DialogoImportacao — reenviar um mês já importado (REEN-01 AC 2, REEN-07 AC 7)", () => {
+  const atualizarOutubro = () =>
+    vi.fn(async () => ({
+      ok: true as const,
+      data: {
+        tipo: "REENVIO" as const,
+        competencia: "2026-10" as Competencia,
+        proxima: "2026-12" as Competencia,
+        criados: 4,
+        alterados: 1,
+        retirados: 2,
+      },
+    })) as unknown as Importar;
+
+  it("vai do arquivo à atualização do mês e termina com o que mudou", async () => {
+    const importar = atualizarOutubro();
+    montar({
+      previa: previaOk(previaDeReenvio()),
+      importar,
+      competenciaEsperada: "2026-12",
+      competenciasImportadas: ["2026-10", "2026-11"],
+    });
+    await abrir();
+    await escolherArquivo("Outubro");
+
+    expect(await screen.findByText("Atualização de Outubro de 2026")).toBeDefined();
+    expect(screen.queryByText("Conferência de Outubro de 2026")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Entendi a diferença, importar mesmo assim" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Atualizar Outubro de 2026" }));
+
+    expect(await screen.findByText("Outubro de 2026 atualizado")).toBeDefined();
+    expect(screen.getByText("4 criados")).toBeDefined();
+    expect(screen.getByText("1 alterado")).toBeDefined();
+    expect(screen.getByText("2 retirados")).toBeDefined();
+    expect(screen.getByText("Próximo: Dezembro de 2026")).toBeDefined();
+    expect(importar).toHaveBeenCalledWith({
+      nomeArquivo: "Planilha 2026 - Outubro.csv",
+      conteudo: conteudoDaFixture("Outubro"),
+      competencia: "2026-10",
+      decisoes: { meios: {}, entradas: {} },
+      confirmouDivergencia: true,
+    });
+  });
+
+  it("o mês que acabou de entrar já é oferecido como reenvio, sem recarregar", async () => {
+    montar({ previa: previaOk(previaDe("Outubro")) });
+    await abrir();
+    await escolherArquivo("Outubro");
+    await userEvent.click(
+      await screen.findByRole("checkbox", { name: "Entendi a diferença, importar mesmo assim" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Importar 16 lançamentos" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Importar a próxima aba" }));
+
+    fireEvent.drop(screen.getByRole("region", { name: "Área para soltar o arquivo" }), {
+      dataTransfer: {
+        files: [new File([conteudoDaFixture("Outubro")], "Planilha 2026 - Outubro.csv")],
+      },
+    });
+
+    expect(
+      await screen.findByText(
+        "Outubro de 2026 já foi importado. O reenvio atualiza o mês com esta planilha.",
+      ),
+    ).toBeDefined();
   });
 });

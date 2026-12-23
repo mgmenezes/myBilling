@@ -142,7 +142,7 @@ T5 → T6 → T7 → T8
 
 **Done when**:
 
-- [ ] Todo texto de REEN-01 AC 1 e 2 e de REEN-07 asserido na sua seção
+- [x] Todo texto de REEN-01 AC 1 e 2 e de REEN-07 asserido na sua seção
 
 **Tests**: unit
 **Gate**: quick

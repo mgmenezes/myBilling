@@ -40,6 +40,8 @@ export interface ArquivoEscolhido {
 export interface PassoArquivoProps {
   readonly nomeDaPessoa: string;
   readonly competenciaEsperada: Competencia | null;
+  /** Os meses que já entraram: escolher um deles é um reenvio (REEN-01). */
+  readonly competenciasImportadas: ReadonlyArray<Competencia>;
   readonly aoContinuar: (escolhido: ArquivoEscolhido) => void;
 }
 
@@ -92,6 +94,7 @@ function anosOferecidos(anoDoArquivo: number | null, esperada: Competencia | nul
 export function PassoArquivo({
   nomeDaPessoa,
   competenciaEsperada,
+  competenciasImportadas,
   aoContinuar,
 }: PassoArquivoProps) {
   const id = useId();
@@ -139,7 +142,10 @@ export function PassoArquivo({
       <div className="flex flex-col gap-1 text-[15px] text-ink-muted">
         <p>{`Tudo entra em nome de ${nomeDaPessoa}`}</p>
         {competenciaEsperada === null ? null : (
-          <p>{`Próximo mês esperado: ${formatarCompetencia(competenciaEsperada)}`}</p>
+          <>
+            <p>{`Próximo mês esperado: ${formatarCompetencia(competenciaEsperada)}`}</p>
+            <p>Você também pode reenviar um mês já importado.</p>
+          </>
         )}
       </div>
 
@@ -261,6 +267,11 @@ export function PassoArquivo({
                 <WarningCircleIcon size={16} aria-hidden="true" className="shrink-0" />
                 Confira o ano antes de continuar
               </p>
+              {competenciasImportadas.includes(escolhida) ? (
+                <p className="text-[14px] text-ink-muted">
+                  {`${formatarCompetencia(escolhida)} já foi importado. O reenvio atualiza o mês com esta planilha.`}
+                </p>
+              ) : null}
             </div>
           )}
         </div>

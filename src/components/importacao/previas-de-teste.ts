@@ -1,14 +1,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PreviaDeMesNovoParaATela } from "@/app/actions/importacao";
+import type { PreviaDeMesNovoParaATela, PreviaDeReenvioParaATela } from "@/app/actions/importacao";
 import {
+  addMeses,
   type Cents,
   type Competencia,
   type DecisaoDeEntrada,
+  type EstadoDoReenvio,
   type EstadoParaImportacao,
   lerAba,
   lerCsv,
   planejarImportacao,
+  planejarReenvio,
 } from "@/domain";
 
 /**
@@ -177,4 +180,127 @@ export function previaDe(
     naoAparecem: plano.naoAparecem,
     quantidadeAImportar: plano.quantidadeAImportar,
   };
+}
+
+/**
+ * Outubro reenviado sobre um estado montado para mostrar cada situação da
+ * conferência (REEN-07): há linha igual, com valor novo, nova e já lançada à
+ * mão, e há o que sai e o que fica. `iguais: true` é o mês que já está como a
+ * planilha.
+ */
+export function previaDeReenvio(
+  opcoes: { readonly ultimoMes?: boolean; readonly iguais?: boolean } = {},
+): PreviaDeReenvioParaATela {
+  const marcas = { paga: false, daPlanilha: true };
+  const fixo = (
+    recorrenciaId: string,
+    descricao: string,
+    meioPagamentoId: string,
+    valor: number,
+    natureza: "DESPESA" | "RECEITA" = "DESPESA",
+  ) => ({
+    ...marcas,
+    recorrenciaId,
+    natureza,
+    descricao,
+    meioPagamentoId,
+    valor: c(valor),
+    cancelada: false,
+  });
+  const comprada = (
+    id: string,
+    nome: string,
+    meio: string,
+    n: number,
+    total: number,
+    valor: number,
+  ) => ({
+    ...compra(id, nome, meio, total, n, valor),
+    ...marcas,
+    vigente: {
+      valorAmortizadoAnterior: c(valor * (n - 1)),
+      parcelas: Array.from({ length: total - n + 1 }, (_, i) => ({
+        numero: n + i,
+        competencia: addMeses("2026-10" as Competencia, i),
+        valor: c(valor),
+        paga: false,
+      })),
+    },
+  });
+  const avulso = (
+    id: string,
+    descricao: string,
+    meioPagamentoId: string,
+    valor: number,
+    natureza: "DESPESA" | "RECEITA" = "DESPESA",
+  ) => ({ ...marcas, id, natureza, descricao, meioPagamentoId, valor: c(valor) });
+
+  const igual: EstadoDoReenvio = {
+    competencia: "2026-10" as Competencia,
+    temMesSeguinte: !opcoes.ultimoMes,
+    fixos: [
+      fixo("r-aluguel", "Aluguel", ID.conta, 150000),
+      fixo("r-internet", "Internet", ID.roxo, 10000),
+      fixo("r-academia-d", "Academia", ID.conta, 12000),
+      fixo("r-academia-r", "Academia", ID.roxo, 12000),
+      fixo("r-salario-a", "Salário A", ID.conta, 600000, "RECEITA"),
+      fixo("r-salario-b", "Salário B", ID.conta, 400000, "RECEITA"),
+    ],
+    compras: [
+      comprada("c-sofa", "Sofá", ID.roxo, 7, 10, 21000),
+      comprada("c-fone", "Fone", ID.roxo, 1, 3, 3334),
+      comprada("c-curso", "Curso", ID.verde, 3, 3, 5000),
+      comprada("c-oculos", "Óculos", ID.conta, 2, 5, 8000),
+      comprada("c-livro-20", "Livro", ID.roxo, 1, 2, 2000),
+      comprada("c-livro-30", "Livro", ID.roxo, 1, 2, 3000),
+    ],
+    comecamNoMesSeguinte: [],
+    avulsos: [
+      avulso("a-feira", "Feira", ID.conta, 8740),
+      avulso("a-farmacia", "Farmácia", ID.roxo, 2510),
+      avulso("a-padaria", "Padaria", ID.roxo, 1200),
+      avulso("a-reembolso", "Reembolso", ID.conta, 15000, "RECEITA"),
+    ],
+    categorias: [],
+  };
+  const sofaDepois = comprada("c-sofa", "Sofá", ID.roxo, 8, 10, 21000);
+  const comDiferencas: EstadoDoReenvio = {
+    ...igual,
+    // Internet mudou de valor; Academia no Roxo é nova; Natação saiu da planilha.
+    fixos: [
+      ...igual.fixos
+        .filter((f) => f.recorrenciaId !== "r-academia-r")
+        .map((f) => (f.recorrenciaId === "r-internet" ? { ...f, valor: c(9000) } : f)),
+      fixo("r-natacao", "Natação", ID.roxo, 7000),
+      { ...fixo("r-luz", "Luz", ID.conta, 8000), daPlanilha: false },
+    ],
+    // Sofá começa em novembro; Curso é compra nova; Mesa saiu; Cama está paga.
+    compras: [
+      ...igual.compras.filter((x) => !["c-sofa", "c-curso"].includes(x.compraId)),
+      comprada("c-mesa", "Mesa", ID.roxo, 1, 4, 5000),
+      { ...comprada("c-cama", "Cama", ID.roxo, 2, 3, 6000), paga: true },
+    ],
+    comecamNoMesSeguinte: [
+      {
+        compraId: "c-sofa",
+        descricao: "Sofá",
+        meioPagamentoId: ID.roxo,
+        qtdParcelas: 10,
+        parcelaInicial: 8,
+        valor: c(21000),
+        vigente: sofaDepois.vigente,
+      },
+    ],
+    // A Farmácia foi lançada à mão; a Padaria é nova.
+    avulsos: igual.avulsos
+      .filter((a) => a.id !== "a-padaria")
+      .map((a) => (a.id === "a-farmacia" ? { ...a, daPlanilha: false } : a)),
+  };
+
+  const { operacoes: _doServidor, ...plano } = planejarReenvio({
+    aba: abaDe("Outubro"),
+    estado: opcoes.iguais ? igual : comDiferencas,
+    decisoes: { meios: new Map(MEIOS_DECIDIDOS), entradas: new Map(ENTRADAS_DECIDIDAS) },
+  });
+  return { tipo: "REENVIO", competenciaEsperada: "2026-12" as Competencia, ...plano };
 }
