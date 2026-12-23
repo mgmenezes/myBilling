@@ -194,6 +194,64 @@ test('o avulso que vai para o cartão muda de bloco, fica no mês, e o foco volt
   await expect(linha(page, "Item A")).toHaveCount(0);
 });
 
+test("a compra que vai do cartão para a conta passa para Gastos do Mês, em todos os meses (Edge Case)", async ({
+  page,
+}) => {
+  await abrirMes(page, JANEIRO);
+  const janela = await editar(page, "Compra A", "Editar compra: Compra A, 4 parcelas");
+  await janela
+    .getByLabel("Meio de pagamento", { exact: true })
+    .selectOption({ label: "Conta Corrente" });
+  await salvar(page);
+  await page.keyboard.press("Escape");
+
+  await expect(menuDe(page, "Compra A")).toBeFocused();
+  const naLinha = { name: /^Compra A 2\/4/ };
+  await expect(bloco(page, "Gastos do Mês").getByRole("row", naLinha)).toBeVisible();
+  await expect(bloco(page, "Cartão de Crédito").getByRole("row", naLinha)).toHaveCount(0);
+  await abrirMes(page, FEVEREIRO);
+  const seguinte = { name: /^Compra A 3\/4/ };
+  await expect(bloco(page, "Gastos do Mês").getByRole("row", seguinte)).toBeVisible();
+  await expect(bloco(page, "Cartão de Crédito").getByRole("row", seguinte)).toHaveCount(0);
+});
+
+test("a entrada que passa a gasto muda de bloco, e de volta (Edge Case)", async ({ page }) => {
+  await pool.query("UPDATE movimento SET natureza = 'RECEITA' WHERE descricao = 'Item A'");
+  await abrirMes(page, JANEIRO);
+  await expect(bloco(page, "Entradas").getByText("Item A", { exact: true })).toBeVisible();
+
+  const janela = await editar(page, "Item A", "Editar entrada: Item A");
+  await janela.getByRole("radio", { name: "Um dinheiro que sai" }).check();
+  await salvar(page);
+  await page.keyboard.press("Escape");
+  await expect(bloco(page, "Gastos do Mês").getByText("Item A", { exact: true })).toBeVisible();
+  await expect(bloco(page, "Entradas").getByText("Item A", { exact: true })).toHaveCount(0);
+
+  const devolta = await editar(page, "Item A", "Editar gasto: Item A");
+  await devolta.getByRole("radio", { name: "Um dinheiro que entra" }).check();
+  await salvar(page);
+  await page.keyboard.press("Escape");
+  await expect(bloco(page, "Entradas").getByText("Item A", { exact: true })).toBeVisible();
+});
+
+test("salvar numa tela aberta há tempo não desfaz o que a outra pessoa mudou (EDL-01, AC 15)", async ({
+  page,
+}) => {
+  await abrirMes(page, JANEIRO);
+  /* A outra pessoa, em outra tela: renomeia e marca como pago. */
+  await pool.query(
+    "UPDATE movimento SET descricao = 'Item B', pago_em = '2027-01-05' WHERE descricao = 'Item A'",
+  );
+  const janela = await editar(page, "Item A", "Editar gasto: Item A");
+  await janela.getByLabel(/^Valor/).fill("12,34");
+  await salvar(page);
+  await page.keyboard.press("Escape");
+
+  const item = linha(page, "Item B");
+  await expect(item).toContainText("R$ 12,34");
+  await expect(item.getByRole("button", { name: /^Pago/ })).toBeVisible();
+});
+
 test('fechar sem salvar devolve o foco ao "⋯", e reabrir mostra o gravado (EDL-02, ACs 9 e 10)', async ({
   page,
 }) => {

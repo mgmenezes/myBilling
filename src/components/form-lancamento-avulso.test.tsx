@@ -486,7 +486,7 @@ describe("FormLancamentoAvulso — em edição", () => {
     expect(escolhido("Categoria")).toBe("Categoria Velha (arquivada)");
   });
 
-  it("manda os campos mudados e os que ficaram, com o id e sem o mês, e confirma com o foco (AC 7)", async () => {
+  it("manda só o que mudou, com o id, e confirma com o foco (AC 7; EDL-01, AC 15)", async () => {
     const { editar, usuario } = montarEdicao();
     await usuario.clear(campo("Descrição"));
     await usuario.type(campo("Descrição"), "Item B");
@@ -496,18 +496,48 @@ describe("FormLancamentoAvulso — em edição", () => {
     expect(editar).toHaveBeenCalledExactlyOnceWith({
       lancamentoId: ID,
       descricao: "Item B",
-      natureza: "DESPESA",
-      valorCentavos: 123456,
-      dataEvento: "2027-01-15",
-      categoriaId: CATEGORIA,
-      usuarioId: PESSOA_B,
       meioPagamentoId: CARTAO,
-      /* Trocar para cartão não desmarca o que já está pago. */
-      jaPago: true,
     });
+    /* Trocar para cartão não desmarca o que já está pago. */
+    expect(caixaDePago().checked).toBe(true);
     const confirmacao = await screen.findByText("Alterações salvas.");
     await waitFor(() => expect(confirmacao.contains(document.activeElement)).toBe(true));
     expect(campo("Descrição").value).toBe("Item B");
+  });
+
+  it("salvar de novo manda só o que mudou desde a última vez (EDL-01, AC 15)", async () => {
+    const { editar, usuario } = montarEdicao();
+    await usuario.type(campo("Descrição"), " novo");
+    await usuario.click(salvar());
+    await screen.findByText("Alterações salvas.");
+
+    await usuario.clear(campo("Valor (R$)"));
+    await usuario.type(campo("Valor (R$)"), "12,34");
+    await usuario.click(caixaDePago());
+    await usuario.selectOptions(campo("Categoria"), "Sem categoria");
+    await usuario.click(salvar());
+
+    await waitFor(() => expect(editar).toHaveBeenCalledTimes(2));
+    expect(editar).toHaveBeenLastCalledWith({
+      lancamentoId: ID,
+      valorCentavos: 1234,
+      jaPago: false,
+      categoriaId: null,
+    });
+  });
+
+  it("recusado, o campo continua contando como mudado (EDL-01, AC 15)", async () => {
+    const { editar, usuario } = montarEdicao(
+      AVULSO,
+      vi.fn(async () => ({ ok: false, erro: { codigo: "X", mensagem: "Não deu certo." } })),
+    );
+    await usuario.type(campo("Descrição"), " novo");
+    await usuario.click(salvar());
+    await screen.findByRole("alert");
+    await usuario.click(salvar());
+
+    await waitFor(() => expect(editar).toHaveBeenCalledTimes(2));
+    expect(editar).toHaveBeenLastCalledWith({ lancamentoId: ID, descricao: "Item A novo" });
   });
 
   it("sem mudança, diz que nada mudou (AC 7)", async () => {

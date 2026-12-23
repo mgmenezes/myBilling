@@ -141,6 +141,7 @@ describe("abrir a janela (EDL-02, ACs 2 a 4)", () => {
     [lancamento(), "Editar gasto: Item A"],
     [lancamento({ natureza: "RECEITA" }), "Editar entrada: Item A"],
     [lancamento({ parcela: { numero: 2, total: 4 } }), "Editar compra: Item A, 4 parcelas"],
+    [lancamento({ parcela: { numero: 1, total: 1 } }), "Editar compra: Item A, 1 parcela"],
     [fixo(), "Editar gasto fixo: Fixo A"],
     [fixo({ natureza: "RECEITA" }), "Editar entrada fixa: Fixo A"],
   ])("o título diz o que se edita (%#)", async (item, esperado) => {
@@ -181,9 +182,7 @@ describe("abrir a janela (EDL-02, ACs 2 a 4)", () => {
     const usuario = await abrir();
     await usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
 
-    expect(editarLancamento).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ lancamentoId: LINHA, valorCentavos: 1000 }),
-    );
+    expect(editarLancamento).toHaveBeenCalledExactlyOnceWith({ lancamentoId: LINHA });
     expect(await screen.findByText("Alterações salvas.")).toBeDefined();
     expect(janela().open).toBe(true);
   });

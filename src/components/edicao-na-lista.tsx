@@ -69,7 +69,7 @@ function tituloDe(item: ItemEditavel): string {
   }
   const { descricao, natureza, parcela } = item.lancamento;
   if (parcela !== null) {
-    return `Editar compra: ${descricao}, ${parcela.total} parcelas`;
+    return `Editar compra: ${descricao}, ${parcela.total} ${parcela.total === 1 ? "parcela" : "parcelas"}`;
   }
   return `${natureza === "RECEITA" ? "Editar entrada" : "Editar gasto"}: ${descricao}`;
 }

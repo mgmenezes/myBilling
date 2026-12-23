@@ -40,6 +40,9 @@ também nome, data e cartão.
 | Entrada em cartão de crédito | Recusada no servidor também | AD-015 | y |
 | Depois de salvar | A janela fica aberta com "Alterações salvas." | AD-014 e a edição de fixo | y |
 | Duas pessoas editando o mesmo item | Vale a última gravação, só nos campos que cada uma mudou | O resto do app funciona assim (`context.md`) | n (decisão do autor) |
+| Duas pessoas editando o mesmo **fixo** | Fica como já é em Todo mês: vale a tela inteira de quem salvou por último | O contrato da edição do fixo é de `editar-fixos`, já verificado; mudar isso é outra fatia | n (decisão do autor) |
+| Fixo com cartão ou categoria arquivados | Fica como já é em Todo mês: a edição pede um meio ativo | EDL-03 AC 2 pede a mesma edição; o app não tem ação que arquive | n (decisão do autor) |
+| Investimento avulso | Não oferece "Editar" | Não tem formulário no app; só existe no seed | n (decisão do autor) |
 
 **Open questions:** none - all resolved or logged above.
 
@@ -69,6 +72,7 @@ também nome, data e cartão.
 12. IF uma das gravações falha THEN o sistema SHALL desfazer todas
 13. IF não há sessão THEN o sistema SHALL recusar sem gravar
 14. WHEN a gravação termina THEN o sistema SHALL revalidar Lançamentos, a Visão geral, Simular, Cadastros e a home do ano
+15. WHEN a pessoa salva um avulso ou uma parcela THEN o sistema SHALL gravar só os campos em que ela mexeu, e manter nos outros o que está no banco, inclusive o que mudou depois que a janela abriu
 
 **Independent Test**: compra em 4 parcelas no Cartão Roxo, a 1ª paga; editar a 2ª com outro nome, Cartão Preto e R$ 12,34 muda nome e cartão nas quatro, o valor só na 2ª, e a 1ª continua paga na mesma data.
 
@@ -84,13 +88,13 @@ também nome, data e cartão.
 
 1. WHEN o "⋯" de um avulso ou de uma parcela abre THEN o sistema SHALL oferecer "Editar" antes de "Excluir"
 2. WHEN "Editar" é acionado THEN o sistema SHALL fechar o menu e abrir uma janela com os campos do cadastro preenchidos com o que está gravado
-3. The sistema SHALL dizer no título da janela o que está sendo editado: "Editar gasto: <nome>", "Editar entrada: <nome>" ou "Editar compra: <nome>, <n> parcelas"
+3. The sistema SHALL dizer no título da janela o que está sendo editado: "Editar gasto: <nome>", "Editar entrada: <nome>" ou "Editar compra: <nome>, <n> parcelas" ("1 parcela" quando é uma só)
 4. WHILE a janela é de uma parcela the sistema SHALL dizer que nome, cartão, categoria, pessoa e data mudam na compra inteira, inclusive nas parcelas pagas, e que o valor muda só naquela parcela, e não SHALL oferecer natureza nem a caixa de pagamento
 5. WHILE a janela está aberta the sistema SHALL dizer junto da data que o lançamento continua no mês aberto
 6. WHEN o cartão ou a categoria atuais estão arquivados THEN o sistema SHALL mostrá-los escolhidos, com "(arquivado)" ou "(arquivada)"
 7. WHEN a pessoa salva THEN o sistema SHALL manter a janela aberta com "Alterações salvas.", ou "Nada mudou: já estava tudo assim.", e a lista SHALL mostrar os dados novos
 8. IF um campo é recusado, na tela ou no servidor, THEN o sistema SHALL mostrar a mensagem e manter o que foi digitado
-9. WHEN a janela fecha THEN o sistema SHALL devolver o foco ao "⋯" da linha, inclusive se ela mudou de bloco
+9. WHEN a janela fecha THEN o sistema SHALL devolver o foco ao "⋯" da linha, inclusive se ela mudou de bloco; se a linha saiu da lista por um filtro, ou está num bloco recolhido, não há "⋯" à vista e o foco fica onde o navegador o deixar
 10. WHEN a janela é aberta de novo THEN o sistema SHALL mostrar o que está gravado, e não o que foi digitado e não salvo
 11. WHILE a largura é de 360, 1.024 ou 1.280 px, com a janela aberta, the sistema SHALL não rolar a página na horizontal
 

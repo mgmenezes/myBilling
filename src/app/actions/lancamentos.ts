@@ -241,7 +241,7 @@ export async function editarLancamento(
     const { valorCentavos, ...dados } = validado.data;
     const resultado = await editarTudoUso(new TransacaoDrizzle(db()), {
       ...dados,
-      valor: valorCentavos as Cents,
+      valor: valorCentavos as Cents | undefined,
     });
     if (!resultado.ok) {
       return erroDeAction(resultado.error.code);

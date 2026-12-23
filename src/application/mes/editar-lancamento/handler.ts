@@ -31,7 +31,9 @@ export type CodigoErroEdicaoDeLancamento =
   | "ENTRADA_EM_CARTAO"
   | "VALOR_NAO_POSITIVO";
 
-export interface EntradaEditarLancamento extends LancamentoEditado {
+/** Só o que a pessoa mudou na janela; o que falta fica como está no banco (AC 15). */
+export interface EntradaEditarLancamento
+  extends Partial<{ readonly [C in keyof LancamentoEditado]: LancamentoEditado[C] | undefined }> {
   readonly lancamentoId: string;
 }
 
@@ -51,15 +53,16 @@ export async function editarLancamento(
       return err({ code: "LANCAMENTO_DE_FIXO" });
     }
 
-    const meio = await conferirMeio(repos, atual, entrada.meioPagamentoId);
+    const editado = comOQueNaoMudou(atual, entrada);
+    const meio = await conferirMeio(repos, atual, editado.meioPagamentoId);
     if (!meio.ok) {
       return meio;
     }
-    if (!(await categoriaServe(repos, atual, entrada.categoriaId))) {
+    if (!(await categoriaServe(repos, atual, editado.categoriaId))) {
       return err({ code: "CATEGORIA_NAO_ENCONTRADA" });
     }
 
-    const plano = planejarEdicaoDoLancamento(atual, entrada, meio.value.geraFatura);
+    const plano = planejarEdicaoDoLancamento(atual, editado, meio.value.geraFatura);
     if (!plano.ok) {
       return err({ code: "ENTRADA_EM_CARTAO" });
     }
@@ -83,6 +86,25 @@ export async function editarLancamento(
     }
     return ok({ mudou: mudouCampo || valor !== null });
   });
+}
+
+/**
+ * O lançamento como a pessoa o quer: os campos em que ela mexeu, sobre o que está
+ * no banco **agora**. Completar com o que a janela mostrava devolveria ao valor
+ * antigo o que a outra pessoa mudou nesse meio-tempo.
+ */
+function comOQueNaoMudou(atual: Lancamento, entrada: EntradaEditarLancamento): LancamentoEditado {
+  return {
+    descricao: entrada.descricao ?? atual.descricao,
+    natureza: entrada.natureza ?? atual.natureza,
+    valor: entrada.valor ?? atual.valor,
+    dataEvento: entrada.dataEvento ?? atual.dataEvento,
+    /* `null` é "sem categoria", uma escolha; só a ausência é "não mexi". */
+    categoriaId: entrada.categoriaId === undefined ? atual.categoriaId : entrada.categoriaId,
+    usuarioId: entrada.usuarioId ?? atual.usuarioId,
+    meioPagamentoId: entrada.meioPagamentoId ?? atual.meioPagamentoId,
+    jaPago: entrada.jaPago ?? atual.pagoEm !== null,
+  };
 }
 
 /**

@@ -981,6 +981,51 @@ describe("editarLancamento (EDL-01)", () => {
     expect(primeira.startsWith("const sessao = await requireSession()")).toBe(true);
   });
 
+  /* A janela aberta antes não sabe do que a outra pessoa fez: ela manda só o campo
+     em que mexeu, e o resto fica (AC 15). */
+  it("numa parcela, mudar o valor não desfaz o nome e o cartão que a outra pessoa trocou (AC 15)", async () => {
+    const lancamentoId = await parcela(2);
+    await editarLancamento({
+      lancamentoId,
+      descricao: "Compra C",
+      meioPagamentoId: outroCartao,
+    });
+
+    await editarLancamento({ lancamentoId, valorCentavos: 1234 });
+
+    const { rows } = await pool.query(
+      `SELECT DISTINCT descricao, meio_pagamento_id AS meio FROM movimento WHERE compra_id = $1`,
+      [compraId],
+    );
+    expect(rows).toEqual([{ descricao: "Compra C", meio: outroCartao }]);
+    expect((await payload(lancamentoId)).valorCentavos).toBe(1234);
+  });
+
+  it("numa parcela, mudar o nome não desfaz o valor corrigido na linha (AC 15)", async () => {
+    const lancamentoId = await parcela(2);
+    await editarValor({ lancamentoId, valorCentavos: 1234 });
+
+    await editarLancamento({ lancamentoId, descricao: "Compra C" });
+
+    expect(await payload(lancamentoId)).toMatchObject({
+      descricao: "Compra C",
+      valorCentavos: 1234,
+    });
+  });
+
+  it("mudar o nome não desfaz o pagamento marcado no selo (AC 15)", async () => {
+    const lancamentoId = await avulso();
+    await pool.query("UPDATE movimento SET pago_em = '2026-03-20' WHERE id = $1", [lancamentoId]);
+
+    await editarLancamento({ lancamentoId, descricao: "Item B" });
+
+    const { rows } = await pool.query(
+      "SELECT descricao, pago_em::text FROM movimento WHERE id = $1",
+      [lancamentoId],
+    );
+    expect(rows).toEqual([{ descricao: "Item B", pago_em: "2026-03-20" }]);
+  });
+
   it("no avulso muda só ele, e ele continua no mês (ACs 1 e 2)", async () => {
     const lancamentoId = await avulso();
     await avulso({ descricao: "Vizinho" });

@@ -36,6 +36,12 @@ describe("entradaEdicaoDeLancamentoSchema", () => {
     expect(mensagemDe({ ...VALIDO, [campo]: valor })).toBe(mensagem);
   });
 
+  it("campo em que ninguém mexeu não vem, e continua ausente (AC 15)", () => {
+    const soONome = { lancamentoId: VALIDO.lancamentoId, descricao: "Item B" };
+
+    expect(entradaEdicaoDeLancamentoSchema.parse(soONome)).toEqual(soONome);
+  });
+
   it("recusa o mês: a edição não muda um lançamento de mês (AC 2)", () => {
     expect(
       entradaEdicaoDeLancamentoSchema.safeParse({ ...VALIDO, competencia: "2027-02" }).success,

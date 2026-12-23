@@ -1496,9 +1496,14 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
   const linha = (descricao: string) =>
     within(screen.getByText(descricao).closest("tr") as HTMLElement);
 
-  it.each(["Compra A", "Avulso no cartão", "Gasto do mês", "Entrada avulsa"])(
+  it.each([
+    ["Compra A", "p-2"],
+    ["Avulso no cartão", "a-1"],
+    ["Gasto do mês", "a-2"],
+    ["Entrada avulsa", "a-3"],
+  ])(
     '%s: o valor é editável, e o "⋯" tem "Editar" antes de "Excluir" (AC 1; EDL-02, AC 1)',
-    async (descricao) => {
+    async (descricao, id) => {
       montar();
       expect(
         linha(descricao).getByRole("button", {
@@ -1509,6 +1514,8 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
       const gatilho = linha(descricao).getByRole("button", {
         name: `Mais ações para ${descricao}`,
       });
+      /* É por este id que a janela de edição devolve o foco (EDL-02, AC 9). */
+      expect(gatilho.id).toBe(`menu-${id}`);
       await userEvent.click(gatilho);
 
       const menu = document.getElementById(gatilho.getAttribute("aria-controls") ?? "");

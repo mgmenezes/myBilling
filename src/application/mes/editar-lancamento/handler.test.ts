@@ -228,6 +228,29 @@ describe("parcela (ACs 3 a 5)", () => {
   });
 });
 
+describe("o que a outra pessoa mudou com a janela aberta (AC 15)", () => {
+  it("campo que não veio fica como está no banco, inclusive o pagamento e a categoria", async () => {
+    const id = await criarAvulso({ pagoEm: PAGO_EM, categoriaId: CATEGORIA });
+    const antes = lancamento(id);
+
+    const resultado = await editarLancamento(new FakeTransacao(fakes), {
+      lancamentoId: id,
+      descricao: "Item B",
+    });
+
+    expect(resultado).toEqual({ ok: true, value: { mudou: true } });
+    expect(lancamento(id)).toEqual({ ...antes, descricao: "Item B" });
+  });
+
+  it("sem categoria é uma escolha, e não um campo que faltou", async () => {
+    const id = await criarAvulso({ categoriaId: CATEGORIA });
+
+    await editarLancamento(new FakeTransacao(fakes), { lancamentoId: id, categoriaId: null });
+
+    expect(lancamento(id).categoriaId).toBeNull();
+  });
+});
+
 describe("cartão e categoria arquivados (AC 9)", () => {
   it("os que já eram do lançamento servem", async () => {
     const id = await criarAvulso({

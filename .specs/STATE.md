@@ -450,7 +450,8 @@
 - **Decision**: Todo lançamento se edita numa janela, aberta por "Editar" no "⋯" da linha, com o
   formulário do cadastro já preenchido. Numa parcela, nome, cartão, categoria, pessoa e data valem para
   a compra e **todas** as parcelas, pagas inclusive; o valor vale só para a parcela aberta. No fixo, é a
-  mesma edição de Todo mês. O mês de um lançamento não muda, nem quando a data vai para outro mês, e o
+  mesma edição de Todo mês. A janela do avulso e da parcela manda só o campo em que a pessoa mexeu, para
+  não desfazer o que a outra mudou com a tela aberta. O mês de um lançamento não muda, nem quando a data vai para outro mês, e o
   que está pago continua pago na mesma data.
 - **Rationale**: pedido e respostas do dono em 2026-12-23, mais as decisões dele de 2026-10-26
   (`features/editar-lancamentos/context.md`). A compra tem um nome, um cartão e uma data só: mudar numa

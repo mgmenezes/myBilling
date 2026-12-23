@@ -12,7 +12,10 @@ import type { criarMeioDePagamento as criarMeioAction } from "@/app/actions/meio
 import { jaPagoPorPadrao } from "@/application/mes/criar-lancamento-avulso/handler";
 import { entradaCategoriaSchema, MAX_NOME_CATEGORIA } from "@/application/schemas/categoria.schema";
 import { entradaEdicaoDeLancamentoSchema } from "@/application/schemas/edicao-de-lancamento.schema";
-import { entradaLancamentoAvulsoSchema } from "@/application/schemas/lancamento-avulso.schema";
+import {
+  type EntradaLancamentoAvulsoValidada,
+  entradaLancamentoAvulsoSchema,
+} from "@/application/schemas/lancamento-avulso.schema";
 import { parseBRL } from "@/domain";
 import { formatarBRL, formatarValorParaCampo } from "@/lib/formatar";
 import { CadastroDeMeioInline } from "./cadastro-de-meio-inline";
@@ -104,6 +107,15 @@ export type FormLancamentoAvulsoProps = Modo & {
 
 type Campos = Record<string, string>;
 
+/** O que os dois modos mandam; só o cadastro manda também o mês. */
+type Editaveis = Omit<EntradaLancamentoAvulsoValidada, "competencia">;
+
+function soOQueMudou(base: Editaveis | null, agora: Editaveis): Partial<Editaveis> {
+  return Object.fromEntries(
+    Object.entries(agora).filter(([campo, valor]) => base?.[campo as keyof Editaveis] !== valor),
+  );
+}
+
 /** As opções mais a atual, quando ela já saiu das listas por ter sido arquivada. */
 function comAAtual<T extends OpcaoDeCadastro>(
   opcoes: ReadonlyArray<T>,
@@ -167,6 +179,23 @@ export function FormLancamentoAvulso({
 
   const [listaMeios, setListaMeios] = useState<ReadonlyArray<OpcaoDeMeio>>(() =>
     comAAtual(meios, gravado?.meio, "arquivado"),
+  );
+
+  /* Na edição, o que cada campo tinha ao abrir, ou da última vez que foi salvo: só
+     vai para o servidor o que difere disso (EDL-01, AC 15). */
+  const base = useRef<Editaveis | null>(
+    gravado === undefined
+      ? null
+      : {
+          descricao: gravado.descricao,
+          natureza: gravado.natureza,
+          valorCentavos: gravado.valorCentavos,
+          dataEvento: gravado.dataEvento,
+          categoriaId: gravado.categoria?.id ?? null,
+          usuarioId: gravado.usuarioId,
+          meioPagamentoId: gravado.meio.id,
+          jaPago: gravado.pago,
+        },
   );
 
   const [campos, setCampos] = useState<Campos>({});
@@ -261,7 +290,7 @@ export function FormLancamentoAvulso({
     setErroGeral("");
     setConfirmacao("");
 
-    const comuns = {
+    const comuns: Editaveis = {
       descricao,
       natureza,
       // Texto que não é valor em reais entra como zero, e o schema o rejeita
@@ -276,7 +305,10 @@ export function FormLancamentoAvulso({
 
     if (modo.edicao !== undefined) {
       const { lancamento, editar } = modo.edicao;
-      const payload = { ...comuns, lancamentoId: lancamento.lancamentoId };
+      const payload = {
+        ...soOQueMudou(base.current, comuns),
+        lancamentoId: lancamento.lancamentoId,
+      };
       if (!aprovado(entradaEdicaoDeLancamentoSchema.safeParse(payload))) {
         return;
       }
@@ -287,6 +319,7 @@ export function FormLancamentoAvulso({
           return;
         }
         /* Os campos ficam como estão: agora são o que está gravado. */
+        base.current = comuns;
         setConfirmacao(
           resposta.data.mudou ? "Alterações salvas." : "Nada mudou: já estava tudo assim.",
         );
