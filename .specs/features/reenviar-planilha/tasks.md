@@ -86,7 +86,7 @@ T5 → T6 → T7 → T8
 
 **Done when**:
 
-- [ ] Um teste por AC de REEN-02 a REEN-05 e pela ordem trocada das linhas
+- [x] Um teste por AC de REEN-02 a REEN-05 e pela ordem trocada das linhas
 
 **Tests**: unit
 **Gate**: quick

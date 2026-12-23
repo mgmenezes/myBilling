@@ -54,6 +54,20 @@ export type {
 } from "./importacao/planejar-importacao";
 export { planejarImportacao } from "./importacao/planejar-importacao";
 export type {
+  CompraGravada,
+  CompraQueComeca,
+  DestinoNoReenvio,
+  EstadoDoReenvio,
+  FixoGravado,
+  ItemQueFica,
+  ItemQueSai,
+  LinhaDoReenvio,
+  OperacoesDoReenvio,
+  PlanoDeReenvio,
+} from "./importacao/planejar-reenvio";
+export { planejarReenvio } from "./importacao/planejar-reenvio";
+export type { AvulsoGravado } from "./importacao/reconhecer-avulsos";
+export type {
   CompraEmCurso,
   ComprasReconhecidas,
   DestinoDeCompra,
@@ -119,7 +133,10 @@ export type {
   ParcelaDaCompra,
   Reprecificacao,
 } from "./parcelamento/reprecificar-parcelas";
-export { reprecificarAPartirDe } from "./parcelamento/reprecificar-parcelas";
+export {
+  reprecificarAPartirDe,
+  reprecificarSoAParcela,
+} from "./parcelamento/reprecificar-parcelas";
 export { dataDeVencimento } from "./recorrencia/data-de-vencimento";
 export type {
   CamposDaSerie,

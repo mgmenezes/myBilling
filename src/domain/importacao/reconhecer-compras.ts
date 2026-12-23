@@ -35,9 +35,12 @@ export type DestinoDeCompra<L extends LinhaDeCompra = LinhaDeCompra> =
       readonly para: Cents;
     };
 
-export interface ComprasReconhecidas<L extends LinhaDeCompra = LinhaDeCompra> {
+export interface ComprasReconhecidas<
+  L extends LinhaDeCompra = LinhaDeCompra,
+  C extends CompraEmCurso = CompraEmCurso,
+> {
   readonly destinos: ReadonlyArray<DestinoDeCompra<L>>;
-  readonly naoAparecem: ReadonlyArray<CompraEmCurso>;
+  readonly naoAparecem: ReadonlyArray<C>;
 }
 
 /**
@@ -47,17 +50,21 @@ export interface ComprasReconhecidas<L extends LinhaDeCompra = LinhaDeCompra> {
  * e 8). Entre as candidatas ainda livres vence a de valor mais próximo, e no
  * empate a primeira recebida; cada compra é reconhecida por uma linha só
  * (AC 9). Compra que nenhuma linha reconhece não aparece nesta aba (AC 11).
+ *
+ * O reenvio passa outra `tolerancia`: ele compara a aba com o próprio mês, onde
+ * o valor pode ter mudado de verdade (REEN-03 AC 1).
  */
-export function reconhecerCompras<L extends LinhaDeCompra>(
+export function reconhecerCompras<L extends LinhaDeCompra, C extends CompraEmCurso>(
   linhas: ReadonlyArray<L>,
-  emCurso: ReadonlyArray<CompraEmCurso>,
-): ComprasReconhecidas<L> {
-  const reconhecidas = new Set<CompraEmCurso>();
+  emCurso: ReadonlyArray<C>,
+  tolerancia: number = TOLERANCIA_DE_RECONHECIMENTO,
+): ComprasReconhecidas<L, C> {
+  const reconhecidas = new Set<C>();
   const destinos: DestinoDeCompra<L>[] = [];
 
   for (const linha of linhas) {
     const chave = normalizarNome(linha.nome);
-    const distancia = (compra: CompraEmCurso): number => Math.abs(linha.valor - compra.valorEmM);
+    const distancia = (compra: C): number => Math.abs(linha.valor - compra.valorEmM);
     const candidatas = emCurso.filter(
       (compra) =>
         !reconhecidas.has(compra) &&
@@ -65,10 +72,10 @@ export function reconhecerCompras<L extends LinhaDeCompra>(
         compra.meioPagamentoId === linha.meioPagamentoId &&
         compra.qtdParcelas === linha.parcela.total &&
         compra.numeroEmM === linha.parcela.numero &&
-        distancia(compra) <= TOLERANCIA_DE_RECONHECIMENTO,
+        distancia(compra) <= tolerancia,
     );
     // `<` estrito: no empate de distância, a primeira recebida continua escolhida.
-    const escolhida = candidatas.reduce<CompraEmCurso | undefined>(
+    const escolhida = candidatas.reduce<C | undefined>(
       (melhor, compra) =>
         melhor === undefined || distancia(compra) < distancia(melhor) ? compra : melhor,
       undefined,

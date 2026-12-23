@@ -13,7 +13,7 @@ export interface CompraParaReprecificar {
 }
 
 export interface Reprecificacao {
-  /** Só as parcelas de número ≥ `aPartirDe`, já com o valor novo. */
+  /** Só as parcelas que mudam, já com o valor novo. */
   readonly parcelas: ReadonlyArray<ParcelaDaCompra>;
   /** Amortizado + soma de todas as parcelas, já com o valor novo. */
   readonly valorTotal: Cents;
@@ -33,15 +33,37 @@ export function reprecificarAPartirDe(
   aPartirDe: number,
   valor: Cents,
 ): Result<Reprecificacao, DomainError> {
-  if (!compra.parcelas.some((parcela) => parcela.numero === aPartirDe)) {
-    return err({ code: "PARCELA_INICIAL_INVALIDA", detalhes: { aPartirDe } });
+  return reprecificar(compra, aPartirDe, valor, (numero) => numero >= aPartirDe);
+}
+
+/**
+ * O valor novo vale só para a parcela `numero` (REEN-03 AC 2): no reenvio de um
+ * mês, o de cada mês seguinte é o que a planilha daquele mês trouxe. O total da
+ * compra segue as parcelas, como em `reprecificarAPartirDe`.
+ */
+export function reprecificarSoAParcela(
+  compra: CompraParaReprecificar,
+  numero: number,
+  valor: Cents,
+): Result<Reprecificacao, DomainError> {
+  return reprecificar(compra, numero, valor, (outro) => outro === numero);
+}
+
+function reprecificar(
+  compra: CompraParaReprecificar,
+  numero: number,
+  valor: Cents,
+  muda: (numero: number) => boolean,
+): Result<Reprecificacao, DomainError> {
+  if (!compra.parcelas.some((parcela) => parcela.numero === numero)) {
+    return err({ code: "PARCELA_INICIAL_INVALIDA", detalhes: { aPartirDe: numero } });
   }
   const parcelas = compra.parcelas
-    .filter((parcela) => parcela.numero >= aPartirDe)
+    .filter((parcela) => muda(parcela.numero))
     .map((parcela) => ({ numero: parcela.numero, valor }));
   let valorTotal = compra.valorAmortizadoAnterior;
   for (const parcela of compra.parcelas) {
-    valorTotal = somar(valorTotal, parcela.numero >= aPartirDe ? valor : parcela.valor);
+    valorTotal = somar(valorTotal, muda(parcela.numero) ? valor : parcela.valor);
   }
   return ok({ parcelas, valorTotal });
 }

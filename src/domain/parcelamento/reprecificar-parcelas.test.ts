@@ -5,6 +5,7 @@ import {
   type ParcelaDaCompra,
   type Reprecificacao,
   reprecificarAPartirDe,
+  reprecificarSoAParcela,
 } from "./reprecificar-parcelas";
 
 function parcelas(de: number, ate: number, valor: number): ParcelaDaCompra[] {
@@ -84,5 +85,22 @@ describe("reprecificarAPartirDe — o valor da aba vale da parcela n em diante (
 
     expect(resultado.ok).toBe(false);
     expect(!resultado.ok && resultado.error.code).toBe("PARCELA_INICIAL_INVALIDA");
+  });
+});
+
+describe("reprecificarSoAParcela — o valor vale só para a parcela do mês (REEN-03 AC 2)", () => {
+  it("muda a parcela 2 de 1000 para 1500 e soma o total com o amortizado", () => {
+    const resultado = reprecificarSoAParcela(compra(1000, parcelas(2, 4, 1000)), 2, 1500 as Cents);
+
+    expect(resultado).toEqual({
+      ok: true,
+      value: { parcelas: [{ numero: 2, valor: 1500 }], valorTotal: 4500 },
+    });
+  });
+
+  it("recusa a parcela que não está gravada", () => {
+    const resultado = reprecificarSoAParcela(compra(0, parcelas(1, 2, 1000)), 3, 1500 as Cents);
+
+    expect(resultado).toMatchObject({ ok: false, error: { code: "PARCELA_INICIAL_INVALIDA" } });
   });
 });

@@ -38,10 +38,13 @@ export type DestinoDeRecorrencia<L extends LinhaDeRecorrencia = LinhaDeRecorrenc
     }
   | { readonly tipo: "PRESENTE_SEM_VALOR"; readonly linha: L; readonly recorrenciaId: string };
 
-export interface RecorrenciasReconhecidas<L extends LinhaDeRecorrencia = LinhaDeRecorrencia> {
+export interface RecorrenciasReconhecidas<
+  L extends LinhaDeRecorrencia = LinhaDeRecorrencia,
+  V extends RecorrenciaVigente = RecorrenciaVigente,
+> {
   /** Linha com valor `null` e sem par não entra. */
   readonly destinos: ReadonlyArray<DestinoDeRecorrencia<L>>;
-  readonly encerrar: ReadonlyArray<RecorrenciaVigente>;
+  readonly encerrar: ReadonlyArray<V>;
 }
 
 function temValor<L extends LinhaDeRecorrencia>(linha: L): linha is ComValor<L> {
@@ -59,11 +62,11 @@ function temValor<L extends LinhaDeRecorrencia>(linha: L): linha is ComValor<L> 
  * vigente (AC 6): encerrar por causa de uma célula vazia apagaria os meses
  * seguintes de um gasto que continua.
  */
-export function reconhecerRecorrencias<L extends LinhaDeRecorrencia>(
+export function reconhecerRecorrencias<L extends LinhaDeRecorrencia, V extends RecorrenciaVigente>(
   linhas: ReadonlyArray<L>,
-  vigentes: ReadonlyArray<RecorrenciaVigente>,
-): RecorrenciasReconhecidas<L> {
-  const pareadas = new Set<RecorrenciaVigente>();
+  vigentes: ReadonlyArray<V>,
+): RecorrenciasReconhecidas<L, V> {
+  const pareadas = new Set<V>();
   const destinos: DestinoDeRecorrencia<L>[] = [];
 
   for (const linha of linhas) {
