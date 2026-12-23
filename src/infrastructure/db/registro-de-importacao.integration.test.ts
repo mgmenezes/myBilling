@@ -91,7 +91,7 @@ function tagsDoJournal(): string[] {
 describe("migration 0003 (T11)", () => {
   /* A lista é a do journal inteiro: a 0004 (cor da categoria) entrou depois,
      e a 0003 continua aplicando num banco limpo junto com ela. */
-  it("recriarBancoDeTeste aplica 0000 a 0004 num banco limpo e cria as duas tabelas", async () => {
+  it("recriarBancoDeTeste aplica 0000 a 0005 num banco limpo e cria as duas tabelas", async () => {
     await recriarBancoDeTeste(pool);
 
     expect(tagsDoJournal()).toEqual([
@@ -100,11 +100,12 @@ describe("migration 0003 (T11)", () => {
       "0002_movimento_valor_positivo",
       "0003_registro_de_importacao",
       "0004_cor_da_categoria",
+      "0005_origem_da_planilha",
     ]);
     const { rows } = await pool.query<{ total: string }>(
       "SELECT count(*)::text AS total FROM drizzle.__drizzle_migrations",
     );
-    expect(rows[0]?.total).toBe("5");
+    expect(rows[0]?.total).toBe("6");
     const tabelas = await listarTabelas(pool);
     expect(tabelas).toContain("importacao");
     expect(tabelas).toContain("importacao_decisao");
@@ -184,6 +185,7 @@ describe("pnpm db:sql (T11)", () => {
     );
     expect(bloco).toContain("-- 0003_registro_de_importacao");
     expect(bloco).toContain("-- 0004_cor_da_categoria");
+    expect(bloco).toContain("-- 0005_origem_da_planilha");
     expect(bloco).toMatch(/AS veredito;/);
 
     await pool.query("DROP SCHEMA IF EXISTS drizzle CASCADE");
@@ -195,7 +197,7 @@ describe("pnpm db:sql (T11)", () => {
       }>;
       const conferencia = resultados.at(-1)?.rows[0];
 
-      expect(conferencia).toMatchObject({ tabelas: "12", migrations: "5", veredito: "TUDO OK" });
+      expect(conferencia).toMatchObject({ tabelas: "13", migrations: "6", veredito: "TUDO OK" });
     } finally {
       await recriarBancoDeTeste(pool);
     }

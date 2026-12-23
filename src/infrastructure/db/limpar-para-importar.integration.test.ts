@@ -43,6 +43,7 @@ const ESVAZIADAS = [
   "recorrencia",
   "importacao",
   "importacao_decisao",
+  "importacao_origem",
 ] as const;
 
 function competencia(texto: string): Competencia {
@@ -87,7 +88,7 @@ beforeEach(async () => {
   base = await semearCadastroBase(pool);
 });
 
-/** Uma linha em cada uma das doze tabelas, com todas as chaves estrangeiras preenchidas. */
+/** Uma linha em cada uma das treze tabelas, com todas as chaves estrangeiras preenchidas. */
 async function popularTudo(): Promise<void> {
   await pool.query(
     `INSERT INTO categoria (nome, arquivada_em) VALUES ('Categoria Dois', '2026-09-01T00:00:00Z')`,
@@ -146,6 +147,8 @@ async function popularTudo(): Promise<void> {
     },
     valorInicial: 18000 as Cents,
   });
+  await pool.query("INSERT INTO importacao_origem (compra_id) VALUES ($1)", [compra.value.id]);
+  await pool.query("INSERT INTO importacao_origem (recorrencia_id) VALUES ($1)", [recorrencia.id]);
   const movimentos = new MovimentoRepositoryDrizzle(db);
   await movimentos.materializarOcorrencias([
     {

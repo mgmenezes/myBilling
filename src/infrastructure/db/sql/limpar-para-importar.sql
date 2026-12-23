@@ -9,6 +9,7 @@
 --   recorrencia          (todos os fixos e receitas fixas)
 --   importacao           (o registro das abas importadas)
 --   importacao_decisao   (as ligações de "Tipo" e as classificações lembradas)
+--   importacao_origem    (que fixo e que compra vieram de planilha)
 --
 -- PRESERVA usuario, meio_pagamento e categoria. Faturas, pagamentos de fatura
 -- e orçamentos também ficam: a importação não os cria.
@@ -29,5 +30,6 @@ TRUNCATE TABLE
   compra_parcelada,
   recorrencia_versao,
   recorrencia,
+  importacao_origem,
   importacao_decisao,
   importacao;

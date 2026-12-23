@@ -15,6 +15,7 @@ import type { Pool } from "pg";
 export const TABELAS = [
   "importacao_decisao",
   "importacao",
+  "importacao_origem",
   "pagamento_fatura",
   "movimento",
   "fatura",

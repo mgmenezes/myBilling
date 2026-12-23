@@ -57,8 +57,8 @@ T5 → T6 → T7 → T8
 
 **Done when**:
 
-- [ ] Backfill marca a compra da importação e o fixo de dia 1, e não marca os feitos à mão
-- [ ] O script de limpeza esvazia a tabela nova
+- [x] Backfill marca a compra da importação e o fixo de dia 1, e não marca os feitos à mão
+- [x] O script de limpeza esvazia a tabela nova
 
 **Tests**: integration
 **Gate**: full

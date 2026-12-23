@@ -401,3 +401,29 @@ export const importacaoDecisao = pgTable(
     ),
   ],
 );
+
+/**
+ * Que fixo e que compra nasceram de uma planilha (`reenviar-planilha`,
+ * REEN-05). O reenvio de um mês só tira o que veio de planilha, e sem isto um
+ * fixo feito à mão é idêntico a um importado. O avulso não passa por aqui: ele
+ * já carrega `origem_dado`.
+ *
+ * É tabela, e não coluna em `recorrencia` e `compra_parcelada`: coluna entraria
+ * em todo `SELECT` do app, e a Vercel publica o código antes de o CI aplicar a
+ * migration. Assim, só a importação depende dela.
+ */
+export const importacaoOrigem = pgTable(
+  "importacao_origem",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    recorrenciaId: uuid("recorrencia_id")
+      .unique()
+      .references(() => recorrencia.id),
+    compraId: uuid("compra_id")
+      .unique()
+      .references(() => compraParcelada.id),
+  },
+  (t) => [
+    check("importacao_origem_um_so", sql`num_nonnulls(${t.recorrenciaId}, ${t.compraId}) = 1`),
+  ],
+);
