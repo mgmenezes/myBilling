@@ -468,10 +468,12 @@
 
 - **Feature**: `editar-lancamentos` (AD-030). Branch `feat/editar-lancamento`, worktree
   `.worktrees/ordenar-lancamentos`, a partir da `main` em `6154463`, que está em produção com o CI verde.
-- **Completed**: EDL-01, EDL-02 e EDL-03 implementados. Sem migration nova.
-- **In-progress**: verificação independente e suíte completa.
-- **Next step**: pedir ao dono autorização para o `git push` na `main`. A de 2026-12-23 valia para a
-  rodada anterior.
+- **Completed**: EDL-01, EDL-02 e EDL-03 verificados (PASS na rodada 2 do `validation.md`). Sem migration
+  nova.
+- **In-progress**: nada.
+- **Next step**: `git push` na `main`, autorizado pelo dono em 2026-12-23 com a suíte completa verde, e
+  conferir CI e Vercel. Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra
+  pessoa mudou, e fixo com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
 - **Em aberto com o dono**: se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
   1.640 px (`ordenar-lancamentos/validation.md`, R2).
 - **Blockers**: nenhum.

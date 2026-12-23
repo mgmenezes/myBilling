@@ -8,8 +8,8 @@ também nome, data e cartão.
 
 ## Goals
 
-- [ ] Corrigir qualquer campo de um lançamento sem excluir
-- [ ] Usar para isso a mesma janela do cadastro, já preenchida
+- [x] Corrigir qualquer campo de um lançamento sem excluir
+- [x] Usar para isso a mesma janela do cadastro, já preenchida
 
 ## Out of Scope
 
@@ -39,9 +39,9 @@ também nome, data e cartão.
 | Item em cartão ou categoria arquivados | A janela mostra o atual, com "(arquivado)", e aceita salvar sem trocá-lo. Trocar **para** um arquivado é recusado | Corrigir o nome não pode obrigar a trocar o cartão | n (decisão do autor) |
 | Entrada em cartão de crédito | Recusada no servidor também | AD-015 | y |
 | Depois de salvar | A janela fica aberta com "Alterações salvas." | AD-014 e a edição de fixo | y |
-| Duas pessoas editando o mesmo item | Vale a última gravação, só nos campos que cada uma mudou | O resto do app funciona assim (`context.md`) | n (decisão do autor) |
-| Duas pessoas editando o mesmo **fixo** | Fica como já é em Todo mês: vale a tela inteira de quem salvou por último | O contrato da edição do fixo é de `editar-fixos`, já verificado; mudar isso é outra fatia | n (decisão do autor) |
-| Fixo com cartão ou categoria arquivados | Fica como já é em Todo mês: a edição pede um meio ativo | EDL-03 AC 2 pede a mesma edição; o app não tem ação que arquive | n (decisão do autor) |
+| Duas pessoas editando o mesmo item | Vale a última gravação, só nos campos que cada uma mudou | Duas pessoas usam o app ao mesmo tempo, e ninguém pode perder o que o outro fez (`context.md`) | n (decisão do autor) |
+| Duas pessoas editando o mesmo **fixo** | Fica como já é em Todo mês: vale a tela inteira de quem salvou por último, e o que o outro mudou volta ao valor antigo. Falha conhecida, no Handoff do `STATE.md` | O contrato da edição do fixo é de `editar-fixos`, já verificado; mudar isso é outra fatia | n (decisão do autor) |
+| Fixo com cartão ou categoria arquivados | Fica como já é em Todo mês: o seletor mostra outro meio, o servidor recusa, e nem o nome se corrige. Falha conhecida: o dono já decidiu em 2026-10-29 que a edição precisa oferecer os arquivados (`docs/roadmap.md`) | EDL-03 AC 2 pede a mesma edição; o app não tem ação que arquive, então ainda não acontece | n (decisão do autor) |
 | Investimento avulso | Não oferece "Editar" | Não tem formulário no app; só existe no seed | n (decisão do autor) |
 
 **Open questions:** none - all resolved or logged above.
@@ -142,9 +142,9 @@ também nome, data e cartão.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| EDL-01 | P1: Gravar a edição | Execute | Implementing |
-| EDL-02 | P1: A janela de edição | Execute | Implementing |
-| EDL-03 | P1: Editar o fixo pela lista | Execute | Implementing |
+| EDL-01 | P1: Gravar a edição | Execute | Verified: `validation.md`, rodada 2 |
+| EDL-02 | P1: A janela de edição | Execute | Verified: `validation.md`, rodada 2 |
+| EDL-03 | P1: Editar o fixo pela lista | Execute | Verified: `validation.md`, rodada 2 |
 
 **Coverage:** 3 total, 3 mapeados nos passos abaixo, 0 sem mapa.
 
@@ -158,5 +158,5 @@ também nome, data e cartão.
 
 ## Success Criteria
 
-- [ ] Nenhum dado de um lançamento exige excluir para corrigir, menos o mês e o número de parcelas
-- [ ] Quem edita uma parcela sabe, antes de salvar, o que muda na compra inteira
+- [x] Nenhum dado de um lançamento exige excluir para corrigir, menos o mês e o número de parcelas
+- [x] Quem edita uma parcela sabe, antes de salvar, o que muda na compra inteira
