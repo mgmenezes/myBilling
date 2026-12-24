@@ -478,19 +478,39 @@
 - **Scope**: `src/app/globals.css`, `src/components/filtros-de-lancamentos.tsx`,
   `src/components/tabela-lancamentos.tsx`, `src/components/dialogo-de-cadastro.tsx` (`formato="folha"`).
 
+### AD-032
+- **Decision**: O que se repete todo mês aparece linha por linha numa tela só, Todo mês. Lá cada fixo
+  ganha o selo de pago (ou "Recebido"), o aviso "Vencido" e, no painel, "Acertar o valor de {mês}".
+  Em Lançamentos, os fixos viram duas linhas de resumo, "Entradas fixas" e "Fixos", com quantidade, total
+  e quanto falta, que levam a Todo mês. A entrada avulsa continua em Lançamentos, no bloco "Entradas
+  avulsas", que só aparece quando há alguma. O topo de Lançamentos mostra um total por natureza quando o
+  resultado mistura entradas, gastos ou investimentos.
+- **Rationale**: pergunta e respostas do dono em 2026-12-24: a mesma conta aparecia nas duas telas. A
+  repetição só podia sair se Todo mês fizesse o que só Lançamentos fazia: marcar pago, mostrar o vencido
+  e acertar o valor real do mês.
+- **Alternatives**: tirar os fixos de Lançamentos sem resumo (a soma da tela deixaria de bater com o
+  indicador clicado na Visão geral, e a busca por um fixo não acharia nada); manter as linhas recolhidas
+  por padrão (a repetição continua).
+- **Trade-offs**: quem quer pagar um fixo sai de Lançamentos. A categoria do fixo se troca só pelo
+  "Editar" do painel. A linha de resumo conta o que corresponde à busca, mas não diz quais fixos são.
+- **Scope**: `src/application/mes/separar-todo-mes.ts`, `src/domain/recorrencia/fixos-do-mes.ts`,
+  `src/components/tabela-lancamentos.tsx`, `src/components/tabela-de-fixos.tsx`,
+  `src/components/detalhe-do-fixo.tsx`, `src/components/filtros-de-lancamentos.tsx`.
+
 ## Handoff
 
-- **Feature**: `lancamentos-no-celular` (AD-031). Branch `feat/lancamentos-no-celular`, worktree
-  `.worktrees/ordenar-lancamentos`, a partir da `main` em `66bad39`, que está em produção com o CI verde.
-- **Completed**: CEL-01 a CEL-04 verificados (PASS na rodada 2 do `validation.md`). Sem migration nova.
+- **Feature**: `fixos-em-todo-mes` (AD-032). Branch `feat/fixos-em-todo-mes`, worktree
+  `.worktrees/ordenar-lancamentos`, a partir da `main` em `2565f17`, que está em produção com o CI verde.
+- **Completed**: FTM-01 a FTM-04 implementados. Sem migration nova.
 - **In-progress**: nada.
 - **Next step**: pedir ao dono autorização para o `git push` na `main` e conferir CI e Vercel.
   Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra pessoa mudou, e fixo
   com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
 - **Lacuna baixa**: no celular, fechar o painel aberto pela barra compacta antes de a lista responder
-  perde o foco do teclado se o filtro encurtar a lista (`validation.md`, R1).
-- **Em aberto com o dono**: se um bloco recolhido deve abrir quando a busca acha algo nele (hoje continua
-  recolhido); se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
+  perde o foco do teclado se o filtro encurtar a lista (`lancamentos-no-celular/validation.md`, R1).
+- **Em aberto com o dono**: as decisões marcadas "n" na tabela de premissas de
+  `fixos-em-todo-mes/spec.md`; se um bloco recolhido deve abrir quando a busca acha algo nele (hoje
+  continua recolhido); se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
   1.640 px (`ordenar-lancamentos/validation.md`, R2).
 - **Blockers**: nenhum.
 - **Uncommitted files**: só `next-env.d.ts`, que o `next dev` regrava.
