@@ -190,6 +190,17 @@ async function transbordo(page: Page): Promise<number> {
   );
 }
 
+/** Atrasa as navegações internas, e conta quantas saíram. */
+async function atrasar(page: Page): Promise<{ readonly pedidos: string[] }> {
+  const pedidos: string[] = [];
+  await page.route(/_rsc=/, async (rota) => {
+    pedidos.push(rota.request().url());
+    await new Promise((resolver) => setTimeout(resolver, 1200));
+    await rota.continue();
+  });
+  return { pedidos };
+}
+
 /** Os campos com texto menor que 16 px, à vista ou não. */
 async function camposPequenos(page: Page): Promise<string[]> {
   return page.evaluate(() =>
@@ -339,10 +350,7 @@ test.describe("filtros, em 390 px", () => {
   }) => {
     await abrir(page, `/${MARCO}/lancamentos`);
     await abreFiltros(page).click();
-    await page.route(/_rsc=/, async (rota) => {
-      await new Promise((resolver) => setTimeout(resolver, 1500));
-      await rota.continue();
-    });
+    await atrasar(page);
     await painel(page).getByLabel("Meio de pagamento").selectOption(base.contaId);
     await expect(painel(page).getByLabel("Meio de pagamento")).toHaveValue(base.contaId);
     await painel(page).getByLabel("Situação").selectOption("PENDENTE");
@@ -353,6 +361,8 @@ test.describe("filtros, em 390 px", () => {
     );
     await expect(painel(page).getByLabel("Meio de pagamento")).toHaveValue(base.contaId);
     await expect(painel(page).getByLabel("Situação")).toHaveValue("PENDENTE");
+    /* E não promete a contagem de antes para os filtros novos. */
+    await expect(painel(page).getByRole("button", { name: "Ver lançamentos" })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`meioPagamentoId=${base.contaId}&situacao=PENDENTE`));
     await expect(painel(page).getByRole("button", { name: "Ver 6 lançamentos" })).toBeVisible();
   });
@@ -371,6 +381,79 @@ test.describe("filtros, em 390 px", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(antes);
   });
 
+  test("o foco não se perde quando o filtro tira da tela o botão que abriu o painel (CEL-02, AC 7)", async ({
+    page,
+  }) => {
+    await abrir(page, `/${MARCO}/lancamentos`);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const barra = page.getByRole("search", { name: "Busca e filtros ativos" });
+    await barra.getByRole("button", { name: "Filtros" }).click();
+    await painel(page).getByLabel("Meio de pagamento").selectOption(base.cartaoId);
+    await painel(page).getByRole("button", { name: "Ver 1 lançamento" }).click();
+    await expect(barra).toHaveCount(0);
+    await expect(abreFiltros(page)).toBeFocused();
+  });
+
+  test("um termo buscado navega uma vez só, mesmo com a lista demorando (CEL-02, AC 6)", async ({
+    page,
+  }) => {
+    await abrir(page, `/${MARCO}/lancamentos`);
+    await page.waitForLoadState("networkidle");
+    const { pedidos } = await atrasar(page);
+    await cartao(page).getByLabel("Buscar por descrição").fill("Compra");
+    await expect(page).toHaveURL(/\?busca=Compra$/);
+    await expect(cartao(page).getByRole("status")).toContainText("1 lançamento ");
+    expect(pedidos.filter((url) => url.includes("busca=Compra"))).toHaveLength(1);
+  });
+
+  test("buscar logo depois de escolher a categoria mantém a categoria (CEL-02, AC 6)", async ({
+    page,
+  }) => {
+    await abrir(page, `/${MARCO}/lancamentos`);
+    await atrasar(page);
+    await cartao(page)
+      .getByRole("button", { name: /^Categoria Dois/ })
+      .click();
+    await cartao(page).getByLabel("Buscar por descrição").fill("Item");
+    await expect(page).toHaveURL(/categoriaId=.+&busca=Item$/);
+    await expect(page.getByRole("row", { name: /^Item/ })).toHaveCount(1);
+  });
+
+  test("o filtro tirado na barra não volta com o escolhido no painel em seguida (Edge Case)", async ({
+    page,
+  }) => {
+    await abrir(page, `/${MARCO}/lancamentos?situacao=PENDENTE`);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const barra = page.getByRole("search", { name: "Busca e filtros ativos" });
+    await expect(barra).toBeVisible();
+    await atrasar(page);
+    await barra.getByRole("button", { name: "Tirar o filtro Pendente" }).click();
+    await barra.getByRole("button", { name: "Filtros" }).click();
+    await expect(painel(page).getByLabel("Situação")).toHaveValue("");
+    await painel(page).getByLabel("Meio de pagamento").selectOption(base.contaId);
+    await expect(page).toHaveURL(new RegExp(`\\?meioPagamentoId=${base.contaId}$`));
+  });
+
+  test('"Limpar" mantém a ordem escolhida (CEL-02, AC 9)', async ({ page }) => {
+    await abrir(page, `/${MARCO}/lancamentos?situacao=PENDENTE`);
+    await abreFiltros(page).click();
+    await painel(page).getByLabel("Ordenar por").selectOption("NOME");
+    await painel(page).getByRole("button", { name: "Limpar" }).click();
+    await expect(page).toHaveURL(/\/lancamentos\??$/);
+    await expect(painel(page).getByLabel("Ordenar por")).toHaveValue("NOME");
+    await page.reload();
+    await abreFiltros(page).click();
+    await expect(painel(page).getByLabel("Ordenar por")).toHaveValue("NOME");
+  });
+
+  test("com movimento reduzido, o painel já aparece no lugar (Edge Case)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await abrir(page, `/${MARCO}/lancamentos`);
+    await abreFiltros(page).click();
+    const duracao = await painel(page).evaluate((d) => getComputedStyle(d).transitionDuration);
+    expect(Number.parseFloat(duracao)).toBeLessThan(0.001);
+  });
+
   test("virar o celular com o painel aberto não perde os seletores (Edge Case)", async ({
     page,
   }) => {
@@ -380,7 +463,18 @@ test.describe("filtros, em 390 px", () => {
     await expect(painel(page).getByRole("combobox")).toHaveCount(4);
     await page.keyboard.press("Escape");
     await expect(cartao(page).getByRole("combobox")).toHaveCount(4);
+    /* "Filtros" não existe nesta largura: o foco vai para a busca. */
+    await expect(cartao(page).getByLabel("Buscar por descrição")).toBeFocused();
   });
+});
+
+test("em 767 px, os seletores ainda ficam no painel, com o botão à vista (CEL-02, AC 1)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 767, height: 900 });
+  await abrir(page, `/${MARCO}/lancamentos`);
+  await expect(cartao(page).getByRole("combobox")).toHaveCount(0);
+  await expect(abreFiltros(page)).toBeVisible();
 });
 
 test("em 360 px, o primeiro lançamento inteiro cabe nos primeiros 640 px (CEL-02, AC 11)", async ({
@@ -469,6 +563,36 @@ for (const largura of [360, 390]) {
     expect(await transbordo(page)).toBe(0);
   });
 
+  test(`em ${largura} px, o campo do valor não espreme o nome do avulso (CEL-03, AC 6)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await abrir(page, `/${PASSADO}/lancamentos`);
+    await linha(page, "Item B")
+      .getByRole("button", { name: /editar o valor/ })
+      .click();
+    await expect(page.getByLabel("Valor de Item B")).toBeFocused();
+    const nome = await caixa(linha(page, "Item B").getByRole("cell").first());
+    expect(nome.width).toBeGreaterThan(largura - 40);
+  });
+
+  test(`em ${largura} px, o erro ao trocar a categoria do fixo não faz a nota cobrir a situação (CEL-03, AC 6)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await abrir(page, `/${PASSADO}/lancamentos`);
+    const fixo = linha(page, "Fixo A");
+    /* A categoria sai do cadastro com a lista aberta: o servidor recusa. */
+    await pool.query("UPDATE categoria SET arquivada_em = now() WHERE nome = 'Categoria Seis'");
+    await fixo.getByRole("combobox").selectOption({ label: "Categoria Seis" });
+    await expect(fixo.getByRole("alert")).toBeVisible();
+    await pool.query("UPDATE categoria SET arquivada_em = NULL WHERE nome = 'Categoria Seis'");
+    const nota = await caixa(fixo.getByText("previsto", { exact: true }));
+    const selo = await caixa(fixo.getByRole("button", { name: /^Previsto/ }));
+    expect(nota.fim).toBeLessThanOrEqual(selo.y + 6);
+    expect(await transbordo(page)).toBe(0);
+  });
+
   test(`em ${largura} px, a nota do fixo confirmado não cobre a data nem o nome (CEL-03, AC 6)`, async ({
     page,
   }) => {
@@ -512,14 +636,22 @@ test.describe("a linha, em 390 px", () => {
       expect((await caixa(alvo)).height).toBeGreaterThanOrEqual(44);
     }
     /* O valor recebe o toque numa área maior que o texto: 21 px para cima e
-       para baixo do centro dele ainda é ele. */
-    const valor = item.getByRole("button", { name: /editar o valor/ });
-    const areaDeToque = await valor.evaluate((botao) => {
-      const { left, width, top, height } = botao.getBoundingClientRect();
-      const [x, y] = [left + width / 2, top + height / 2];
-      return [-21, 21].map((d) => botao.contains(document.elementFromPoint(x, y + d)));
-    });
-    expect(areaDeToque).toEqual([true, true]);
+       para baixo do centro dele ainda é ele, no avulso e no fixo, que tem a
+       nota "previsto" logo abaixo. */
+    for (const [nome, acao] of [
+      ["Item 2", /editar o valor/],
+      ["Fixo A", /confirmar o valor/],
+    ] as const) {
+      const valor = linha(page, nome).getByRole("button", { name: acao });
+      await valor.scrollIntoViewIfNeeded();
+      const areaDeToque = await valor.evaluate((botao) => {
+        botao.scrollIntoView({ block: "center" });
+        const { left, width, top, height } = botao.getBoundingClientRect();
+        const [x, y] = [left + width / 2, top + height / 2];
+        return [-22, 22].map((d) => botao.contains(document.elementFromPoint(x, y + d)));
+      });
+      expect(areaDeToque, nome).toEqual([true, true]);
+    }
   });
 
   test("o resumo do bloco fica embaixo do título, alinhado com o texto (CEL-03, AC 7)", async ({

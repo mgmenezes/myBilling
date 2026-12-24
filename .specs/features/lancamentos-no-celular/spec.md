@@ -37,6 +37,7 @@ para melhorar os filtros e os cartões.
 | "+N categorias" | Continua no fim da faixa | LST-01 AC 4 já verificado; as seis maiores vêm primeiro | n (decisão do autor) |
 | "Filtros" da barra compacta | No celular abre o painel direto, em vez de rolar até o cartão | Rolar e focar a busca abriria o teclado, e os seletores não estão mais lá | n (decisão do autor) |
 | Resumo do bloco no celular | Numa segunda linha, alinhada ao título, com "a pagar" | "Cartão de Crédito" e o resumo não cabem lado a lado em 360 px, e tirar "a pagar" perderia informação | n (decisão do autor) |
+| "Todos" em Meio de pagamento | Era "Todas" | Concorda com "meio" | n (decisão do autor) |
 | Dica da busca | "Ex.: mercado", em toda largura | A lista de exemplos de antes era cortada no celular | n (decisão do autor) |
 | Zoom ao tocar num campo | Texto de 16 px em todo campo, com toque ou abaixo de 768 px. O zoom da pessoa continua livre | O iPhone aproxima campo com texto menor que 16 px; travar o zoom prejudica quem precisa dele | n (decisão do autor) |
 

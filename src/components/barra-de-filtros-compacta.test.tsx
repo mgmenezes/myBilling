@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BarraDeFiltrosCompacta } from "./barra-de-filtros-compacta";
 import { FiltrosDeLancamentos } from "./filtros-de-lancamentos";
+import { NavegacaoDosFiltros } from "./filtros-na-url";
 
 /**
  * Testes derivados de LST-03 (ACs 1 a 7).
@@ -74,6 +75,7 @@ function montar(ativos: ReadonlyArray<{ chave: string; rotulo: string }> = ATIVO
       </div>
       <BarraDeFiltrosCompacta alvo="cartao-teste" ativos={ativos} />
     </>,
+    { wrapper: NavegacaoDosFiltros },
   );
 }
 
@@ -182,7 +184,7 @@ describe("a busca da barra é a mesma da URL (LST-03, AC 3)", () => {
      campo vazio, regravaria a busca vazia 250 ms depois de a barra gravar a
      dela, e o filtro digitado sumiria sozinho. */
   it("o cartão de filtros segue a busca digitada na barra, e não a desfaz", async () => {
-    const { rerender } = render(<Pagina />);
+    const { rerender } = render(<Pagina />, { wrapper: NavegacaoDosFiltros });
     cartaoNaTela(false);
 
     fireEvent.change(within(barra()).getByRole("searchbox"), { target: { value: "agua" } });
@@ -280,6 +282,7 @@ describe('"Filtros" abre o painel no celular (CEL-02, AC 10)', () => {
         </div>
         <BarraDeFiltrosCompacta alvo="cartao-teste" ativos={ATIVOS} />
       </>,
+      { wrapper: NavegacaoDosFiltros },
     );
     /* O jsdom não desenha: quem está à vista tem ao menos um retângulo. */
     screen.getByRole("button", { name: "Abre o painel" }).getClientRects = () =>

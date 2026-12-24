@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FiltrosDeLancamentos } from "./filtros-de-lancamentos";
+import { NavegacaoDosFiltros } from "./filtros-na-url";
 
 /**
  * Testes derivados de REDE-01 (ACs 5 e 6) e de LST-01 (ACs 1, 5, 6, 7 e 8).
@@ -47,6 +48,7 @@ function montar(exibidos?: {
       totalVisivel={exibidos?.totalVisivel ?? "R$ 120,00"}
       quantidadeVisivel={exibidos?.quantidadeVisivel ?? 2}
     />,
+    { wrapper: NavegacaoDosFiltros },
   );
 }
 

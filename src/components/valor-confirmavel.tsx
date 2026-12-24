@@ -6,8 +6,13 @@ import { CampoDeValor } from "./campo-de-valor";
 
 /* No celular a nota fica à direita da data, e não embaixo do valor: ali ela
    abriria uma linha a mais, ou espremeria o nome comprido (CEL-03, AC 6). Presa
-   à linha da tabela, logo acima da linha da categoria, que mede 48 px. */
-const NOTA = "text-[12px] max-md:absolute max-md:right-0 max-md:bottom-12";
+   à linha da tabela, logo acima da linha da categoria, que mede 48 px. Com um
+   erro escrito embaixo da categoria essa medida não vale, e a nota volta para
+   baixo do valor. Não recebe o toque: ele é do valor, cuja área passa por trás
+   dela (CEL-03, AC 5). */
+const NOTA =
+  "text-[12px] max-md:pointer-events-none max-md:absolute max-md:right-0 max-md:bottom-12 " +
+  "max-md:[tr:has([role=alert])_&]:static";
 
 /**
  * O valor de uma ocorrência de gasto fixo, que pode ser confirmado.

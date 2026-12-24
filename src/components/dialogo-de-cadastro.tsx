@@ -103,10 +103,8 @@ export function DialogoDeCadastro({
 /**
  * O `<dialog>` em si, sem o botão que o abre. Quem o usa abre pela `ref`, com
  * `showModal()`, e fica sabendo do fechamento por `aoFechar`, que cobre o
- * botão de fechar, o backdrop e o `Escape`. Nasceu separado para a lista de
- * "Todo mês", que abria um diálogo só a partir do botão de cada cartão; desde
- * o AD-021 a edição do fixo abre no painel, e o único que o usa é o
- * `DialogoDeCadastro`.
+ * botão de fechar, o backdrop e o `Escape`. Usam-no o `DialogoDeCadastro`, a
+ * janela de edição da lista e o painel de filtros do celular.
  *
  * `folha` é o painel preso embaixo da tela, da altura do conteúdo: escolha
  * curta que se faz olhando a lista (CEL-02). Sobe ao abrir, e a regra global de

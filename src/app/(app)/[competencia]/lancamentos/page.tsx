@@ -30,6 +30,7 @@ import { BarraDeFiltrosCompacta } from "@/components/barra-de-filtros-compacta";
 import { DialogoDeCadastro } from "@/components/dialogo-de-cadastro";
 import { EdicaoNaLista } from "@/components/edicao-na-lista";
 import { FiltrosDeLancamentos } from "@/components/filtros-de-lancamentos";
+import { NavegacaoDosFiltros } from "@/components/filtros-na-url";
 import { itensEditaveis } from "@/components/itens-editaveis";
 import { TabelaLancamentos } from "@/components/tabela-lancamentos";
 import {
@@ -248,25 +249,27 @@ export default async function PaginaDeLancamentos({
         </DialogoDeCadastro>
       </div>
 
-      {/* A coluna, da altura da página, leva a linha fina; o cartão dentro
+      <NavegacaoDosFiltros>
+        {/* A coluna, da altura da página, leva a linha fina; o cartão dentro
             dela fica preso no alto. O id é o que a barra compacta observa e
             para onde "Filtros" leva. */}
-      <div className="2xl:col-start-2 2xl:row-span-2 2xl:row-start-1 2xl:border-l 2xl:border-line">
-        <div
-          id="cartao-de-filtros"
-          className="2xl:sticky 2xl:top-0 2xl:max-h-dvh 2xl:overflow-y-auto"
-        >
-          <FiltrosDeLancamentos
-            categorias={gastoPorCategoria}
-            meios={meios.map((m) => ({ id: m.id, nome: m.nome }))}
-            usuarios={usuarios.map((u) => ({ id: u.id, nome: u.nome }))}
-            ordem={ordem}
-            totalVisivel={formatarBRL(total)}
-            quantidadeVisivel={visiveis.length}
-          />
+        <div className="2xl:col-start-2 2xl:row-span-2 2xl:row-start-1 2xl:border-l 2xl:border-line">
+          <div
+            id="cartao-de-filtros"
+            className="2xl:sticky 2xl:top-0 2xl:max-h-dvh 2xl:overflow-y-auto"
+          >
+            <FiltrosDeLancamentos
+              categorias={gastoPorCategoria}
+              meios={meios.map((m) => ({ id: m.id, nome: m.nome }))}
+              usuarios={usuarios.map((u) => ({ id: u.id, nome: u.nome }))}
+              ordem={ordem}
+              totalVisivel={formatarBRL(total)}
+              quantidadeVisivel={visiveis.length}
+            />
+          </div>
         </div>
-      </div>
-      <BarraDeFiltrosCompacta alvo="cartao-de-filtros" ativos={ativos} />
+        <BarraDeFiltrosCompacta alvo="cartao-de-filtros" ativos={ativos} />
+      </NavegacaoDosFiltros>
 
       {/*
           Distinguir "mês sem lançamento" de "nenhum resultado para este filtro"

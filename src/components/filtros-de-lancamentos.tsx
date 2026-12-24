@@ -71,6 +71,26 @@ export function FiltrosDeLancamentos({
     useFiltrosNaUrl();
   const id = useId();
   const [painelAberto, setPainelAberto] = useState(false);
+  const botaoDoPainel = useRef<HTMLButtonElement>(null);
+  const campoDaBusca = useRef<HTMLInputElement>(null);
+
+  /**
+   * O `<dialog>` devolve o foco a quem o abriu. Se esse botão saiu da tela
+   * enquanto o painel estava aberto, o foco se perderia: a barra compacta some
+   * quando o filtro encurta a lista, e "Filtros" some quando o celular deita
+   * (CEL-02, AC 7). Vai para "Filtros" ou, sem ele, para a busca.
+   */
+  function aoFecharPainel() {
+    setPainelAberto(false);
+    const comFoco = document.activeElement;
+    if (comFoco !== null && comFoco !== document.body && comFoco.closest("dialog") === null) {
+      return;
+    }
+    botaoDoPainel.current?.focus({ preventScroll: true });
+    if (document.activeElement !== botaoDoPainel.current) {
+      campoDaBusca.current?.focus({ preventScroll: true });
+    }
+  }
 
   /* Os da URL, e não os recém-escolhidos: a frase da contagem fala da lista que
      está na tela, e é lida em voz alta quando muda. */
@@ -134,6 +154,7 @@ export function FiltrosDeLancamentos({
               className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-muted"
             />
             <input
+              ref={campoDaBusca}
               id={`${id}-busca`}
               type="search"
               value={busca}
@@ -143,6 +164,7 @@ export function FiltrosDeLancamentos({
             />
           </div>
           <button
+            ref={botaoDoPainel}
             type="button"
             data-abre-filtros=""
             aria-haspopup="dialog"
@@ -203,7 +225,7 @@ export function FiltrosDeLancamentos({
 
       {painelAberto ? (
         <PainelDeFiltros
-          aoFechar={() => setPainelAberto(false)}
+          aoFechar={aoFecharPainel}
           limpar={() => navegarCom({ meioPagamentoId: "", usuarioId: "", situacao: "" })}
           resultado={
             navegando
@@ -222,8 +244,7 @@ export function FiltrosDeLancamentos({
  * Os seletores embaixo da tela (CEL-02, ACs 4 a 9). Cada escolha já filtra a
  * lista: "Ver N lançamentos" só fecha, e o número é o do que está filtrado.
  *
- * Montado só enquanto aberto. O `<dialog>` devolve o foco a quem o abriu ao
- * fechar, antes de o evento `close` chegar aqui e tirá-lo da página.
+ * Montado só enquanto aberto: fechado, os seletores voltam ao cartão.
  */
 function PainelDeFiltros({
   aoFechar,

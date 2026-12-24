@@ -133,7 +133,7 @@ export function SeletorDeCategoria({
         disabled={pendente}
         title={nomeEscolhido}
         onChange={(evento) => escolher(evento.target.value)}
-        className={`min-h-11 w-full max-w-full truncate rounded-pill border px-3.5 text-[13px] transition-[border-color,opacity] duration-200 hover:border-line-strong disabled:cursor-progress disabled:opacity-60 max-md:border-y-6 max-md:bg-clip-padding md:w-44 pointer-fine:min-h-9 max-md:pointer-fine:min-h-11 ${pintura}`}
+        className={`min-h-11 w-full max-w-full truncate rounded-pill border px-3.5 text-[13px] transition-[border-color,opacity] duration-200 hover:border-line-strong disabled:cursor-progress disabled:opacity-60 max-md:border-y-6 max-md:bg-clip-padding max-md:hover:border-transparent md:w-44 pointer-fine:min-h-9 max-md:pointer-fine:min-h-11 ${pintura}`}
       >
         <option value={SEM_CATEGORIA}>Sem categoria</option>
         {categorias.map((categoria) => (
