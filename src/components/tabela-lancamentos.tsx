@@ -483,7 +483,7 @@ function BlocoDeLancamentos({
                     </span>
                   </td>
                   <td
-                    className={`${CELULA} tabular text-right whitespace-nowrap max-md:order-2 max-md:has-[input]:mt-1.5 max-md:has-[input]:basis-full max-md:has-[input]:text-left ${corDaNatureza(lancamento.natureza)}`}
+                    className={`${CELULA} tabular text-right whitespace-nowrap max-md:order-2 max-md:has-[input]:my-1.5 max-md:has-[input]:basis-full max-md:has-[input]:text-left ${corDaNatureza(lancamento.natureza)}`}
                   >
                     {/*
                     Ocorrência de gasto fixo tem valor confirmável; o de parcela

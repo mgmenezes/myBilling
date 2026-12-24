@@ -1,100 +1,70 @@
 # Lançamentos no celular — Validação
 
-## Validation: lancamentos-no-celular — **FAIL** ❌
+## Validation: lancamentos-no-celular — **PASS** ✅
 
-**Data**: 2026-12-24, rodada 1
+**Data**: 2026-12-24, rodada 2
 **Spec**: `.specs/features/lancamentos-no-celular/spec.md`
-**Intervalo do diff**: `66bad39..bbde096`
+**Intervalo do diff**: `66bad39..08b56b8` (nesta rodada, `bbde096..08b56b8`)
 **Verifier**: subagente independente (autor ≠ verificador)
 
-Dois critérios não se cumprem no app: o alvo de toque do valor do fixo (CEL-03 AC 5) e a volta do foco quando o
-painel é aberto pela barra compacta (CEL-02 AC 7). Os outros 26 se cumprem. A partir de 768 px nada mudou além
-do que a spec e o `STATE.md` registram, com uma exceção pequena (G8).
+A rodada 1 deu FAIL por G1 e G2. O commit `08b56b8` resolve de G1 a G8 no comportamento, e os 28 critérios têm teste
+com o valor que a spec manda. Sobram duas lacunas baixas, que não bloqueiam.
 
 ---
 
-## Lacunas, da mais grave para a menos
+## Lacunas abertas, nenhuma bloqueia
 
-### G1 (média, critério não cumprido): o valor do fixo tem 36 px de toque, e não 44 — CEL-03 AC 5
+### R1 (baixa, comportamento): o foco ainda se perde se o painel for fechado antes de a lista responder
 
-`src/components/valor-confirmavel.tsx:10` e `:58`. O botão ganha área extra com `after:-inset-3`, mas a nota
-("previsto" ou "confirmado · previa…") é posicionada por cima da metade de baixo dela e recebe o toque.
+`src/components/filtros-de-lancamentos.tsx:83`. Em 390 px, com a resposta atrasada em 1,2 s: rolar até o fim, "Filtros"
+na barra, escolher o Meio que deixa 1 lançamento e tocar em "Ver lançamentos" sem esperar. O foco volta ao botão da
+barra, que ainda está lá, e o AC 7 se cumpre nesse instante. Quando a lista chega e encurta, a barra some com o botão, e
+o foco cai no `body`. O teste em `e2e/lancamentos-no-celular.spec.ts:384` espera "Ver 1 lançamento" antes de fechar.
 
-Medido em 390 px, em cinco pontos ao longo do valor:
+**Correção possível**: na barra compacta, ao sumir com o foco dentro dela, passá-lo ao cartão.
 
-| Linha | Altura que recebe o toque |
-| --- | --- |
-| Gasto avulso | 47 px em toda a largura |
-| Fixo com "previsto" | 47 px na ponta esquerda, 36 px do meio para a direita |
-| Fixo confirmado | 36 px em toda a largura |
+### R2 (baixa, teste): o teste do filtro tirado na barra passa mesmo sem o provedor compartilhado
 
-Acontece em todo fixo. O teste do AC 5 (`e2e/lancamentos-no-celular.spec.ts:516`) só mede o avulso, por isso
-passa; o mutante M09 confirma.
+`e2e/lancamentos-no-celular.spec.ts:432`. `toHaveValue("")` insiste por até 5 s, e a resposta chega em 1,2 s: o teste
+espera a URL mudar e deixa de medir a escolha antes da resposta. Com a barra num provedor próprio (N5), os 15 testes
+passam, e a sonda sem espera mostra o defeito de volta: painel com "Pendente" e URL com `situacao=PENDENTE`.
 
-**Correção possível**: `max-md:pointer-events-none` na nota, e medir também o fixo no teste.
-
-### G2 (média, critério não cumprido): o foco se perde ao fechar o painel aberto pela barra — CEL-02 AC 7
-
-`src/components/barra-de-filtros-compacta.tsx:75` e `src/components/filtros-de-lancamentos.tsx:206`.
-
-Cenário, em 390 px: rolar até o fim, tocar em "Filtros" na barra, escolher um Meio que deixa 1 lançamento, tocar
-em "Ver 1 lançamento". A lista encurta, o cartão volta à tela, a barra sai da página com o botão que abriu o
-painel, e o foco cai no `body`. Quem usa teclado ou leitor de tela recomeça do alto. Com um filtro que deixa a
-lista comprida, o foco volta certo. O teste do AC 10 (`:360`) fecha o painel sem filtrar.
-
-O mesmo ocorre ao girar o aparelho para 768 px ou mais com o painel aberto: "Filtros" some, e o foco cai no `body`.
-
-**Correção possível**: ao fechar, se quem abriu não está mais na página ou não está à vista, focar o "Filtros" do
-cartão ou, a partir de 768 px, o primeiro controle dele.
-
-### G3 (média-baixa, regressão em toda largura): a busca pede a lista duas vezes
-
-`src/components/filtros-na-url.ts:65` a `:80`. O efeito da espera agora depende de `consulta`, que muda assim que a
-busca é enviada. Enquanto a URL não responde, `busca !== buscaNaUrl` continua verdadeiro, a espera recomeça e, 250 ms
-depois, a mesma navegação sai de novo.
-
-Medido com a resposta atrasada em 1 s: em `66bad39`, 1 pedido; em `bbde096`, 2 pedidos iguais, com 250 ms entre
-eles, e a lista chegou cerca de 0,5 s mais tarde (1.994 contra 1.509 ms, uma medida de cada). Ocorre sempre que o
-servidor demora mais de 250 ms.
-
-**Correção possível**: não reagendar quando `consulta` já tem o termo da busca.
-
-### G4 (baixa, comportamento): filtro tirado na barra volta se o painel for usado antes da resposta
-
-`src/components/filtros-na-url.ts:27`. A barra e o cartão têm cada um o seu valor otimista. Com a resposta
-atrasada em 1,5 s: tirar "Pendente" no "×" da barra, abrir "Filtros" e escolher um Meio. O painel ainda mostra
-"Pendente", e a URL termina com `situacao=PENDENTE` e o Meio: a retirada se perdeu. Contraria o Edge Case "a escolha
-nova no seletor, e não a antiga". Antes da fatia também se perdia.
-
-### G5 (baixa, comportamento): "previsto" cobre o "⋯" quando trocar a categoria de um fixo dá erro
-
-`src/components/valor-confirmavel.tsx:10`. `bottom-12` supõe que a linha da categoria mede 48 px. Com a mensagem de
-erro embaixo do seletor (`src/components/seletor-de-categoria.tsx:149`) ela passa de 85 px, e a nota desce para cima
-de "Vencido" e do "⋯". Visto em 360 e 390 px, escolhendo uma categoria que acabou de ser apagada. O CEL-03 AC 6 não
-lista esse caso.
-
-### G6 (baixa, teste): cinco defeitos passam sem que nenhum teste acuse
-
-M05, M09, M14, M15 e M16, na seção do sensor. M09 é o G1.
-
-### G7 (baixa, teste): "sem animação" com movimento reduzido não tem teste no painel
-
-O comportamento está certo: medi `transition-duration` de 0,00001 s com a preferência e 0,2 s sem ela, com o painel
-já no lugar. O único teste (`e2e/acessibilidade.spec.ts:205`) mede outro controle. Também sem teste: a ordem mantida
-por "Limpar" (CEL-02 AC 9); o código não a toca.
-
-### G8 (cosmética)
-
-- Com mouse e janela abaixo de 768 px, passar por cima da categoria pinta uma moldura cinza de 6 px em cima e
-  embaixo: a borda transparente que faz o alvo de 44 px ganha a cor de `hover:border-line-strong`
-  (`src/components/seletor-de-categoria.tsx:136`). No toque não aparece.
-- Em toda largura, a opção vazia de "Meio de pagamento" passou de "Todas" para "Todos". É melhor assim, mas não está
-  registrado na spec.
+**Correção possível**: ler o valor uma vez, com `expect(await ….inputValue()).toBe("")`, ou conferir antes que a URL
+ainda tem `situacao`.
 
 ### Já existia antes desta fatia
 
-- Tablet com toque em pé: Lançamentos rola na horizontal, até 167 px em 768 e 115 px em 820. Igual em `66bad39`.
+- Buscar e trocar de mês em menos de 250 ms: a busca sai depois do toque e cancela a troca de mês. Igual em `66bad39`.
+- Tablet com toque em pé: Lançamentos rola na horizontal, até 167 px em 768 e 115 px em 820.
 - Bloco recolhido continua recolhido durante a busca: aparece só o título com a contagem, e não o lançamento.
+
+---
+
+## Rodada 2: o que foi corrigido
+
+| Lacuna da rodada 1 | Conferido no app, em `08b56b8` | Resultado |
+| --- | --- | --- |
+| G1, valor do fixo com 36 px de toque | 47 px em três pontos do valor, previsto e confirmado, em 360 e 390 px | ✅ |
+| G2, foco perdido ao fechar o painel | Vai para "Filtros" do cartão; ao girar, para a busca | ✅, com o resto em R1 |
+| G3, busca em dobro | Um pedido por termo com a resposta atrasada | ✅ |
+| G4, filtro tirado na barra volta | Sem esperar: painel em "Todas" e URL só com o Meio | ✅, teste fraco (R2) |
+| G5, nota sobre o "⋯" com erro na categoria | A nota fica embaixo do valor, sem cobrir nada, previsto e confirmado | ✅ |
+| G6, cinco sobreviventes | Os cinco morrem | ✅ |
+| G7, sem teste do movimento reduzido e da ordem | Testes em `:449` e `:437` | ✅ |
+| G8, moldura ao passar o mouse, "Todos", comentário | Borda transparente medida; registro na spec; comentário refeito | ✅ |
+
+### O provedor e o `useEffectEvent`: procurei defeito novo e não achei
+
+Sondas em 390 px, com a resposta atrasada:
+
+| Situação | Resultado |
+| --- | --- |
+| Digitar "Compra A" tecla a tecla, em cinco ritmos (120 a 400 ms) e atrasos (100 a 1.200 ms) | ✅ Nenhuma letra perdida; campo, URL e lista iguais |
+| Apagar durante a espera de 250 ms, e com a navegação em curso | ✅ Lista inteira de volta |
+| "Limpar filtros" na espera, e com a navegação em curso | ✅ Tudo limpo, sem a busca voltar |
+| Trocar de mês com categoria ou busca já navegando | ✅ Abre o outro mês, sem filtro |
+| Voltar, avançar e buscar de novo | ✅ O campo acompanha a URL |
+| Buscar na barra, apagar nela, buscar no cartão | ✅ Os dois campos acompanham |
 
 ---
 
@@ -107,61 +77,61 @@ por "Limpar" (CEL-02 AC 9); o código não a toca.
 
 | AC | Resultado definido na spec | `arquivo:linha` e asserção | Resultado |
 | --- | --- | --- | --- |
-| 1 | Toque, qualquer largura: 16 px ou mais | `e2e/lancamentos-no-celular.spec.ts:222`, `:231`, `:234` em 390 px, em sete páginas; `:247` em 1.280 px, lista vazia de campos menores | ✅ |
-| 2 | Abaixo de 768 px, qualquer ponteiro | e2e `:257`, 767 px com mouse | ✅ |
-| 3 | Ponteiro fino, 768 px ou mais: tamanho de antes | e2e `:260` `15px` e `:261` `13px` | ✅ |
-| 4 | A pessoa pode ampliar | e2e `:237` sem `user-scalable` nem `maximum-scale` | ✅ |
+| 1 | Toque, qualquer largura: 16 px ou mais | `e2e/lancamentos-no-celular.spec.ts:233`, `:242`, `:245` em 390 px, em sete páginas; `:258` em 1.280 px, lista vazia de campos menores | ✅ |
+| 2 | Abaixo de 768 px, qualquer ponteiro | e2e `:268`, 767 px com mouse | ✅ |
+| 3 | Ponteiro fino, 768 px ou mais: tamanho de antes | e2e `:271` `15px` e `:272` `13px` | ✅ |
+| 4 | A pessoa pode ampliar | e2e `:248` sem `user-scalable` nem `maximum-scale` | ✅ |
 
 ### CEL-02: filtros que cabem no alto
 
 | AC | Resultado definido na spec | `arquivo:linha` e asserção | Resultado |
 | --- | --- | --- | --- |
-| 1 | Busca e "Filtros" na mesma linha, nenhum seletor fora | e2e `:275`, `:276`, `:278` `toHaveCount(0)` | ✅ em 390 px; de 640 a 767 px sem teste (M05), certo na sonda |
-| 2 | Chips numa linha que desliza | e2e `:285` um só topo, `:286` e `:287` | ✅ |
-| 3 | Chip escolhido à vista | e2e `:299` `toBeInViewport({ ratio: 1 })` | ✅ |
-| 4 | Painel embaixo, quatro seletores, "Limpar" e "Ver N" | e2e `:309` termina em 844; filtros.test `:372` a `:374` | ✅ |
-| 5 | Filtra na hora, aberto, com a contagem e o singular | e2e `:314`, `:316`, `:319`; filtros.test `:388` | ✅, sem teste do rótulo durante a espera (M15) |
-| 6 | Dois seguidos valem os dois | e2e `:356` | ✅ |
-| 7 | Fecha, mantém os filtros, foco em quem abriu | e2e `:322` a `:325`, `:333`, `:370` | ❌ G2 |
-| 8 | Diz quantos, também para leitor de tela | e2e `:323` nome "Filtros 2 ativos"; filtros.test `:348`, `:353`, `:360` | ✅ |
-| 9 | "Limpar" tira os três, mantém busca, categoria e ordem | e2e `:329`; filtros.test `:401` | ✅, ordem sem asserção (G7) |
-| 10 | "Filtros" da barra abre o mesmo painel | e2e `:368` e `:371`; `src/components/barra-de-filtros-compacta.test.tsx:295` | ✅ |
-| 11 | 360 px: primeiro lançamento até 640 px | e2e `:391` | ✅, com folga de 1,5 px (638,5) |
-| 12 | 768 px ou mais: seletores no cartão, sem o botão | e2e `:399` e `:400` | ✅ |
+| 1 | Busca e "Filtros" na mesma linha, nenhum seletor fora | e2e `:286`, `:287`, `:289` `toHaveCount(0)`; em 767 px, `:476` e `:477` | ✅ |
+| 2 | Chips numa linha que desliza | e2e `:296` um só topo, `:297` e `:298` | ✅ |
+| 3 | Chip escolhido à vista | e2e `:310` `toBeInViewport({ ratio: 1 })` | ✅ |
+| 4 | Painel embaixo, quatro seletores, "Limpar" e "Ver N" | e2e `:320` termina em 844; filtros.test `:374` a `:376` | ✅ |
+| 5 | Filtra na hora, aberto, com a contagem e o singular | e2e `:325`, `:327`, `:330`, e `:365` durante a espera; filtros.test `:390` | ✅ |
+| 6 | Dois seguidos valem os dois | e2e `:366`; categoria e busca, `:418`; um pedido por termo, `:406` | ✅ |
+| 7 | Fecha, mantém os filtros, foco em quem abriu | e2e `:333` a `:336`, `:344`, `:380`; sem o botão que abriu, `:394` e `:467` | ✅ ao fechar; ver R1 |
+| 8 | Diz quantos, também para leitor de tela | e2e `:334` nome "Filtros 2 ativos"; filtros.test `:350`, `:355`, `:362` | ✅ |
+| 9 | "Limpar" tira os três, mantém busca, categoria e ordem | e2e `:340`, e a ordem em `:443` e `:446`; filtros.test `:403` | ✅ |
+| 10 | "Filtros" da barra abre o mesmo painel | e2e `:378` e `:381`; `src/components/barra-de-filtros-compacta.test.tsx:298` | ✅ |
+| 11 | 360 px: primeiro lançamento até 640 px | e2e `:485` | ✅, com folga de 1,5 px (638,5) |
+| 12 | 768 px ou mais: seletores no cartão, sem o botão | e2e `:493` e `:494` | ✅ |
 
 ### CEL-03: linha compacta
 
 | AC | Resultado definido na spec | `arquivo:linha` e asserção | Resultado |
 | --- | --- | --- | --- |
-| 1 | Três linhas, na ordem dada | e2e `:432` a `:439`, em 360 e 390 px | ✅ |
-| 2 | Valores na mesma margem direita | e2e `:448` um só valor, `largura - 16` | ✅ |
-| 3 | Linha fina, sem caixa | e2e `:454` `["0px", "1px", "0px"]` | ✅ |
-| 4 | Até 112 px em 390 px | e2e `:503` | ✅, 101 px |
-| 5 | Categoria, selo, "⋯" e valor com 44 px | e2e `:512` e `:522`, só no avulso | ❌ G1 |
-| 6 | Sem rolagem nem sobreposição | e2e `:440`, `:467` a `:469`, `:490` a `:493` | ✅ nos casos listados; ver G5 |
-| 7 | Resumo embaixo do título, alinhado | e2e `:547` e `:548` | ✅ |
-| 8 | "+ Novo" na linha do título, nome inteiro | e2e `:556` a `:561`; `src/components/dialogo-de-cadastro.test.tsx:191` | ✅, também em 320 e 360 px |
-| 9 | 768 px ou mais: tabela como está | e2e `:571` a `:574`, e a comparação de imagens abaixo | ✅ |
+| 1 | Três linhas, na ordem dada | e2e `:526` a `:533`, em 360 e 390 px | ✅ |
+| 2 | Valores na mesma margem direita | e2e `:542` um só valor, `largura - 16` | ✅ |
+| 3 | Linha fina, sem caixa | e2e `:548` `["0px", "1px", "0px"]` | ✅ |
+| 4 | Até 112 px em 390 px | e2e `:627` | ✅, 101 px |
+| 5 | Categoria, selo, "⋯" e valor com 44 px | e2e `:636`; valor do avulso e do fixo, `:653` | ✅, 47 px medidos |
+| 6 | Sem rolagem nem sobreposição | e2e `:534`, `:561` a `:563`, `:576`, `:592`, `:614` a `:617` | ✅ |
+| 7 | Resumo embaixo do título, alinhado | e2e `:679` e `:680` | ✅ |
+| 8 | "+ Novo" na linha do título, nome inteiro | e2e `:689` a `:694`; `src/components/dialogo-de-cadastro.test.tsx:191` | ✅, também em 320 e 360 px |
+| 9 | 768 px ou mais: tabela como está | e2e `:703` a `:710`, e a comparação de imagens abaixo | ✅ |
 
 ### CEL-04: só os blocos com resultado
 
 | AC | Resultado definido na spec | `arquivo:linha` e asserção | Resultado |
 | --- | --- | --- | --- |
-| 1 | Com filtro, só blocos com lançamento | e2e `:593`, em 390 e 1.280 px; `src/components/tabela-lancamentos.test.tsx:313` e `:314` | ✅ |
-| 2 | Sem filtro, os quatro | e2e `:590` e `:599` | ✅ |
-| 3 | Nada achado: mensagem, sem blocos | e2e `:595` e `:596` | ✅ |
+| 1 | Com filtro, só blocos com lançamento | e2e `:725`, em 390 e 1.280 px; `src/components/tabela-lancamentos.test.tsx:313` e `:314` | ✅ |
+| 2 | Sem filtro, os quatro | e2e `:722` e `:731` | ✅ |
+| 3 | Nada achado: mensagem, sem blocos | e2e `:727` e `:728` | ✅ |
 
 ### Edge cases
 
 | Caso | Evidência | Resultado |
 | --- | --- | --- |
-| Passar de 768 px com o painel aberto | e2e `:380` e `:382` | ✅; o foco se perde (G2) |
-| Movimento reduzido, sem animação | Sem teste no painel; medido por sonda | ⚠️ Certo, sem teste (G7) |
-| Painel mostra a escolha nova durante a espera | e2e `:354` e `:355` | ✅ no painel; falha vindo da barra (G4) |
+| Passar de 768 px com o painel aberto | e2e `:463`, `:465` e o foco em `:467` | ✅ |
+| Movimento reduzido, sem animação | e2e `:454` | ✅ |
+| Painel mostra a escolha nova durante a espera | e2e `:362` e `:363`; vindo da barra, `:432` e `:434` | ✅ no comportamento; o teste da barra não acusa (R2) |
 
 ---
 
-## Comparação com `66bad39` a partir de 768 px
+## Comparação com `66bad39` a partir de 768 px (rodada 1, em `bbde096`)
 
 Imagens da página, com tolerância de zero pixels, em 768, 1.024, 1.280, 1.440, 1.536 e 1.920 px, com mouse: dois
 meses, campo do valor aberto com erro, menu "⋯" aberto e janela de cadastro. Diferem só a dica da busca e o "Todos"
@@ -170,12 +140,38 @@ do Meio. Uma imagem, a da janela em 1.280 px, saiu com a página em outra posiç
 Também sem defeito nas sondas: 640, 700 e 767 px; menu "⋯" e aviso de exclusão em 360 e 390 px; erro no campo do
 valor em 360 e 390 px; ordem e filtro trocados em seguida no painel.
 
+Não refiz as imagens em `08b56b8`: li o diff, e as classes novas valem só abaixo de 768 px; o provedor não cria elemento
+na página. A suíte e2e do autor cobre essas larguras.
+
 ---
 
 ## Sensor de discriminação
 
-16 falhas, uma por vez, em cópia fora do repositório, já apagada. **11 mortas, 5 sobreviventes.** Cada uma foi
-rodada contra os testes de componente ligados à fatia e os e2e da fatia filtrados pelo critério.
+### Rodada 2, em `08b56b8`: 13 falhas, 10 mortas
+
+Uma por vez, em cópia fora do repositório, já apagada. A primeira passada foi descartada: o servidor da cópia tinha
+perdido a rota de sessão, e tudo falhava, com ou sem mutação. Refiz as 13 com o servidor novo, depois de os 34 testes da
+fatia passarem no código limpo.
+
+| # | Arquivo | Falha injetada | Resultado |
+| --- | --- | --- | --- |
+| M05 | `src/components/filtros-de-lancamentos.tsx` | "Filtros" some a partir de 640 px | ✅ e2e `:471` |
+| M09 | `src/components/valor-confirmavel.tsx` | Valor do fixo sem área extra de toque | ✅ e2e `:624` |
+| M14 | `src/components/tabela-lancamentos.tsx:486` | O campo aberto não ganha a linha inteira | ✅ e2e `:566` |
+| M15 | `src/components/filtros-de-lancamentos.tsx` | Durante a espera, "Ver N" mostra a contagem velha | ✅ e2e `:348` |
+| M16 | `src/components/filtros-na-url.tsx:105` | A busca parte da URL antiga | ✅ e2e `:409` |
+| N1 | `src/components/filtros-de-lancamentos.tsx:89` | Fechar o painel não resgata o foco | ✅ e2e `:384`, `:457` |
+| N2 | `src/components/filtros-de-lancamentos.tsx:91` | Sem "Filtros" à vista, não tenta a busca | ✅ e2e `:457` |
+| N3 | `src/components/valor-confirmavel.tsx:14` | Nota sem `pointer-events-none` | ✅ e2e `:624` |
+| N4 | `src/components/valor-confirmavel.tsx:15` | Nota não muda de lugar com erro | ✅ e2e `:579` |
+| N5 | `src/app/(app)/[competencia]/lancamentos/page.tsx:271` | A barra num provedor próprio | ❌ Sobreviveu (R2) |
+| N6 | `src/components/filtros-na-url.tsx:113` | O efeito volta a depender de `consulta` e da URL | ✅ e2e `:397` |
+| N7 | `src/components/filtros-na-url.tsx:113` | Compara com a URL, e não com o último termo gravado | ⚪ Sobreviveu, mesmo resultado para a pessoa: só repete o pedido ao limpar |
+| N8 | `src/components/filtros-na-url.tsx:121` | "Limpar" não anota o termo vazio | ⚪ Igual ao N7 |
+
+### Rodada 1, em `bbde096`: 16 falhas, 11 mortas, 5 sobreviventes
+
+Os cinco sobreviventes morrem em `08b56b8`, tabela acima. As linhas citadas aqui são de `bbde096`.
 
 | # | Arquivo | Falha injetada | Resultado |
 | --- | --- | --- | --- |
@@ -205,25 +201,23 @@ rodada contra os testes de componente ligados à fatia e os e2e da fatia filtrad
 | Mudança cirúrgica, segue os padrões | ✅ |
 | Sem dado real, centavos e competência intactos (AGENTS.md) | ✅ |
 | Teste existente enfraquecido | ✅ Nenhum. As asserções da contagem ficaram mais exatas; a janela de 500 px em `e2e/lista-enxuta.spec.ts` decorre do CEL-04 |
-| Comentário desatualizado | ⚠️ `src/components/dialogo-de-cadastro.tsx:108` diz que só o `DialogoDeCadastro` usa `Dialogo`; a edição na lista e o painel também usam |
+| Aparência | Com o campo do valor aberto, o anel de foco encosta no alto da data. Não atrapalha a leitura |
 
 ## Gate
 
 | Verificação | Resultado |
 | --- | --- |
-| `e2e/lancamentos-no-celular.spec.ts`, na cópia sem mutação | 23 passaram, 0 falharam |
-| Testes de componente, na cópia | 979 passaram, 0 falharam |
-| 2.548 unitários, 489 de integração, 360 e2e, lint, tsc, site e build | **Não rodei**: informados pelo autor em `bbde096` |
+| `e2e/lancamentos-no-celular.spec.ts`, na cópia sem mutação | 34 passaram, 0 falharam (23 na rodada 1) |
+| Suíte e2e completa, do autor | 371 passaram; li o fim do registro, não rodei |
+| 2.548 unitários, lint, tsc, site e build | **Não rodei**: informados pelo autor em `08b56b8` |
 
-Não há `tasks.md`; os passos estão nos commits `359cd75`, `53731d5` e `bbde096`.
+Não há `tasks.md`; os passos estão nos commits `359cd75`, `53731d5` e `bbde096`, e a correção em `08b56b8`.
 
 ## Rastreabilidade
 
 | Requisito | Situação |
 | --- | --- |
 | CEL-01 | Verified |
-| CEL-02 | Needs Fix (AC 7, G2) |
-| CEL-03 | Needs Fix (AC 5, G1) |
+| CEL-02 | Verified |
+| CEL-03 | Verified |
 | CEL-04 | Verified |
-
-**Para passar**: corrigir G1 e G2, com teste de cada um. G3 é regressão e convém ir junto. G4 a G8 não bloqueiam.

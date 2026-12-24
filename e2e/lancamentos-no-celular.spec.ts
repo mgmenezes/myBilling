@@ -429,7 +429,8 @@ test.describe("filtros, em 390 px", () => {
     await atrasar(page);
     await barra.getByRole("button", { name: "Tirar o filtro Pendente" }).click();
     await barra.getByRole("button", { name: "Filtros" }).click();
-    await expect(painel(page).getByLabel("Situação")).toHaveValue("");
+    /* Sem repetir a leitura: esperar a lista responder esconderia o defeito. */
+    expect(await painel(page).getByLabel("Situação").inputValue()).toBe("");
     await painel(page).getByLabel("Meio de pagamento").selectOption(base.contaId);
     await expect(page).toHaveURL(new RegExp(`\\?meioPagamentoId=${base.contaId}$`));
   });

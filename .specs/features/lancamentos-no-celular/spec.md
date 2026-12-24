@@ -9,9 +9,9 @@ para melhorar os filtros e os cartões.
 
 ## Goals
 
-- [ ] Ver os lançamentos na primeira tela, sem rolar pelos filtros
-- [ ] Ler cada lançamento em três linhas alinhadas, com valor à direita
-- [ ] Nenhum campo do app aproximar a página ao ser tocado
+- [x] Ver os lançamentos na primeira tela, sem rolar pelos filtros
+- [x] Ler cada lançamento em três linhas alinhadas, com valor à direita
+- [x] Nenhum campo do app aproximar a página ao ser tocado
 
 ## Out of Scope
 
@@ -146,10 +146,10 @@ para melhorar os filtros e os cartões.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| CEL-01 | P1: Nenhum campo aproxima a página | Execute | Implementing |
-| CEL-02 | P1: Filtros que cabem no alto | Execute | Implementing |
-| CEL-03 | P1: Linha compacta | Execute | Implementing |
-| CEL-04 | P1: Só os blocos com resultado | Execute | Implementing |
+| CEL-01 | P1: Nenhum campo aproxima a página | Execute | Verified (`validation.md`, rodada 2, 2026-12-24) |
+| CEL-02 | P1: Filtros que cabem no alto | Execute | Verified (`validation.md`, rodada 2, 2026-12-24) |
+| CEL-03 | P1: Linha compacta | Execute | Verified (`validation.md`, rodada 2, 2026-12-24) |
+| CEL-04 | P1: Só os blocos com resultado | Execute | Verified (`validation.md`, rodada 2, 2026-12-24) |
 
 **Coverage:** 4 requisitos, todos com teste previsto.
 
@@ -157,5 +157,5 @@ para melhorar os filtros e os cartões.
 
 ## Success Criteria
 
-- [ ] O primeiro lançamento aparece na primeira tela de um celular de 360 px
-- [ ] Seis ou mais lançamentos cabem numa tela de 390 × 844 px
+- [x] O primeiro lançamento aparece na primeira tela de um celular de 360 px
+- [x] Seis ou mais lançamentos cabem numa tela de 390 × 844 px

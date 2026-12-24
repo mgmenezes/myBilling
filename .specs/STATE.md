@@ -482,12 +482,15 @@
 
 - **Feature**: `lancamentos-no-celular` (AD-031). Branch `feat/lancamentos-no-celular`, worktree
   `.worktrees/ordenar-lancamentos`, a partir da `main` em `66bad39`, que está em produção com o CI verde.
-- **Completed**: CEL-01 a CEL-04 implementados. Sem migration nova.
-- **In-progress**: verificação independente.
-- **Next step**: com o PASS, pedir ao dono autorização para o `git push` na `main` e conferir CI e Vercel.
+- **Completed**: CEL-01 a CEL-04 verificados (PASS na rodada 2 do `validation.md`). Sem migration nova.
+- **In-progress**: nada.
+- **Next step**: pedir ao dono autorização para o `git push` na `main` e conferir CI e Vercel.
   Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra pessoa mudou, e fixo
   com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
-- **Em aberto com o dono**: se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
+- **Lacuna baixa**: no celular, fechar o painel aberto pela barra compacta antes de a lista responder
+  perde o foco do teclado se o filtro encurtar a lista (`validation.md`, R1).
+- **Em aberto com o dono**: se um bloco recolhido deve abrir quando a busca acha algo nele (hoje continua
+  recolhido); se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
   1.640 px (`ordenar-lancamentos/validation.md`, R2).
 - **Blockers**: nenhum.
 - **Uncommitted files**: só `next-env.d.ts`, que o `next dev` regrava.
