@@ -20,6 +20,7 @@ import { BotaoPago } from "./botao-pago";
 import { BotaoEditar } from "./edicao-na-lista";
 import { ExcluirParcelas } from "./excluir-parcelas";
 import { MenuDaLinha } from "./menu-da-linha";
+import { SECAO_DE_ENTRADAS, SECAO_DE_SAIDAS } from "./secoes-de-todo-mes";
 import { SeletorDeCategoria, type SeletorDeCategoriaProps } from "./seletor-de-categoria";
 import { restoDaParcela } from "./texto-da-parcela";
 import { Chip } from "./ui";
@@ -224,7 +225,7 @@ export function TabelaLancamentos({
               titulo="Entradas fixas"
               resumo={entradasFixas}
               emAberto="a receber"
-              href={`/${competencia}/fixos#secao-entradas`}
+              href={`/${competencia}/fixos#${SECAO_DE_ENTRADAS}`}
             />
           )}
           {saidasFixas === null ? null : (
@@ -232,7 +233,7 @@ export function TabelaLancamentos({
               titulo="Fixos"
               resumo={saidasFixas}
               emAberto="a pagar"
-              href={`/${competencia}/fixos#secao-saidas`}
+              href={`/${competencia}/fixos#${SECAO_DE_SAIDAS}`}
             />
           )}
         </ul>

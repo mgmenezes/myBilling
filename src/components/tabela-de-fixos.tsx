@@ -3,6 +3,7 @@
 import type { alternarPagamento as alternarPagamentoAction } from "@/app/actions/pagamentos";
 import type { CorDeCategoria, Natureza } from "@/domain";
 import { BotaoPago } from "./botao-pago";
+import { SECAO_DE_ENTRADAS, SECAO_DE_SAIDAS } from "./secoes-de-todo-mes";
 import { Chip } from "./ui";
 
 /**
@@ -142,7 +143,7 @@ export function TabelaDeFixos({
   return (
     <div className="flex flex-col gap-8">
       <SecaoDeFixos
-        id="entradas"
+        id={SECAO_DE_ENTRADAS}
         titulo="Entradas fixas"
         vazio="Nenhuma entrada fixa neste mês."
         colunaDoDia="Cai"
@@ -156,7 +157,7 @@ export function TabelaDeFixos({
         alternarPagamento={alternarPagamento}
       />
       <SecaoDeFixos
-        id="saidas"
+        id={SECAO_DE_SAIDAS}
         titulo="Saídas fixas"
         vazio="Nenhuma saída fixa neste mês."
         colunaDoDia="Vence"
@@ -187,7 +188,10 @@ function SecaoDeFixos({
   aoAbrir,
   alternarPagamento,
 }: {
-  /** Identificador sem espaço: `aria-labelledby` é uma lista de ids. */
+  /**
+   * O id do título, sem espaço: `aria-labelledby` é uma lista de ids. É também
+   * a âncora a que a linha de resumo de Lançamentos leva (FTM-02, AC 3).
+   */
   readonly id: string;
   readonly titulo: string;
   readonly vazio: string;
@@ -203,11 +207,11 @@ function SecaoDeFixos({
   readonly alternarPagamento: typeof alternarPagamentoAction;
 }) {
   return (
-    <section aria-labelledby={`secao-${id}`} className="flex flex-col gap-3">
+    <section aria-labelledby={id} className="flex flex-col gap-3">
       {/* O resumo fica ao lado do título, fora dele: o nome da região
           continua sendo só o da seção (FIXCOL-01, AC 4). */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={`secao-${id}`} className="text-[17px] font-medium tracking-[-0.01em]">
+        <h2 id={id} className="text-[17px] font-medium tracking-[-0.01em]">
           {titulo}
         </h2>
         <span className="tabular text-[14px] text-ink-muted">

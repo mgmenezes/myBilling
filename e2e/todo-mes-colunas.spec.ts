@@ -585,6 +585,18 @@ test("o indicador clicado na Visão geral abre Lançamentos com a mesma soma, en
   await expect(page.locator("section[aria-labelledby^='bloco-']")).toHaveCount(0);
   await expect(page.getByText(/^Nenhum lançamento corresponde aos filtros/)).toHaveCount(0);
 
+  /* "Ainda não pago", em março, que já passou, é o vencido: A e B, que só
+     existem no resumo. */
+  await page.goto(`/${MARCO}`);
+  expect(await indicador(page, "Ainda não pago")).toBe(15500);
+  await page.getByRole("link", { name: /Ainda não pago/ }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/${MARCO}/lancamentos\\?natureza=DESPESA&situacao=VENCIDO$`),
+  );
+  await expect(contagem).toHaveText("2 lançamentos com 2 filtros. Total R$ 155,00");
+  await expect(resumoEmLancamentos(page, "Fixos")).toContainText("2 · R$ 155,00 · 2 a pagar");
+  await expect(page.locator("table tbody tr")).toHaveCount(0);
+
   /* A busca conta só o fixo que corresponde. */
   await page.goto(`/${MARCO}/lancamentos?busca=Fixo+B`);
   await expect(resumoEmLancamentos(page, "Fixos")).toContainText("1 · R$ 50,00 · 1 a pagar");
@@ -623,6 +635,58 @@ test('"Vencido" aparece junto do nome do fixo não pago de um mês que passou, e
   await page.goto(`/${atual}/fixos`);
   await expect(seloDaLinha(page, "Fixo F")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("Vencido", { exact: true })).toHaveCount(0);
+
+  /* E o mês que ainda vem também não venceu: a regra é "antes de hoje", e
+     não "diferente de hoje". */
+  const [ano, mes] = atual.split("-").map(Number);
+  const seguinte =
+    mes === 12 ? `${(ano ?? 0) + 1}-01` : `${ano}-${String((mes ?? 0) + 1).padStart(2, "0")}`;
+  await page.goto(`/${seguinte}/fixos`);
+  await expect(seloDaLinha(page, "Fixo F")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Vencido", { exact: true })).toHaveCount(0);
+});
+
+/*
+ * A linha de resumo leva à seção, e não só à tela: com nove entradas acima,
+ * "Saídas fixas" fica abaixo da primeira tela do celular, e só a âncora a traz
+ * para a janela. O endereço certo com a âncora errada abriria Todo mês no alto.
+ */
+test.describe("em 390 × 844, com Todo mês mais alto que a janela", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('a linha "Fixos" de Lançamentos abre Todo mês com "Saídas fixas" na janela, e "Entradas fixas", com as entradas (FTM-02, AC 3)', async ({
+    page,
+  }) => {
+    for (let n = 1; n <= 9; n += 1) {
+      await semearFixo({
+        descricao: `Entrada ${n}`,
+        natureza: "RECEITA",
+        dia: 6,
+        inicio: MARCO,
+        categoriaId: null,
+        vigencias: [[MARCO, 1000]],
+      });
+    }
+    const saidas = page.getByRole("heading", { level: 2, name: "Saídas fixas" });
+    const entradas = page.getByRole("heading", { level: 2, name: "Entradas fixas" });
+
+    /* Aberta pelo endereço, sem âncora, a tela mostra o alto: "Saídas fixas"
+       está fora da janela. */
+    await abrir(page, `/${MARCO}/fixos`);
+    await expect(saidas).not.toBeInViewport();
+
+    await page.goto(`/${MARCO}/lancamentos`);
+    await resumoEmLancamentos(page, "Fixos").click();
+    await expect(page).toHaveURL(new RegExp(`/${MARCO}/fixos#secao-saidas$`));
+    await expect(saidas).toBeInViewport({ ratio: 1 });
+    await expect(linha(page, "Fixo D")).toBeInViewport();
+
+    await page.goto(`/${MARCO}/lancamentos`);
+    await resumoEmLancamentos(page, "Entradas fixas").click();
+    await expect(page).toHaveURL(new RegExp(`/${MARCO}/fixos#secao-entradas$`));
+    await expect(entradas).toBeInViewport({ ratio: 1 });
+    await expect(saidas).not.toBeInViewport();
+  });
 });
 
 test('"Acertar o valor de Março" no painel de B grava só março: a linha e o painel mostram o valor novo com "confirmado", o total acompanha e abril continua com a previsão (FTM-04, ACs 1 a 6)', async ({

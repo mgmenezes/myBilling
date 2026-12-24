@@ -417,11 +417,14 @@ test.describe("o menu da linha, em 1.920 px", () => {
 test.describe("com ponteiro grosso, em 1.920 px", () => {
   test.use({ hasTouch: true, viewport: { width: 1920, height: 1080 } });
 
-  test('o selo, o "⋯" e o "Excluir" do menu medem ao menos 44 × 44 (DENS-02, AC 7; TOQUE-01, AC 1)', async ({
+  test('o selo, o "⋯", o "Excluir" do menu e a linha de resumo dos fixos medem ao menos 44 px (DENS-02, AC 7; TOQUE-01, AC 1; FTM-02, AC 10)', async ({
     page,
   }) => {
     await abrir(page, `/${MARCO}/lancamentos`);
     expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)).toBe(true);
+    /* Com toque, a linha de resumo tem a altura de um alvo também no monitor. */
+    const resumo = page.getByRole("list", { name: "Em Todo mês" }).getByRole("link");
+    expect((await caixa(resumo)).height).toBeGreaterThanOrEqual(44);
 
     const item = linha(page, "Item B");
     const gatilho = item.getByRole("button", { name: "Mais ações para Item B" });

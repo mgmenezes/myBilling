@@ -9,6 +9,7 @@ import {
   registrarNovaVigencia,
 } from "@/app/actions/recorrencias";
 import { valorNoMesExibido } from "@/application/recorrencias/editar/handler";
+import { fixoVencido } from "@/application/recorrencias/fixo-vencido";
 import { obterTodoMes } from "@/application/recorrencias/obter-todo-mes/handler";
 import type { ItemDeFixo } from "@/components/tabela-de-fixos";
 import { TodoMes } from "@/components/todo-mes";
@@ -73,7 +74,13 @@ export default async function PaginaDeFixos({
   /* "Vencido" é não pago de mês anterior ao de hoje, como em Lançamentos
      (VENC-01): o mês de hoje sai do relógio no fuso da casa, e a comparação é
      textual, entre `'YYYY-MM'` (AD-002). */
-  const mesCorrente = hojeEm().slice(0, 7);
+  const corrente = criarCompetencia(hojeEm().slice(0, 7));
+  if (!corrente.ok) {
+    /* Falha visível, como em Lançamentos: cair para o mês aberto esconderia
+       todo "Vencido" em silêncio. */
+    throw new Error("não foi possível resolver a competência corrente");
+  }
+  const mesCorrente = corrente.value;
 
   const repositorios = criarRepositorios();
   const [todoMes, meios, categorias, usuarios] = await Promise.all([
@@ -141,7 +148,7 @@ export default async function PaginaDeFixos({
       confirmado,
       ocorrenciaId,
       pago,
-      vencido: ocorrenciaId !== null && !pago && mes < mesCorrente,
+      vencido: fixoVencido({ ocorrenciaId, pago }, mes, mesCorrente),
       inicio: formatarCompetencia(recorrencia.competenciaInicio),
       comecaDepois: compararCompetencias(recorrencia.competenciaInicio, mes) > 0,
       fim:

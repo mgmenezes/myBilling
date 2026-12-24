@@ -438,6 +438,42 @@ describe("o resumo do que mora em Todo mês (FTM-02)", () => {
     expect(screen.queryByRole("link", { name: /^Fixos / })).toBeNull();
   });
 
+  it("cada linha de resumo traz os números do seu grupo, e não os do outro (ACs 1 e 2)", () => {
+    render(
+      <Tabela
+        competencia={"2027-01" as Competencia}
+        lancamentos={[
+          item({
+            id: "f1",
+            origem: "RECORRENCIA",
+            descricao: "Conta fixa A",
+            valor: 1000 as Cents,
+          }),
+          item({
+            id: "f2",
+            origem: "RECORRENCIA",
+            descricao: "Conta fixa B",
+            valor: 2500 as Cents,
+            pagoEm: "2027-01-10",
+          }),
+          item({ id: "f3", origem: "RECORRENCIA", descricao: "Conta fixa C", valor: 400 as Cents }),
+          item({
+            id: "s1",
+            origem: "RECORRENCIA",
+            natureza: "RECEITA",
+            descricao: "Entrada fixa A",
+            valor: 90000 as Cents,
+          }),
+        ]}
+      />,
+    );
+
+    expect(within(resumoDe("Fixos")).getByText("3 · R$ 39,00 · 2 a pagar")).toBeDefined();
+    expect(
+      within(resumoDe("Entradas fixas")).getByText("1 · R$ 900,00 · 1 a receber"),
+    ).toBeDefined();
+  });
+
   it("os resumos vêm antes dos blocos, as entradas antes dos fixos, numa lista com nome", () => {
     render(<Tabela lancamentos={MES_INTEIRO} />);
 

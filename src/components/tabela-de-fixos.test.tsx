@@ -213,6 +213,17 @@ describe("as duas seções (FIXCOL-01, ACs 1 e 4)", () => {
     ).toEqual(["Descrição", "Categoria", "Cai", "Onde cai", "Valor em Março", "Situação"]);
   });
 
+  it("o título de cada seção é a âncora a que a linha de resumo de Lançamentos leva (FTM-02, AC 3)", () => {
+    montar();
+
+    /* O texto do endereço, escrito aqui: é o que o link de Lançamentos traz
+       depois do "#", e os dois têm de ser iguais. */
+    expect(screen.getByRole("heading", { level: 2, name: "Saídas fixas" }).id).toBe("secao-saidas");
+    expect(screen.getByRole("heading", { level: 2, name: "Entradas fixas" }).id).toBe(
+      "secao-entradas",
+    );
+  });
+
   it('o título de cada seção diz quantas linhas, o total e quantas faltam: "4 · R$ 185,00 · 3 a pagar" (FTM-03, AC 5)', () => {
     montar();
 
