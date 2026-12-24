@@ -87,14 +87,22 @@ async function cadastrarFixo(
   await page.keyboard.press("Escape");
 }
 
-/** O valor exibido de um gasto fixo na lista de lançamentos daquele mês. */
+/**
+ * O que a linha do fixo mostra em "Todo mês" daquele mês. Desde FTM-01 o fixo
+ * não tem linha em Lançamentos: a ocorrência do mês se lê aqui.
+ */
 async function valorNaLista(page: Page, competencia: string, descricao: string): Promise<string> {
-  await page.goto(`/${competencia}/lancamentos`);
-  const linha = page
-    .getByRole("region", { name: "Fixos" })
-    .getByRole("row", { name: new RegExp(descricao) });
+  await page.goto(`/${competencia}/fixos`);
+  const linha = linhaDoFixo(page, descricao);
   await expect(linha).toBeVisible();
   return (await linha.innerText()).replace(/\s+/g, " ");
+}
+
+/** A linha de resumo dos fixos em Lançamentos (FTM-02). */
+function resumoEmLancamentos(page: Page, titulo: "Fixos" | "Entradas fixas"): Locator {
+  return page
+    .getByRole("list", { name: "Em Todo mês" })
+    .getByRole("link", { name: new RegExp(`^${titulo} `) });
 }
 
 /*
@@ -146,10 +154,16 @@ test("mês anterior ao início não recebe ocorrência (FIXO-01, AC 3)", async (
     inicio: "2026-03",
   });
 
+  /* Fevereiro não tem ocorrência: Lançamentos não resume fixo nenhum, e a
+     linha de Todo mês fica sem valor e sem selo. */
   await page.goto("/2026-02/lancamentos");
-  await expect(
-    page.getByRole("region", { name: "Fixos" }).getByRole("row", { name: /Conta de água/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Lançamentos" })).toBeVisible();
+  await expect(resumoEmLancamentos(page, "Fixos")).toHaveCount(0);
+
+  await page.goto("/2026-02/fixos");
+  const linha = linhaDoFixo(page, "Conta de água");
+  await expect(linha.getByRole("cell").nth(4)).toHaveText("—");
+  await expect(linha.locator("button[aria-pressed]")).toHaveCount(0);
 });
 
 test("mudar o valor a partir de um mês não reescreve os anteriores (FIXO-03)", async ({ page }) => {
@@ -197,13 +211,15 @@ test("a área Todo mês mostra o valor vigente no mês aberto, não o mais recen
   /* Lido na célula do valor da linha: o mesmo número aparece também no
      título da seção e no total do alto (FIXCOL-02, FIXCOL-03). */
   await page.goto("/2026-03/fixos");
-  await expect(linhaDoFixo(page, "Conta de luz").getByRole("cell").last()).toHaveText("R$ 180,00");
+  await expect(linhaDoFixo(page, "Conta de luz").getByRole("cell").nth(4)).toHaveText("R$ 180,00");
 
   await page.goto("/2026-05/fixos");
-  await expect(linhaDoFixo(page, "Conta de luz").getByRole("cell").last()).toHaveText("R$ 240,00");
+  await expect(linhaDoFixo(page, "Conta de luz").getByRole("cell").nth(4)).toHaveText("R$ 240,00");
 });
 
-test("confirmar o valor real move o indicador do mês (FIXO-04)", async ({ page }) => {
+test("acertar o valor real no painel do fixo move o indicador do mês (FIXO-04; FTM-04, ACs 1 a 5)", async ({
+  page,
+}) => {
   await cadastrarFixo(page, {
     descricao: "Conta de luz",
     valor: "180,00",
@@ -214,16 +230,23 @@ test("confirmar o valor real move o indicador do mês (FIXO-04)", async ({ page 
   await page.goto("/2026-03");
   const pendenteAntes = await valorDoIndicador(page, "Ainda não pago");
 
-  await page.goto("/2026-03/lancamentos");
-  await page.getByRole("button", { name: /confirmar o valor de Conta de luz/ }).click();
-  await page.getByLabel(/Valor real de Conta de luz/).fill("192,40");
-  await page.getByRole("button", { name: "Confirmar" }).click();
+  await page.goto("/2026-03/fixos");
+  await abrirFixo(page, "Conta de luz");
+  await painel(page).getByRole("button", { name: "Acertar o valor de Março" }).click();
+  await painel(page).getByLabel("Valor real de Conta de luz em Março").fill("192,40");
+  await painel(page).getByRole("button", { name: "Confirmar" }).click();
 
-  // A previsão continua visível ao lado do valor confirmado.
+  /* O painel mostra o valor novo com a previsão ao lado, e a linha, o valor
+     novo com "confirmado" (FTM-04, AC 3). */
+  await expect(painel(page).getByText("confirmado · previa R$ 180,00")).toBeVisible();
+  await expect(painel(page).getByLabel("Valor real de Conta de luz em Março")).toHaveCount(0);
   const linha = await valorNaLista(page, "2026-03", "Conta de luz");
   expect(linha).toContain("R$ 192,40");
   expect(linha).toContain("confirmado");
-  expect(linha).toContain("R$ 180,00");
+
+  /* E o resumo de Lançamentos soma o valor acertado (FTM-02, AC 2). */
+  await page.goto("/2026-03/lancamentos");
+  await expect(resumoEmLancamentos(page, "Fixos")).toContainText("1 · R$ 192,40 · 1 a pagar");
 
   await page.goto("/2026-03");
   expect(await valorDoIndicador(page, "Ainda não pago")).toBe(pendenteAntes + 1240);
@@ -252,9 +275,8 @@ test("encerrar remove o futuro não pago e preserva o passado (FIXO-06)", async 
   expect(await valorNaLista(page, "2026-04", "Internet")).toContain("R$ 120,00");
 
   await page.goto("/2026-05/lancamentos");
-  await expect(
-    page.getByRole("region", { name: "Fixos" }).getByRole("row", { name: /Internet/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Lançamentos" })).toBeVisible();
+  await expect(resumoEmLancamentos(page, "Fixos")).toHaveCount(0);
 
   /*
    * **A lista de "Todo mês" também para de mostrá-la em maio** (FIXO-07).
@@ -278,16 +300,15 @@ test("encerrar remove o futuro não pago e preserva o passado (FIXO-06)", async 
 
   // E abrir maio de novo não recria: a materialização respeita o encerramento.
   await page.goto("/2026-05/lancamentos");
-  await expect(
-    page.getByRole("region", { name: "Fixos" }).getByRole("row", { name: /Internet/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Lançamentos" })).toBeVisible();
+  await expect(resumoEmLancamentos(page, "Fixos")).toHaveCount(0);
 
   // A recorrência continua existindo, marcada como encerrada.
   await page.goto("/2026-03/fixos");
   await expect(page.getByText("Encerrado")).toBeVisible();
 });
 
-test("receita recorrente entra em Entradas, não em Fixos (FIXO-01 AC 6, ENTR-03)", async ({
+test("receita recorrente entra em Entradas fixas, não em Fixos (FIXO-01 AC 6, ENTR-03; FTM-01, AC 2; FTM-02, AC 1)", async ({
   page,
 }) => {
   await page.goto("/2026-03/fixos");
@@ -310,14 +331,23 @@ test("receita recorrente entra em Entradas, não em Fixos (FIXO-01 AC 6, ENTR-03
   await expect(page.getByRole("status")).toContainText("Salário");
   await page.keyboard.press("Escape");
 
+  /* Em Lançamentos, a entrada fixa é uma linha de resumo, e não uma linha
+     da lista; nada dela vai para o resumo "Fixos". */
   await page.goto("/2026-03/lancamentos");
+  await expect(resumoEmLancamentos(page, "Entradas fixas")).toContainText(
+    "1 · R$ 4.200,00 · 1 a receber",
+  );
+  await expect(resumoEmLancamentos(page, "Fixos")).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /Salário/ })).toHaveCount(0);
+
+  /* O resumo leva à seção das entradas, em Todo mês, onde ela é uma linha. */
+  await resumoEmLancamentos(page, "Entradas fixas").click();
+  await expect(page).toHaveURL(/\/2026-03\/fixos#secao-entradas$/);
   await expect(
-    page.getByRole("region", { name: "Entradas" }).getByRole("row", {
-      name: /Salário/,
-    }),
+    page.getByRole("region", { name: "Entradas fixas" }).getByRole("row", { name: /Salário/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Fixos" }).getByRole("row", { name: /Salário/ }),
+    page.getByRole("region", { name: "Saídas fixas" }).getByRole("row", { name: /Salário/ }),
   ).toHaveCount(0);
 });
 

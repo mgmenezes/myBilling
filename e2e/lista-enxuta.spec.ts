@@ -19,9 +19,11 @@ import {
  *
  * **O mês é semeado uma vez.** Os percursos só leem e navegam: filtro e bloco
  * recolhido vivem na URL e no cookie de cada contexto, e nenhum percurso grava
- * no banco. Os fixos entram pelo banco, porque dez cadastros pelo formulário
- * custariam um minuto e o formulário já tem percurso em `recorrencias.spec.ts`;
- * os gastos e a compra entram pela interface, como nos outros e2e.
+ * no banco. Dez itens iguais entram pelo banco, porque dez cadastros pelo
+ * formulário custariam um minuto; os gastos e a compra entram pela interface,
+ * como nos outros e2e. Até FTM-01 esses dez eram gastos fixos: o fixo deixou
+ * de ter linha em Lançamentos, e o que este arquivo precisa é de uma lista
+ * comprida.
  *
  * Os valores são escolhidos pela conta, um total diferente por categoria, para
  * que a ordem dos chips seja uma só. Nomes genéricos (AD-009).
@@ -31,8 +33,8 @@ const EMAIL_PERMITIDO = "pessoa-a@example.com";
 const MARCO = "2026-03";
 const NOME_LONGO = "Categoria Nove de nome comprido que não cabe";
 
-/** Dez fixos de R$ 20,00 em Categoria Um: R$ 200,00, o maior total do mês. */
-const FIXOS = 10;
+/** Dez itens de R$ 20,00 em Categoria Um: R$ 200,00, o maior total do mês. */
+const ITENS = 10;
 
 /** Os gastos avulsos, um por categoria, do maior para o menor total. */
 const GASTOS: ReadonlyArray<{
@@ -61,6 +63,9 @@ const SEIS_PRIMEIROS = [
   "Categoria Cinco · R$ 50,00",
   "Categoria Seis · R$ 40,00",
 ];
+/** O resumo de "Gastos do Mês": dezessete linhas, R$ 480,00. */
+const RESUMO_DOS_GASTOS = "17 · R$ 480,00 · 10 a pagar";
+
 const OS_OUTROS = [
   "Categoria Sete · R$ 30,00",
   "Categoria Oito · R$ 20,00",
@@ -90,7 +95,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   ]) {
     await pool.query("INSERT INTO categoria (nome) VALUES ($1)", [nome]);
   }
-  await semearFixos();
+  await semearItens();
   await semearPelaInterface(browser, testInfo.project.use.baseURL);
 });
 
@@ -110,24 +115,21 @@ async function entrar(page: Page, email: string): Promise<void> {
   });
 }
 
-/** Fixos só de março, em Conta Corrente: a materialização os cria ao abrir o mês. */
-async function semearFixos(): Promise<void> {
-  for (let n = 1; n <= FIXOS; n += 1) {
-    const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO recorrencia (descricao, natureza, categoria_id, usuario_id, meio_pagamento_id,
-         competencia_inicio, competencia_fim, dia_vencimento)
-       VALUES ($1, 'DESPESA', $2, $3, $4, $5, $5, 10) RETURNING id`,
+/** Dez gastos de março, em Conta Corrente e não pagos: entram em "Gastos do Mês". */
+async function semearItens(): Promise<void> {
+  for (let n = 1; n <= ITENS; n += 1) {
+    await pool.query(
+      `INSERT INTO movimento (natureza, origem, descricao, competencia, data_evento, valor_centavos,
+         categoria_id, usuario_id, meio_pagamento_id)
+       VALUES ('DESPESA', 'AVULSO', $1, $2, $3, 2000, $4, $5, $6)`,
       [
-        `Fixo ${String(n).padStart(2, "0")}`,
+        `Item ${String(n).padStart(2, "0")}`,
+        `${MARCO}-01`,
+        `${MARCO}-10`,
         base.categoriaId,
         base.usuarioId,
         base.contaId,
-        `${MARCO}-01`,
       ],
-    );
-    await pool.query(
-      "INSERT INTO recorrencia_versao (recorrencia_id, vigente_desde, valor_previsto_centavos) VALUES ($1, $2, 2000)",
-      [rows[0]?.id, `${MARCO}-01`],
     );
   }
 }
@@ -259,7 +261,7 @@ test("o chip filtra a lista e mostra o mesmo total da barra na Visão geral, com
   await expect(page).toHaveURL(/categoriaId=/);
   await expect(chip(page, "Categoria Dois · R$ 150,00")).toHaveAttribute("aria-pressed", "true");
   await expect(linha(page, "Compra B")).toBeVisible();
-  await expect(linha(page, "Fixo 01")).toHaveCount(0);
+  await expect(linha(page, "Item 01")).toHaveCount(0);
   await expect(linha(page, "Gasto C")).toHaveCount(0);
 
   /* O total do chip é o número da barra de Categoria Dois na Visão geral. */
@@ -316,43 +318,46 @@ test('"+4 categorias" revela as outras na mesma coleção, e Sem categoria lista
   await expect(page).toHaveURL(/categoriaId=sem-categoria/);
   await expect(linha(page, "Gasto I")).toBeVisible();
   await expect(linha(page, "Gasto H")).toHaveCount(0);
-  await expect(linha(page, "Fixo 01")).toHaveCount(0);
+  await expect(linha(page, "Item 01")).toHaveCount(0);
 });
 
-test("recolher Fixos e recarregar mantém Fixos recolhido, com o resumo, já no HTML do servidor (LST-02, ACs 1 a 4)", async ({
+test("recolher Gastos do Mês e recarregar mantém o bloco recolhido, com o resumo, já no HTML do servidor (LST-02, ACs 1 a 4)", async ({
   page,
 }) => {
   await page.goto(`/${MARCO}/lancamentos`);
 
-  const fixos = page.getByRole("region", { name: "Fixos" });
-  const botao = fixos.getByRole("button", { name: "Fixos" });
-  /* Dez de R$ 20,00, nenhum pago: os de março já venceram, e vencido é a pagar. */
-  await expect(fixos).toContainText("10 · R$ 200,00 · 10 a pagar");
+  const gastos = page.getByRole("region", { name: "Gastos do Mês" });
+  const botao = gastos.getByRole("button", { name: "Gastos do Mês" });
+  /* Os dez itens de R$ 20,00 e os sete gastos em conta, de R$ 70,00 a
+     R$ 10,00. Os dez não estão pagos: os de março já venceram, e vencido é a
+     pagar. */
+  await expect(gastos).toContainText(RESUMO_DOS_GASTOS);
   await expect(botao).toHaveAttribute("aria-expanded", "true");
-  await expect(linha(page, "Fixo 01")).toBeVisible();
+  await expect(linha(page, "Item 01")).toBeVisible();
 
   await botao.click();
   await expect(botao).toHaveAttribute("aria-expanded", "false");
-  await expect(linha(page, "Fixo 01")).toBeHidden();
+  await expect(linha(page, "Item 01")).toBeHidden();
 
   await page.reload();
   await expect(botao).toHaveAttribute("aria-expanded", "false");
-  await expect(linha(page, "Fixo 01")).toBeHidden();
-  await expect(fixos).toContainText("10 · R$ 200,00 · 10 a pagar");
+  await expect(linha(page, "Item 01")).toBeHidden();
+  await expect(gastos).toContainText(RESUMO_DOS_GASTOS);
   /* Os outros blocos continuam abertos. */
   await expect(linha(page, "Compra B")).toBeVisible();
 
-  /* O servidor já manda Fixos fechado: o bloco não abre e fecha diante da pessoa. */
+  /* O servidor já manda o bloco fechado: ele não abre e fecha diante da pessoa. */
   const html = await (await page.request.get(`/${MARCO}/lancamentos`)).text();
-  expect(html).toMatch(/<div id="linhas-fixos" hidden="">/);
+  expect(html).toMatch(/<div id="linhas-avulsos" hidden="">/);
   expect(html).toMatch(/<div id="linhas-cartao">/);
 });
 
 test("rolar até o fim mostra a barra com o filtro ativo, o × tira o filtro e voltar ao topo esconde a barra (LST-03, ACs 1, 2 e 4)", async ({
   page,
 }) => {
-  /* Janela baixa: filtrada, a lista só mostra Fixos (CEL-04), e em 720 px a
-     página inteira caberia sem o cartão sair da tela. */
+  /* Janela baixa: filtrada, a lista só mostra "Gastos do Mês", com os dez
+     itens (CEL-04), e em 720 px a página inteira caberia sem o cartão sair da
+     tela. */
   await page.setViewportSize({ width: 1280, height: 500 });
   await page.goto(`/${MARCO}/lancamentos`);
   await chip(page, "Categoria Um · R$ 200,00").click();
@@ -387,7 +392,7 @@ test.describe("em 400 pixels", () => {
     await page.goto(
       `/${MARCO}/lancamentos?categoriaId=${base.categoriaId}&usuarioId=${base.usuarioId}&meioPagamentoId=${base.contaId}`,
     );
-    await expect(linha(page, "Fixo 10")).toHaveCount(1);
+    await expect(linha(page, "Item 10")).toHaveCount(1);
 
     await rolarAteOFim(page);
     const barra = barraCompacta(page);
@@ -421,9 +426,10 @@ for (const largura of [1024, 1280, 1440]) {
       if (coluna === null) {
         throw new Error("a coluna de conteúdo não foi desenhada");
       }
-      /* Fixos, Cartão de Crédito e Gastos do Mês; Entradas está vazio em março. */
+      /* Cartão de Crédito e Gastos do Mês; março não tem entrada avulsa, e o
+         bloco dela só aparece quando há alguma (FTM-01, AC 4). */
       const tabelas = page.getByRole("table");
-      await expect(tabelas).toHaveCount(3);
+      await expect(tabelas).toHaveCount(2);
       for (const tabela of await tabelas.all()) {
         const nome = await tabela.locator("caption").textContent();
         const caixa = await tabela.boundingBox();
@@ -454,8 +460,8 @@ for (const largura of [1024, 1280, 1440]) {
             };
           }),
         );
-      /* Os dez fixos, Compra B e os oito gastos avulsos. */
-      expect(seletores).toHaveLength(FIXOS + 1 + GASTOS.length);
+      /* Os dez itens, Compra B e os oito gastos avulsos. */
+      expect(seletores).toHaveLength(ITENS + 1 + GASTOS.length);
       expect(seletores.filter(({ noCartao }) => noCartao)).toHaveLength(2);
       for (const { nome, noCartao, altura, largura: larguraDoSeletor } of seletores) {
         /* No bloco do cartão o seletor cede largura à coluna Cartão, que existe
@@ -515,7 +521,7 @@ test("a barra de uma categoria na Visão geral abre a lista com o chip dela ativ
   await expect(page).toHaveURL(new RegExp(`/${MARCO}/lancamentos\\?categoriaId=[0-9a-f-]{36}$`));
   await expect(chip(page, "Categoria Dois · R$ 150,00")).toHaveAttribute("aria-pressed", "true");
   await expect(linha(page, "Compra B")).toBeVisible();
-  await expect(linha(page, "Fixo 01")).toHaveCount(0);
+  await expect(linha(page, "Item 01")).toHaveCount(0);
 
   await page.goto(`/${MARCO}`);
   await grafico.getByRole("link", { name: /^Sem categoria / }).click();

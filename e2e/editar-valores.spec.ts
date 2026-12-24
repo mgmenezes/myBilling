@@ -140,7 +140,8 @@ test("tocando no valor, a entrada paga muda e continua paga; recarregar mostra o
 
   await page.reload();
   await expect(valor(entrada)).toContainText("+R$ 25,00");
-  await expect(entrada.getByRole("button", { name: /^Pago/ })).toBeVisible();
+  /* A entrada paga diz "Recebido", e não "Pago" (FTM-01, AC 7). */
+  await expect(entrada.getByRole("button", { name: /^Recebido/ })).toBeVisible();
   await expect(valor(linha(page, "Item A"))).toContainText("R$ 20,00");
 });
 

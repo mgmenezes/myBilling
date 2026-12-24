@@ -176,6 +176,11 @@ function linha(page: Page, descricao: string): Locator {
   return page.getByRole("row", { name: new RegExp(`^${descricao}`) });
 }
 
+/** A linha de resumo dos fixos, que leva a Todo mês (FTM-02). */
+function resumoDosFixos(page: Page): Locator {
+  return page.getByRole("list", { name: "Em Todo mês" }).getByRole("link", { name: /^Fixos / });
+}
+
 async function caixa(alvo: Locator) {
   const medida = await alvo.boundingBox();
   if (medida === null) {
@@ -483,7 +488,12 @@ test("em 360 px, o primeiro lançamento inteiro cabe nos primeiros 640 px (CEL-0
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await abrir(page, `/${PASSADO}/lancamentos`);
-  expect((await caixa(linha(page, "Fixo A"))).fim).toBeLessThanOrEqual(640);
+  /* O primeiro lançamento é o do cartão, de nome comprido, abaixo da linha
+     de resumo dos fixos (FTM-02). */
+  const resumo = await caixa(resumoDosFixos(page));
+  const primeiro = await caixa(linha(page, COMPRIDO));
+  expect(resumo.fim).toBeLessThanOrEqual(primeiro.y);
+  expect(primeiro.fim).toBeLessThanOrEqual(640);
 });
 
 test("em 768 px, os quatro seletores continuam no cartão, sem o botão Filtros (CEL-02, AC 12)", async ({
@@ -539,7 +549,8 @@ for (const largura of [360, 390]) {
     const direitas = await page
       .locator("tbody tr td:last-child")
       .evaluateAll((tds) => tds.map((td) => Math.round(td.getBoundingClientRect().right)));
-    expect(direitas).toHaveLength(7);
+    /* Compra A e os cinco itens: o fixo não tem linha (FTM-01, AC 1). */
+    expect(direitas).toHaveLength(6);
     expect(new Set(direitas)).toEqual(new Set([largura - 16]));
 
     const borda = await linha(page, "Item 3").evaluate((tr) => {
@@ -577,45 +588,28 @@ for (const largura of [360, 390]) {
     expect(nome.width).toBeGreaterThan(largura - 40);
   });
 
-  test(`em ${largura} px, o erro ao trocar a categoria do fixo não faz a nota cobrir a situação (CEL-03, AC 6)`, async ({
+  /* As duas medidas da nota "previsto" e "confirmado · previa" (CEL-03, AC 6)
+     saíram com a linha do fixo (FTM-01). No lugar dela há a linha de resumo. */
+  test(`em ${largura} px, a linha de resumo dos fixos cabe numa linha de texto, sem rolagem, e leva a Todo mês (FTM-02, ACs 1, 3 e 10)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: largura, height: 844 });
     await abrir(page, `/${PASSADO}/lancamentos`);
-    const fixo = linha(page, "Fixo A");
-    /* A categoria sai do cadastro com a lista aberta: o servidor recusa. */
-    await pool.query("UPDATE categoria SET arquivada_em = now() WHERE nome = 'Categoria Seis'");
-    await fixo.getByRole("combobox").selectOption({ label: "Categoria Seis" });
-    await expect(fixo.getByRole("alert")).toBeVisible();
-    await pool.query("UPDATE categoria SET arquivada_em = NULL WHERE nome = 'Categoria Seis'");
-    const nota = await caixa(fixo.getByText("previsto", { exact: true }));
-    const selo = await caixa(fixo.getByRole("button", { name: /^Previsto/ }));
-    expect(nota.fim).toBeLessThanOrEqual(selo.y + 6);
+    const resumo = resumoDosFixos(page);
+    await expect(resumo).toContainText("1 · R$ 200,00 · 1 a pagar");
+    expect((await caixa(resumo)).height).toBeGreaterThanOrEqual(44);
+    /* O texto do resumo não quebra: uma linha de 14 px tem até 24 px. */
+    expect((await caixa(resumo.getByText("1 · R$ 200,00 · 1 a pagar"))).height).toBeLessThanOrEqual(
+      24,
+    );
+    expect((await caixa(resumo.getByText("ver em Todo mês"))).direita).toBeLessThanOrEqual(
+      largura - 15,
+    );
     expect(await transbordo(page)).toBe(0);
-  });
 
-  test(`em ${largura} px, a nota do fixo confirmado não cobre a data nem o nome (CEL-03, AC 6)`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: largura, height: 844 });
-    await abrir(page, `/${PASSADO}/lancamentos`);
-    await pool.query(
-      "UPDATE movimento SET valor_centavos = 123456 WHERE descricao = 'Fixo A' AND competencia = $1",
-      [`${PASSADO}-01`],
-    );
-    await page.reload();
-    const nota = await caixa(linha(page, "Fixo A").getByText(/^confirmado · previa/));
-    const data = await caixa(linha(page, "Fixo A").getByText("10/03/2026"));
-    const nome = await caixa(linha(page, "Fixo A").getByRole("cell").first());
-    const categoria = await caixa(linha(page, "Fixo A").getByRole("combobox"));
-    await pool.query(
-      "UPDATE movimento SET valor_centavos = 20000 WHERE descricao = 'Fixo A' AND competencia = $1",
-      [`${PASSADO}-01`],
-    );
-    expect(nota.x).toBeGreaterThanOrEqual(data.direita);
-    expect(nota.y).toBeGreaterThanOrEqual(nome.fim - 1);
-    expect(nota.fim).toBeLessThanOrEqual(categoria.y + 6);
-    expect(nota.direita).toBeLessThanOrEqual(largura - 15);
+    await resumo.click();
+    await expect(page).toHaveURL(new RegExp(`/${PASSADO}/fixos#secao-saidas$`));
+    await expect(page.getByRole("heading", { level: 1, name: "Todo mês" })).toBeVisible();
   });
 }
 
@@ -624,7 +618,7 @@ test.describe("a linha, em 390 px", () => {
 
   test("mede até 112 px, com alvos de 44 px (CEL-03, ACs 4 e 5)", async ({ page }) => {
     await abrir(page, `/${MARCO}/lancamentos`);
-    for (const nome of ["Fixo A", "Compra A", "Item 2"]) {
+    for (const nome of ["Compra A", "Item 2"]) {
       expect((await caixa(linha(page, nome))).height, nome).toBeLessThanOrEqual(112);
     }
     const item = linha(page, "Item 2");
@@ -636,12 +630,12 @@ test.describe("a linha, em 390 px", () => {
     ]) {
       expect((await caixa(alvo)).height).toBeGreaterThanOrEqual(44);
     }
+    expect((await caixa(resumoDosFixos(page))).height).toBeGreaterThanOrEqual(44);
     /* O valor recebe o toque numa área maior que o texto: 21 px para cima e
-       para baixo do centro dele ainda é ele, no avulso e no fixo, que tem a
-       nota "previsto" logo abaixo. */
+       para baixo do centro dele ainda é ele, no avulso e na parcela. */
     for (const [nome, acao] of [
       ["Item 2", /editar o valor/],
-      ["Fixo A", /confirmar o valor/],
+      ["Compra A", /editar o valor/],
     ] as const) {
       const valor = linha(page, nome).getByRole("button", { name: acao });
       await valor.scrollIntoViewIfNeeded();
@@ -660,7 +654,7 @@ test.describe("a linha, em 390 px", () => {
   }) => {
     await abrir(page, `/${MARCO}/lancamentos`);
     for (const [titulo, resumo] of [
-      ["Entradas", "0 · R$ 0,00 · 0 a pagar"],
+      ["Gastos do Mês", "5 · R$ 250,00 · 5 a pagar"],
       ["Cartão de Crédito", "1 · R$ 50,00 · 1 a pagar"],
     ] as const) {
       const bloco = page.getByRole("region", { name: titulo });
@@ -714,21 +708,34 @@ test("em 768 px, a lista continua sendo tabela (CEL-03, AC 9)", async ({ page })
 /* ---------- CEL-04 ---------- */
 
 for (const largura of [390, 1280]) {
-  test(`em ${largura} px, a busca deixa só os blocos com resultado, e limpar traz os quatro (CEL-04)`, async ({
+  test(`em ${largura} px, a busca deixa só os blocos e o resumo com resultado, e limpar traz tudo de volta (CEL-04; FTM-01, ACs 2, 4 e 5; FTM-02, ACs 4, 5 e 9)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const blocos = page.locator("section[aria-labelledby^='bloco-'] h3");
     await abrir(page, `/${MARCO}/lancamentos`);
-    await expect(blocos).toHaveText(["Entradas", "Fixos", "Cartão de Crédito", "Gastos do Mês"]);
+    /* Sem entrada avulsa no mês, o bloco dela não aparece; o fixo é resumo. */
+    await expect(blocos).toHaveText(["Cartão de Crédito", "Gastos do Mês"]);
+    await expect(resumoDosFixos(page)).toContainText("1 · R$ 200,00 · 1 a pagar");
 
     await cartao(page).getByLabel("Buscar por descrição").fill("Compra A");
     await expect(blocos).toHaveText(["Cartão de Crédito"]);
+    await expect(resumoDosFixos(page)).toHaveCount(0);
+
+    /* Só o fixo corresponde: nenhum bloco, o resumo com ele, e nada de
+       "nenhum resultado". */
+    await cartao(page).getByLabel("Buscar por descrição").fill("Fixo A");
+    await expect(blocos).toHaveCount(0);
+    await expect(resumoDosFixos(page)).toContainText("1 · R$ 200,00 · 1 a pagar");
+    await expect(page.getByText(/^Nenhum lançamento corresponde aos filtros/)).toHaveCount(0);
+
     await cartao(page).getByLabel("Buscar por descrição").fill("não existe");
     await expect(page.getByText(/^Nenhum lançamento corresponde aos filtros/)).toBeVisible();
     await expect(blocos).toHaveCount(0);
+    await expect(resumoDosFixos(page)).toHaveCount(0);
 
     await cartao(page).getByRole("button", { name: "Limpar filtros" }).click();
-    await expect(blocos).toHaveCount(4);
+    await expect(blocos).toHaveCount(2);
+    await expect(resumoDosFixos(page)).toBeVisible();
   });
 }

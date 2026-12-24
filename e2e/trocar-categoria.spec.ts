@@ -143,9 +143,21 @@ async function cadastrarAvulso(
 /** Abre os meses, para que as ocorrências do fixo existam antes da troca. */
 async function abrirMeses(page: Page, competencias: ReadonlyArray<string>): Promise<void> {
   for (const competencia of competencias) {
-    await page.goto(`/${competencia}/lancamentos`);
-    await expect(page.getByRole("region", { name: "Fixos" })).toBeVisible();
+    await page.goto(`/${competencia}/fixos`);
+    await expect(page.getByRole("region", { name: "Saídas fixas" })).toBeVisible();
   }
+}
+
+/** A linha do fixo em "Todo mês": o fixo não tem mais linha em Lançamentos (FTM-01). */
+function linhaDoFixo(page: Page, descricao: string): Locator {
+  return page
+    .getByRole("row")
+    .filter({ has: page.getByRole("button", { name: new RegExp(`^${descricao}( |$)`) }) });
+}
+
+/** A linha de resumo "Fixos" de Lançamentos (FTM-02). */
+function resumoDosFixos(page: Page): Locator {
+  return page.getByRole("list", { name: "Em Todo mês" }).getByRole("link", { name: /^Fixos / });
 }
 
 function linha(page: Page, bloco: string, descricao: string): Locator {
@@ -172,7 +184,13 @@ function aviso(page: Page): Locator {
   return page.locator('[aria-live="polite"]').getByRole("status");
 }
 
-test("trocar em novembro a categoria de um fixo troca outubro e dezembro, e outubro continua pago (TRC-03 AC 1, TRC-04 ACs 1 e 5)", async ({
+/*
+ * TRC-03 AC 1 e TRC-04 ACs 1 e 5 trocavam a categoria do fixo por um seletor
+ * na linha dele, em Lançamentos. A linha saiu (FTM-01), e a troca passou para
+ * o "Editar" do painel, em Todo mês. O alcance é o mesmo: todos os meses, com
+ * o pagamento de cada um como estava.
+ */
+test('trocar em novembro a categoria de um fixo, pelo "Editar" de Todo mês, troca outubro e dezembro, e outubro continua pago (FTM-01, ACs 1 e 5; substitui TRC-03 AC 1 na tela)', async ({
   page,
 }) => {
   await cadastrarFixo(page, {
@@ -182,27 +200,39 @@ test("trocar em novembro a categoria de um fixo troca outubro e dezembro, e outu
     fim: "2026-12",
   });
   await abrirMeses(page, ["2026-10", "2026-11", "2026-12"]);
-  await page.goto("/2026-10/lancamentos");
-  const outubro = linha(page, "Fixos", "Conta de luz");
-  await outubro.locator("button[aria-pressed]").click();
-  await expect(outubro.locator("button[aria-pressed]")).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/2026-10/fixos");
+  const selo = linhaDoFixo(page, "Conta de luz").locator("button[aria-pressed]");
+  await selo.click();
+  await expect(selo).toHaveAttribute("aria-pressed", "true");
 
+  /* Em Lançamentos não há linha nem seletor para o fixo. */
   await page.goto("/2026-11/lancamentos");
-  await expect(categoriaEscolhida(page, "Conta de luz")).toHaveText("Categoria Um");
-  await seletor(page, "Conta de luz").selectOption({ label: "Categoria Dois" });
+  await expect(resumoDosFixos(page)).toContainText("1 · R$ 100,00 · 1 a pagar");
+  await expect(seletor(page, "Conta de luz")).toHaveCount(0);
 
-  await expect(aviso(page)).toHaveText("Categoria trocada em todos os meses deste fixo.");
-  /* Sem recarregar: a lista revalidada já traz a nova, e o seletor não volta. */
-  await expect(categoriaEscolhida(page, "Conta de luz")).toHaveText("Categoria Dois");
+  await resumoDosFixos(page).click();
+  await page.getByRole("button", { name: /^Conta de luz( |$)/ }).click();
+  const painel = page.getByRole("complementary", { name: "Painel do fixo" });
+  await painel.getByRole("button", { name: "Editar", exact: true }).click();
+  const form = painel.getByRole("form", { name: "Gasto fixo ou entrada" });
+  await form.getByLabel("Categoria", { exact: true }).selectOption({ label: "Categoria Dois" });
+  await form.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(form.getByRole("status")).toHaveText("Alterações salvas.");
 
+  /* A ocorrência de cada mês mudou: filtrado pela categoria nova, o resumo
+     de Lançamentos conta o fixo, e a antiga não tem mais chip. */
   for (const competencia of ["2026-10", "2026-11", "2026-12"]) {
     await page.goto(`/${competencia}/lancamentos`);
-    await expect(categoriaEscolhida(page, "Conta de luz")).toHaveText("Categoria Dois");
+    await expect(page.getByRole("button", { name: /^Categoria Um · / })).toHaveCount(0);
+    await page.getByRole("button", { name: "Categoria Dois · R$ 100,00" }).click();
+    await expect(page).toHaveURL(/categoriaId=/);
+    await expect(resumoDosFixos(page)).toContainText("1 · R$ 100,00");
   }
-  await page.goto("/2026-10/lancamentos");
-  await expect(
-    linha(page, "Fixos", "Conta de luz").locator("button[aria-pressed]"),
-  ).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/2026-10/fixos");
+  await expect(linhaDoFixo(page, "Conta de luz").locator("button[aria-pressed]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
   /* "Gastos por categoria" da Visão geral passa o valor do fixo para a nova. */
   await page.goto("/2026-11");
@@ -350,10 +380,19 @@ test("entrada fixa com categoria e entrada avulsa sem categoria dizem Receita, s
     ["Salário", true],
   ]);
 
-  for (const descricao of ["Salário", "Pix recebido"]) {
-    await expect(
-      linha(page, "Entradas", descricao).getByText("Receita", { exact: true }),
-    ).toBeVisible();
-  }
-  await expect(page.getByRole("region", { name: "Entradas" }).getByRole("combobox")).toHaveCount(0);
+  /* A avulsa fica em Lançamentos, e a fixa, em Todo mês (FTM-01): as duas
+     dizem "Receita", e nenhuma tem seletor. */
+  await expect(
+    linha(page, "Entradas avulsas", "Pix recebido").getByText("Receita", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Entradas avulsas" }).getByRole("combobox"),
+  ).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /Salário/ })).toHaveCount(0);
+
+  await page.goto("/2026-03/fixos");
+  await expect(linhaDoFixo(page, "Salário").getByRole("cell").nth(1)).toHaveText("Receita");
+  await expect(
+    page.getByRole("region", { name: "Entradas fixas" }).getByRole("combobox"),
+  ).toHaveCount(0);
 });

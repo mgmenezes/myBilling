@@ -89,10 +89,14 @@ test("abrir março deixa o fixo lançado até março do ano seguinte, e não al�
     "2027-03-01",
   ]);
 
-  await page.goto("/2027-03/lancamentos");
-  const linha = page
-    .getByRole("region", { name: "Fixos" })
-    .getByRole("row", { name: /Conta de água/ });
+  /* Desde FTM-01 o fixo é uma linha só em Todo mês; Lançamentos o resume. */
+  await page.goto("/2027-03/fixos");
+  const linha = page.getByRole("row").filter({ hasText: "Conta de água" });
   await expect(linha).toBeVisible();
   expect((await linha.innerText()).replace(/\s+/g, " ")).toContain("R$ 180,00");
+
+  await page.goto("/2027-03/lancamentos");
+  await expect(
+    page.getByRole("list", { name: "Em Todo mês" }).getByRole("link", { name: /^Fixos / }),
+  ).toContainText("1 · R$ 180,00 · 1 a pagar");
 });

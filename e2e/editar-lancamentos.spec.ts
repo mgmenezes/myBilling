@@ -218,20 +218,20 @@ test("a compra que vai do cartão para a conta passa para Gastos do Mês, em tod
 test("a entrada que passa a gasto muda de bloco, e de volta (Edge Case)", async ({ page }) => {
   await pool.query("UPDATE movimento SET natureza = 'RECEITA' WHERE descricao = 'Item A'");
   await abrirMes(page, JANEIRO);
-  await expect(bloco(page, "Entradas").getByText("Item A", { exact: true })).toBeVisible();
+  await expect(bloco(page, "Entradas avulsas").getByText("Item A", { exact: true })).toBeVisible();
 
   const janela = await editar(page, "Item A", "Editar entrada: Item A");
   await janela.getByRole("radio", { name: "Um dinheiro que sai" }).check();
   await salvar(page);
   await page.keyboard.press("Escape");
   await expect(bloco(page, "Gastos do Mês").getByText("Item A", { exact: true })).toBeVisible();
-  await expect(bloco(page, "Entradas").getByText("Item A", { exact: true })).toHaveCount(0);
+  await expect(bloco(page, "Entradas avulsas").getByText("Item A", { exact: true })).toHaveCount(0);
 
   const devolta = await editar(page, "Item A", "Editar gasto: Item A");
   await devolta.getByRole("radio", { name: "Um dinheiro que entra" }).check();
   await salvar(page);
   await page.keyboard.press("Escape");
-  await expect(bloco(page, "Entradas").getByText("Item A", { exact: true })).toBeVisible();
+  await expect(bloco(page, "Entradas avulsas").getByText("Item A", { exact: true })).toBeVisible();
 });
 
 test("salvar numa tela aberta há tempo não desfaz o que a outra pessoa mudou (EDL-01, AC 15)", async ({
@@ -294,34 +294,40 @@ test("cartão arquivado aparece escolhido e não impede corrigir o nome (EDL-02,
   await expect(linha(page, "Compra B")).toContainText("Cartão Roxo");
 });
 
-test("o fixo editado pela lista muda em todos os meses, e o valor a partir do mês aberto (EDL-03, ACs 1 a 5)", async ({
+test('o fixo não tem linha nem "⋯" em Lançamentos: o resumo leva a Todo mês, onde "Editar" muda todos os meses (FTM-01, ACs 1 e 5; FTM-02, AC 9; substitui EDL-03)', async ({
   page,
 }) => {
   /* Os meses são abertos antes, para as ocorrências já existirem. */
   await abrirMes(page, DEZEMBRO);
   await abrirMes(page, JANEIRO);
-  await expect(
-    linha(page, "Fixo A").getByRole("button", { name: /confirmar o valor de Fixo A/ }),
-  ).toBeVisible();
-  const janela = await editar(page, "Fixo A", "Editar gasto fixo: Fixo A");
-  await expect(janela.getByText(/^As mudanças valem para todos os meses/)).toBeVisible();
+  await expect(linha(page, "Fixo A")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mais ações para Fixo A" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Fixos" })).toHaveCount(0);
 
-  await salvar(page, "Nada mudou: já estava tudo assim.");
-  const versoes = await pool.query("SELECT 1 FROM recorrencia_versao");
-  expect(versoes.rowCount).toBe(1);
+  const resumo = page
+    .getByRole("list", { name: "Em Todo mês" })
+    .getByRole("link", { name: /^Fixos / });
+  await expect(resumo).toContainText("1 · R$ 50,00 · 1 a pagar");
+  await resumo.click();
+  await expect(page).toHaveURL(new RegExp(`/${JANEIRO}/fixos#secao-saidas$`));
 
-  await janela.getByLabel("Descrição").fill("Fixo B");
-  await janela.getByLabel(/De quanto costuma ser/).fill("60,00");
-  await salvar(page);
-  await expect(page.getByRole("dialog", { name: "Editar gasto fixo: Fixo B" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(menuDe(page, "Fixo B")).toBeFocused();
-  await expect(linha(page, "Fixo B")).toContainText("R$ 60,00");
+  await page.getByRole("button", { name: /^Fixo A( |$)/ }).click();
+  const painel = page.getByRole("complementary", { name: "Painel do fixo" });
+  await painel.getByRole("button", { name: "Editar", exact: true }).click();
+  const form = painel.getByRole("form", { name: "Gasto fixo ou entrada" });
+  await form.getByLabel("Descrição").fill("Fixo B");
+  await form.getByLabel(/De quanto costuma ser/).fill("60,00");
+  await form.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(form.getByRole("status")).toHaveText("Alterações salvas.");
 
+  /* O resumo de cada mês soma a ocorrência dele: o valor novo vale do mês
+     aberto em diante. */
+  await abrirMes(page, JANEIRO);
+  await expect(resumo).toContainText("1 · R$ 60,00 · 1 a pagar");
   await abrirMes(page, DEZEMBRO);
-  await expect(linha(page, "Fixo B")).toContainText("R$ 50,00");
+  await expect(resumo).toContainText("1 · R$ 50,00 · 1 a pagar");
   await abrirMes(page, FEVEREIRO);
-  await expect(linha(page, "Fixo B")).toContainText("R$ 60,00");
+  await expect(resumo).toContainText("1 · R$ 60,00 · 1 a pagar");
 });
 
 for (const largura of [360, 1024, 1280]) {
@@ -332,7 +338,7 @@ for (const largura of [360, 1024, 1280]) {
     await abrirMes(page, JANEIRO);
     for (const [descricao, titulo] of [
       ["Compra A", "Editar compra: Compra A, 4 parcelas"],
-      ["Fixo A", "Editar gasto fixo: Fixo A"],
+      ["Item A", "Editar gasto: Item A"],
     ] as const) {
       const janela = await editar(page, descricao, titulo);
       const sobras = await janela.evaluate((dialogo) => [

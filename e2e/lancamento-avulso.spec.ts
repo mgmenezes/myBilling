@@ -181,7 +181,7 @@ test("gastos de meios diferentes ficam em blocos diferentes, somando o mesmo tot
   expect(await indicador(page, "Despesas do mês")).toBe(4890 + 3250);
 });
 
-test("o Pix recebido aparece em Entradas e move Receitas do mês (AVUL-02, AC 1 e 3)", async ({
+test("o Pix recebido aparece em Entradas avulsas e move Receitas do mês (AVUL-02, AC 1 e 3; FTM-01, AC 3)", async ({
   page,
 }) => {
   await page.goto(`/${MARCO}/lancamentos`);
@@ -194,8 +194,8 @@ test("o Pix recebido aparece em Entradas e move Receitas do mês (AVUL-02, AC 1 
   });
   await page.keyboard.press("Escape");
 
-  await expect(linhaNoBloco(page, "Entradas", "Pix recebido")).toBeVisible();
-  for (const bloco of ["Fixos", "Cartão de Crédito", "Gastos do Mês"]) {
+  await expect(linhaNoBloco(page, "Entradas avulsas", "Pix recebido")).toBeVisible();
+  for (const bloco of ["Cartão de Crédito", "Gastos do Mês"]) {
     await expect(linhaNoBloco(page, bloco, "Pix recebido")).toHaveCount(0);
   }
 
@@ -221,23 +221,40 @@ test("a receita não oferece cartão como destino (ENTR-03, AC 1 e 2)", async ({
 });
 
 /*
- * O bloco de entradas aparecia só quando tinha conteúdo, enquanto os três de
- * despesa apareciam vazios. Num mês sem receita, o dinheiro que entra era o
- * único que sumia da tela — e com ele o convite para cadastrar.
+ * ENTR-02 pedia o bloco de entradas sempre à vista, mesmo vazio. Desde FTM-01
+ * o salário mora em Todo mês, e em Lançamentos fica só a entrada avulsa: o
+ * bloco dela aparece quando há alguma, e no topo. O convite para cadastrar
+ * continua no botão "+ Novo lançamento".
  */
-test("Entradas aparece no topo e vazio num mês sem receita (ENTR-02, AC 2 a 4)", async ({
+test("Entradas avulsas só aparece quando há alguma, e no topo; os dois blocos de gasto aparecem mesmo vazios (FTM-01, ACs 2 a 5; substitui ENTR-02, ACs 2 a 4)", async ({
   page,
 }) => {
   await page.goto(`/${MARCO}/lancamentos`);
   await cadastrarAvulso(page, { descricao: "Almoço", valor: "32,50", meio: "Conta Corrente" });
   await page.keyboard.press("Escape");
 
-  const entradas = page.getByRole("region", { name: "Entradas" });
-  await expect(entradas).toBeVisible();
-  await expect(entradas.getByText("Nenhum lançamento neste bloco.")).toBeVisible();
+  const titulos = page.getByRole("heading", { level: 3 });
+  await expect(titulos).toHaveText(["Cartão de Crédito", "Gastos do Mês"]);
+  await expect(page.getByRole("region", { name: "Entradas avulsas" })).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("region", { name: "Cartão de Crédito" })
+      .getByText("Nenhum lançamento neste bloco."),
+  ).toBeVisible();
 
-  const titulos = await page.getByRole("heading", { level: 3 }).allTextContents();
-  expect(titulos).toEqual(["Entradas", "Fixos", "Cartão de Crédito", "Gastos do Mês"]);
+  await cadastrarAvulso(page, {
+    descricao: "Pix recebido",
+    valor: "50,00",
+    natureza: "entra",
+    meio: "Conta Corrente",
+  });
+  await page.keyboard.press("Escape");
+
+  /* O Pix entra já recebido: nada "a receber", e não "a pagar" (AC 6). */
+  await expect(titulos).toHaveText(["Entradas avulsas", "Cartão de Crédito", "Gastos do Mês"]);
+  await expect(page.getByRole("region", { name: "Entradas avulsas" })).toContainText(
+    "1 · R$ 50,00 · 0 a receber",
+  );
 });
 
 test("excluir um avulso devolve o total do mês ao valor anterior (AVUL-03, AC 2)", async ({
@@ -385,7 +402,7 @@ test("o botão de cadastrar fica no topo, antes da lista (AVUL-05, AC 1)", async
     .getByRole("button", { name: "+ Novo lançamento" })
     .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
   const posicaoDaLista = await page
-    .getByRole("region", { name: "Entradas" })
+    .getByRole("region", { name: "Cartão de Crédito" })
     .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
 
   expect(posicaoDoBotao).toBeLessThan(posicaoDaLista);

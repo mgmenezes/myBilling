@@ -266,9 +266,21 @@ function linha(page: Page, descricao: string): Locator {
   return page.getByRole("row").filter({ has: botaoDaLinha(page, descricao) });
 }
 
-/** A última célula da linha é a do valor do mês. */
+/** A quinta célula da linha é a do valor do mês; a sexta, a da situação. */
 function valorDaLinha(page: Page, descricao: string): Locator {
-  return linha(page, descricao).getByRole("cell").last();
+  return linha(page, descricao).getByRole("cell").nth(4);
+}
+
+/** O selo de situação da linha: o botão que alterna o pagamento (FTM-03). */
+function seloDaLinha(page: Page, descricao: string): Locator {
+  return linha(page, descricao).locator("button[aria-pressed]");
+}
+
+/** As linhas de resumo de Lançamentos, que levam a esta tela (FTM-02). */
+function resumoEmLancamentos(page: Page, titulo: "Fixos" | "Entradas fixas"): Locator {
+  return page
+    .getByRole("list", { name: "Em Todo mês" })
+    .getByRole("link", { name: new RegExp(`^${titulo} `) });
 }
 
 function painel(page: Page): Locator {
@@ -339,13 +351,18 @@ test("abrindo Todo mês de março antes de qualquer outra tela, as linhas e os t
   await expect(total(page, "Saídas fixas em Março de 2026")).toHaveText("R$ 185,00");
   await expect(total(page, "Entradas fixas em Março de 2026")).toHaveText("R$ 1.000,00");
 
-  /* O mesmo número no título do bloco "Fixos": A, B e C, com A e B a pagar (L-014). */
+  /* O mesmo número na linha de resumo "Fixos" de Lançamentos: A, B e C, com
+     A e B a pagar (L-014). D não tem ocorrência em março e não conta. E o
+     topo não soma entrada com gasto (FTM-02, ACs 1, 2, 6 e 7). */
   await page.goto(`/${MARCO}/lancamentos`);
-  await expect(
-    page.getByRole("region", { name: "Fixos" }).getByText("3 · R$ 185,00 · 2 a pagar", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(resumoEmLancamentos(page, "Fixos")).toContainText("3 · R$ 185,00 · 2 a pagar");
+  await expect(resumoEmLancamentos(page, "Entradas fixas")).toContainText(
+    "1 · R$ 1.000,00 · 1 a receber",
+  );
+  await expect(page.locator("#cartao-de-filtros").getByRole("status")).toHaveText(
+    "4 lançamentos. Entradas R$ 1.000,00 · Gastos R$ 185,00",
+  );
+  await expect(page.locator("table tbody tr")).toHaveCount(0);
 });
 
 test('"Entradas fixas" antes de "Saídas fixas", as saídas pelo dia e depois pelo nome, e o título de cada seção com a contagem e o total (FIXCOL-01, ACs 1 a 4; FIXCOL-03, AC 5)', async ({
@@ -362,6 +379,7 @@ test('"Entradas fixas" antes de "Saídas fixas", as saídas pelo dia e depois pe
     "Vence",
     "Meio",
     "Valor em Março",
+    "Situação",
   ]);
   await expect(entradas.getByRole("columnheader")).toHaveText([
     "Descrição",
@@ -369,6 +387,7 @@ test('"Entradas fixas" antes de "Saídas fixas", as saídas pelo dia e depois pe
     "Cai",
     "Onde cai",
     "Valor em Março",
+    "Situação",
   ]);
 
   expect(await descricoesDa(page, "Saídas fixas")).toEqual([
@@ -378,8 +397,9 @@ test('"Entradas fixas" antes de "Saídas fixas", as saídas pelo dia e depois pe
     "Fixo C",
   ]);
   expect(await descricoesDa(page, "Entradas fixas")).toEqual(["Entrada A"]);
-  await expect(saidas.getByText("4 · R$ 185,00", { exact: true })).toBeVisible();
-  await expect(entradas.getByText("1 · R$ 1.000,00", { exact: true })).toBeVisible();
+  /* Com quantas faltam, ao lado do total (FTM-03, AC 5). */
+  await expect(saidas.getByText("4 · R$ 185,00 · 2 a pagar", { exact: true })).toBeVisible();
+  await expect(entradas.getByText("1 · R$ 1.000,00 · 1 a receber", { exact: true })).toBeVisible();
 });
 
 test('cada linha mostra o que o mês tem: A "confirmado" em R$ 105,00, C "Encerrado" em R$ 30,00, D com "—" e "Começa em Junho de 2026", e B e Entrada A, que começam em março, sem o selo (FIXCOL-01, ACs 8 e 9; FIXCOL-02, ACs 1, 2 e 4; FIXCOL-04, ACs 2 e 3)', async ({
@@ -461,6 +481,204 @@ test('o painel de A mostra "confirmado · previa R$ 100,00", os dados do fixo li
   await expect(tituloDoPainel(page)).toHaveText("Entrada A");
   await expect(dadoDoPainel(page, "Onde o dinheiro cai")).toHaveText("Conta Corrente");
   await expect(dadoDoPainel(page, "De quem é")).toHaveText("Pessoa A");
+});
+
+/** O valor de um indicador da Visão geral, em centavos. */
+async function indicador(page: Page, rotulo: string): Promise<number> {
+  const texto = await page
+    .locator("a, div")
+    .filter({ hasText: new RegExp(`^${rotulo}`) })
+    .last()
+    .innerText();
+  const [, reais, centavos] = /R\$\s*([\d.]+),(\d{2})/.exec(texto) ?? [];
+  return Number((reais ?? "").replaceAll(".", "")) * 100 + Number(centavos);
+}
+
+test('o selo da linha paga o fixo sem abrir o painel, e a seção, Lançamentos e a Visão geral acompanham; a entrada diz "Recebido" (FTM-03, ACs 1 a 3, 5 e 6)', async ({
+  page,
+}) => {
+  await page.goto(`/${MARCO}`);
+  const naoPagoAntes = await indicador(page, "Ainda não pago");
+
+  await abrir(page, `/${MARCO}/fixos`);
+  const saidas = page.getByRole("region", { name: "Saídas fixas" });
+  const entradas = page.getByRole("region", { name: "Entradas fixas" });
+
+  /* Cada ocorrência com o selo do que ela é: A e B previstos, C pago. D não
+     tem ocorrência em março, e fica sem selo. */
+  await expect(seloDaLinha(page, "Fixo A")).toHaveAccessibleName(/^Previsto\s*, Fixo A/);
+  await expect(seloDaLinha(page, "Fixo B")).toHaveAttribute("aria-pressed", "false");
+  await expect(seloDaLinha(page, "Fixo C")).toHaveAccessibleName(/^Pago\s*, Fixo C/);
+  await expect(seloDaLinha(page, "Fixo C")).toHaveAttribute("aria-pressed", "true");
+  await expect(seloDaLinha(page, "Fixo D")).toHaveCount(0);
+  await expect(linha(page, "Fixo D").getByRole("cell").nth(5)).toHaveText("");
+
+  await seloDaLinha(page, "Fixo B").click();
+  await expect(seloDaLinha(page, "Fixo B")).toHaveAccessibleName(/^Pago\s*, Fixo B/);
+  await expect(seloDaLinha(page, "Fixo B")).toHaveAttribute("aria-pressed", "true");
+  await expect(saidas.getByText("4 · R$ 185,00 · 1 a pagar", { exact: true })).toBeVisible();
+  /* Pagar não abre o fixo. */
+  await expect(painel(page)).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/${MARCO}/fixos$`));
+  const gravado = await pool.query(
+    "SELECT pago_em FROM movimento WHERE recorrencia_id = $1 AND competencia = $2",
+    [ids.b, `${MARCO}-01`],
+  );
+  expect(gravado.rows[0]?.pago_em).not.toBeNull();
+
+  /* A entrada se recebe: o selo pago dela diz "Recebido". */
+  await seloDaLinha(page, "Entrada A").click();
+  await expect(seloDaLinha(page, "Entrada A")).toHaveAccessibleName(/^Recebido\s*, Entrada A/);
+  await expect(entradas.getByText("1 · R$ 1.000,00 · 0 a receber", { exact: true })).toBeVisible();
+
+  /* As outras telas leem o mesmo pagamento, abertas pela navegação. */
+  await page.getByRole("link", { name: "Lançamentos", exact: true }).click();
+  await expect(resumoEmLancamentos(page, "Fixos")).toContainText("3 · R$ 185,00 · 1 a pagar");
+  await expect(resumoEmLancamentos(page, "Entradas fixas")).toContainText(
+    "1 · R$ 1.000,00 · 0 a receber",
+  );
+  await page.getByRole("link", { name: "Visão geral", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Próximos meses", level: 2 })).toBeVisible();
+  expect(await indicador(page, "Ainda não pago")).toBe(naoPagoAntes - 5000);
+
+  /* E o selo desfaz o pagamento. */
+  await abrir(page, `/${MARCO}/fixos`);
+  await seloDaLinha(page, "Fixo B").click();
+  await expect(seloDaLinha(page, "Fixo B")).toHaveAttribute("aria-pressed", "false");
+  await expect(saidas.getByText("4 · R$ 185,00 · 2 a pagar", { exact: true })).toBeVisible();
+});
+
+test("o indicador clicado na Visão geral abre Lançamentos com a mesma soma, entre linhas e resumos, e o filtro que só acha fixos mostra só o resumo (FTM-02, ACs 4 a 6, 8 e 9)", async ({
+  page,
+}) => {
+  /* Um gasto avulso de R$ 20,00, pago, ao lado dos fixos de março. */
+  await pool.query(
+    `INSERT INTO movimento (natureza, origem, descricao, competencia, data_evento, valor_centavos,
+       pago_em, categoria_id, usuario_id, meio_pagamento_id)
+     VALUES ('DESPESA', 'AVULSO', 'Item A', $1, $2, 2000, $2, $3, $4, $5)`,
+    [`${MARCO}-01`, `${MARCO}-05`, base.categoriaId, base.usuarioId, base.contaId],
+  );
+  const contagem = page.locator("#cartao-de-filtros").getByRole("status");
+
+  await page.goto(`/${MARCO}`);
+  expect(await indicador(page, "Despesas do mês")).toBe(20500);
+  await page.getByRole("link", { name: /Despesas do mês/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/${MARCO}/lancamentos\\?natureza=DESPESA$`));
+  /* R$ 185,00 no resumo e R$ 20,00 na linha: os R$ 205,00 do indicador. Uma
+     natureza só, um total. */
+  await expect(contagem).toHaveText("4 lançamentos com 1 filtro. Total R$ 205,00");
+  await expect(resumoEmLancamentos(page, "Fixos")).toContainText("3 · R$ 185,00 · 2 a pagar");
+  await expect(resumoEmLancamentos(page, "Entradas fixas")).toHaveCount(0);
+  await expect(page.locator("table tbody tr")).toHaveText([/^Item A/]);
+
+  /* Só a entrada fixa corresponde: o resumo dela, nenhum bloco, e nada de
+     "nenhum resultado". */
+  await page.goto(`/${MARCO}`);
+  expect(await indicador(page, "Receitas do mês")).toBe(100000);
+  await page.getByRole("link", { name: /Receitas do mês/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/${MARCO}/lancamentos\\?natureza=RECEITA$`));
+  await expect(contagem).toHaveText("1 lançamento com 1 filtro. Total R$ 1.000,00");
+  await expect(resumoEmLancamentos(page, "Entradas fixas")).toContainText(
+    "1 · R$ 1.000,00 · 1 a receber",
+  );
+  await expect(resumoEmLancamentos(page, "Fixos")).toHaveCount(0);
+  await expect(page.locator("section[aria-labelledby^='bloco-']")).toHaveCount(0);
+  await expect(page.getByText(/^Nenhum lançamento corresponde aos filtros/)).toHaveCount(0);
+
+  /* A busca conta só o fixo que corresponde. */
+  await page.goto(`/${MARCO}/lancamentos?busca=Fixo+B`);
+  await expect(resumoEmLancamentos(page, "Fixos")).toContainText("1 · R$ 50,00 · 1 a pagar");
+  await expect(contagem).toHaveText("1 lançamento com 1 filtro. Total R$ 50,00");
+});
+
+/*
+ * "Vencido" é não pago de mês anterior ao de hoje. O app não fixa o relógio:
+ * o teste resolve o mês corrente como o app, no fuso da casa, e olha os dois
+ * lados do limiar (L-029).
+ */
+test('"Vencido" aparece junto do nome do fixo não pago de um mês que passou, e não no mês corrente nem no fixo pago (FTM-03, AC 4)', async ({
+  page,
+}) => {
+  await abrir(page, `/${MARCO}/fixos`);
+  for (const vencido of ["Fixo A", "Fixo B", "Entrada A"]) {
+    await expect(
+      botaoDaLinha(page, vencido).getByText("Vencido", { exact: true }),
+      vencido,
+    ).toBeVisible();
+  }
+  /* C está pago, e D não tem ocorrência em março. */
+  for (const emDia of ["Fixo C", "Fixo D"]) {
+    await expect(linha(page, emDia).getByText("Vencido", { exact: true }), emDia).toHaveCount(0);
+  }
+  /* Pago, deixa de estar vencido. */
+  await seloDaLinha(page, "Fixo B").click();
+  await expect(seloDaLinha(page, "Fixo B")).toHaveAttribute("aria-pressed", "true");
+  await expect(linha(page, "Fixo B").getByText("Vencido", { exact: true })).toHaveCount(0);
+
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
+    new Date(),
+  );
+  const atual = hoje.slice(0, 7);
+  await semearFixo({ descricao: "Fixo F", dia: 28, inicio: atual, vigencias: [[atual, 4000]] });
+  await page.goto(`/${atual}/fixos`);
+  await expect(seloDaLinha(page, "Fixo F")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Vencido", { exact: true })).toHaveCount(0);
+});
+
+test('"Acertar o valor de Março" no painel de B grava só março: a linha e o painel mostram o valor novo com "confirmado", o total acompanha e abril continua com a previsão (FTM-04, ACs 1 a 6)', async ({
+  page,
+}) => {
+  await abrir(page, `/${MARCO}/fixos`);
+  await botaoDaLinha(page, "Fixo B").click();
+  await expect(tituloDoPainel(page)).toHaveText("Fixo B");
+  const acertar = painel(page).getByRole("button", { name: "Acertar o valor de Março" });
+  const campo = painel(page).getByLabel("Valor real de Fixo B em Março");
+
+  /* Desistir com Escape fecha só o campo: o painel continua, e o foco volta
+     ao botão (AC 6). */
+  await acertar.click();
+  await expect(campo).toBeFocused();
+  await expect(campo).toHaveAttribute("placeholder", "R$ 50,00");
+  await page.keyboard.press("Escape");
+  await expect(campo).toHaveCount(0);
+  await expect(tituloDoPainel(page)).toHaveText("Fixo B");
+  await expect(acertar).toBeFocused();
+  await acertar.click();
+  await painel(page).getByRole("button", { name: "Cancelar" }).click();
+  await expect(campo).toHaveCount(0);
+  await expect(tituloDoPainel(page)).toHaveText("Fixo B");
+
+  /* Zero não é valor: o erro aparece, o campo fica e nada é gravado (AC 4). */
+  await acertar.click();
+  await campo.fill("0,00");
+  await painel(page).getByRole("button", { name: "Confirmar" }).click();
+  await expect(painel(page).getByRole("alert")).toBeVisible();
+  await expect(campo).toBeVisible();
+  await expect(valorDaLinha(page, "Fixo B")).toHaveText("R$ 50,00");
+
+  await campo.fill("55,00");
+  await painel(page).getByRole("button", { name: "Confirmar" }).click();
+  await expect(campo).toHaveCount(0);
+  await expect(painel(page).getByText("confirmado · previa R$ 50,00")).toBeVisible();
+  await expect(valorDaLinha(page, "Fixo B")).toHaveText(/^confirmado\s*R\$ 55,00$/);
+  /* 105 de A, 55 de B e 30 de C. */
+  await expect(total(page, "Saídas fixas em Março de 2026")).toHaveText("R$ 190,00");
+
+  /* Só março mudou: a vigência é a mesma, e abril continua em R$ 50,00 (AC 3). */
+  const versoes = await pool.query(
+    "SELECT valor_previsto_centavos::int FROM recorrencia_versao WHERE recorrencia_id = $1",
+    [ids.b],
+  );
+  expect(versoes.rows).toEqual([{ valor_previsto_centavos: 5000 }]);
+  await abrir(page, "/2026-04/fixos");
+  await expect(valorDaLinha(page, "Fixo B")).toHaveText("R$ 50,00");
+
+  /* D não tem ocorrência em março: não há o que acertar (AC 5). */
+  await abrir(page, `/${MARCO}/fixos`);
+  await botaoDaLinha(page, "Fixo D").click();
+  await expect(tituloDoPainel(page)).toHaveText("Fixo D");
+  await expect(painel(page).getByRole("button", { name: /^Acertar o valor/ })).toHaveCount(0);
+  await expect(painel(page).getByRole("button", { name: "Mudar valor" })).toBeVisible();
 });
 
 test("mudar o valor de B para R$ 60,00 a partir de abril põe a vigência no histórico, e a linha de março segue em R$ 50,00 (FIXCOL-05, ACs 1 e 2)", async ({
@@ -585,7 +803,10 @@ test("com o teclado: `Tab` até o Fixo B, `Enter` leva o foco ao título do pain
   await expect(b).toHaveAttribute("aria-expanded", "false");
   await expect(page).toHaveURL(new RegExp(`/${MARCO}/fixos$`));
 
-  /* O espaço também abre (AC 1, a outra tecla). */
+  /* O espaço também abre (AC 1, a outra tecla). Entre o botão de B e o de A
+     está o selo de A, que vem depois do nome na ordem do teclado (FTM-03). */
+  await page.keyboard.press("Shift+Tab");
+  await expect(seloDaLinha(page, "Fixo A")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(botaoDaLinha(page, "Fixo A")).toBeFocused();
   await page.keyboard.press(" ");
@@ -707,7 +928,15 @@ async function alvosDeToque(page: Page): Promise<void> {
     ...(["Fixo D", "Fixo A", "Fixo B", "Fixo C", "Entrada A"] as const).map(
       (descricao) => [`linha ${descricao}`, botaoDaLinha(page, descricao)] as [string, Locator],
     ),
+    /* D não tem ocorrência em março, e por isso não tem selo. */
+    ...(["Fixo A", "Fixo B", "Fixo C", "Entrada A"] as const).map(
+      (descricao) => [`selo ${descricao}`, seloDaLinha(page, descricao)] as [string, Locator],
+    ),
     ["Fechar", painel(page).getByRole("button", { name: "Fechar", exact: true })],
+    [
+      "Acertar o valor",
+      painel(page).getByRole("button", { name: "Acertar o valor de Março", exact: true }),
+    ],
     ["Mudar valor", painel(page).getByRole("button", { name: "Mudar valor", exact: true })],
     ["Editar", painel(page).getByRole("button", { name: "Editar", exact: true })],
     ["Encerrar", painel(page).getByRole("button", { name: "Encerrar", exact: true })],
@@ -752,16 +981,47 @@ test.describe("em 400 px, com A aberto", () => {
   });
 });
 
-/** Os dez cabeçalhos das duas tabelas existem, e nenhum aparece. */
+/* A largura mais estreita que o app atende: com o selo e com "confirmado",
+   o cartão ainda cabe, e a categoria e o dia não quebram (FTM-03, AC 7). */
+test.describe("em 360 px, com A aberto", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test("não há rolagem lateral, cada fixo vem em duas linhas com o selo na de baixo, e o selo mede 44 × 44 (FTM-03, AC 7)", async ({
+    page,
+  }) => {
+    await abrir(page, `/${MARCO}/fixos`);
+    await botaoDaLinha(page, "Fixo A").click();
+    await expect(tituloDoPainel(page)).toHaveText("Fixo A");
+
+    expect(await transbordoHorizontal(page)).toBe(0);
+    await duasLinhasPorFixo(page);
+    await alvosDeToque(page);
+    /* "confirmado" fica embaixo do valor, e não ao lado: ao lado, alargava a
+       coluna que o valor divide com o selo. */
+    const nota = valorDaLinha(page, "Fixo A").getByText("confirmado", { exact: true });
+    /* O número é o texto solto ao lado da nota, dentro do mesmo `span`. */
+    const fimDoNumero = await nota.evaluate((span) => {
+      const texto = document.createRange();
+      texto.selectNodeContents(span.parentElement?.lastChild as Node);
+      return texto.getBoundingClientRect().bottom;
+    });
+    expect((await caixa(nota)).y).toBeGreaterThanOrEqual(fimDoNumero - 4);
+  });
+});
+
+/** Os doze cabeçalhos das duas tabelas existem, e nenhum aparece. */
 async function cabecalhosEscondidos(page: Page): Promise<void> {
   const cabecalhos = page.locator("thead th");
-  await expect(cabecalhos).toHaveCount(10);
+  await expect(cabecalhos).toHaveCount(12);
   for (const cabecalho of await cabecalhos.all()) {
     await expect(cabecalho).toBeHidden();
   }
 }
 
-/** Em cada linha: descrição e valor na mesma faixa; categoria, dia e meio na faixa de baixo. */
+/**
+ * Em cada linha: descrição e valor na mesma faixa; categoria, dia e meio na
+ * faixa de baixo, e o selo de situação nela, à direita do meio (FTM-03, AC 7).
+ */
 async function duasLinhasPorFixo(page: Page): Promise<void> {
   const linhas = await page.locator("table tbody tr").all();
   expect(linhas).toHaveLength(5);
@@ -772,7 +1032,7 @@ async function duasLinhasPorFixo(page: Page): Promise<void> {
     if (!descricao || !categoria || !dia || !meio || !valor) {
       throw new Error("a linha não tem as cinco células");
     }
-    const nome = await tr.locator("button").innerText();
+    const nome = await tr.locator("button").first().innerText();
     expect(valor.y, `${nome}: valor na faixa da descrição`).toBeLessThan(
       descricao.y + descricao.height,
     );
@@ -790,6 +1050,24 @@ async function duasLinhasPorFixo(page: Page): Promise<void> {
       expect(embaixo.y, `${nome}: ${rotulo} na faixa da categoria`).toBeLessThan(
         categoria.y + categoria.height,
       );
+    }
+    /* A categoria e o dia numa linha só: a pill e "dia N" não quebram, nem na
+       linha do valor confirmado, a mais larga. */
+    expect(categoria.height, `${nome}: categoria numa linha`).toBeLessThanOrEqual(48);
+    expect(dia.height, `${nome}: dia numa linha`).toBeLessThanOrEqual(48);
+    const selo = tr.locator("button[aria-pressed]");
+    if ((await selo.count()) === 1) {
+      const caixaDoSelo = await caixa(selo);
+      expect(caixaDoSelo.y, `${nome}: selo embaixo`).toBeGreaterThanOrEqual(
+        descricao.y + descricao.height - 0.5,
+      );
+      expect(caixaDoSelo.x, `${nome}: selo à direita do meio`).toBeGreaterThanOrEqual(
+        meio.x + meio.width - 0.5,
+      );
+      expect(
+        caixaDoSelo.x + caixaDoSelo.width,
+        `${nome}: selo dentro da linha`,
+      ).toBeLessThanOrEqual(valor.x + valor.width + 0.5);
     }
   }
 }
@@ -814,13 +1092,13 @@ test("em 767 px, com ponteiro fino, o cartão de duas linhas e os alvos de 44 px
 
   await page.setViewportSize({ width: 768, height: 900 });
   const cabecalhos = page.locator("thead th");
-  await expect(cabecalhos).toHaveCount(10);
+  await expect(cabecalhos).toHaveCount(12);
   for (const cabecalho of await cabecalhos.all()) {
     await expect(cabecalho).toBeVisible();
   }
   await expect(
     page.getByRole("region", { name: "Saídas fixas" }).getByRole("columnheader"),
-  ).toHaveText(["Descrição", "Categoria", "Vence", "Meio", "Valor em Março"]);
+  ).toHaveText(["Descrição", "Categoria", "Vence", "Meio", "Valor em Março", "Situação"]);
 });
 
 /*

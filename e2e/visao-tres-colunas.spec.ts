@@ -18,7 +18,7 @@ import {
  * pelo nome da classe. As consultas que situam um elemento ficam presas à
  * região dele (L-018): o importar "no pé do menu" é procurado dentro do menu.
  *
- * Os fixos de março existem só para a lista de Lançamentos ser longa o
+ * Os fixos e os avulsos de março existem só para as listas serem longas o
  * bastante para a barra de filtros compacta aparecer. Nomes genéricos e valores
  * redondos (AD-009).
  */
@@ -73,6 +73,21 @@ test.beforeAll(async () => {
     await pool.query(
       "INSERT INTO recorrencia_versao (recorrencia_id, vigente_desde, valor_previsto_centavos) VALUES ($1, $2, 1000)",
       [rows[0]?.id, `${MARCO}-01`],
+    );
+    /* O fixo é uma linha em Todo mês e um resumo em Lançamentos (FTM-01): a
+       lista comprida de Lançamentos vem de quinze avulsos. */
+    await pool.query(
+      `INSERT INTO movimento (natureza, origem, descricao, competencia, data_evento, valor_centavos,
+         categoria_id, usuario_id, meio_pagamento_id)
+       VALUES ('DESPESA', 'AVULSO', $1, $2, $3, 1000, $4, $5, $6)`,
+      [
+        `Item ${String(n).padStart(2, "0")}`,
+        `${MARCO}-01`,
+        `${MARCO}-10`,
+        base.categoriaId,
+        base.usuarioId,
+        base.contaId,
+      ],
     );
   }
 });
@@ -571,7 +586,7 @@ test("em 1.280 px, a barra de filtros compacta de Lançamentos começa depois do
 }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await abrir(page, `/${MARCO}/lancamentos`);
-  await expect(page.getByRole("row", { name: /Fixo 15/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Item 15/ })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
   const barra = page.getByRole("search", { name: "Busca e filtros ativos" });

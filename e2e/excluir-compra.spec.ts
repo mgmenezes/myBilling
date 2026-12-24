@@ -200,7 +200,7 @@ async function lerSaldos(page: Page): Promise<Saldos> {
 
 let antes: Saldos;
 
-test('em janeiro a parcela tem "⋯" com "Excluir", o "⋯" do fixo não tem e o avulso ainda pede "Confirmar?" (EXC-01, ACs 1 a 4)', async ({
+test('em janeiro a parcela tem "⋯" com "Excluir", o fixo e a entrada fixa não têm linha nem "⋯" e o avulso ainda pede "Confirmar?" (EXC-01, ACs 1, 2 e 4; FTM-01, ACs 1 e 2)', async ({
   page,
 }) => {
   await abrir(page, `/${JANEIRO}/lancamentos`);
@@ -211,13 +211,15 @@ test('em janeiro a parcela tem "⋯" com "Excluir", o "⋯" do fixo não tem e o
   const menu = await menuAberto(page, gatilho(parcela, "Compra A"));
   await expect(menu.getByRole("button", { name: excluirDe("Compra A") })).toBeVisible();
 
-  /* Desde EDL-03 o fixo tem o "⋯", só para editar. */
+  /* Desde FTM-01 o fixo e a entrada fixa não têm linha em Lançamentos: não
+     há "⋯" de onde excluí-los. Cada um aparece na sua linha de resumo. */
+  await page.keyboard.press("Escape");
   for (const fixo of ["Fixo A", "Entrada A"]) {
-    await gatilho(linha(page, fixo), fixo).click();
-    const menuDoFixo = await menuAberto(page, gatilho(linha(page, fixo), fixo));
-    await expect(menuDoFixo.getByRole("button", { name: /^Editar/ })).toBeVisible();
-    await expect(menuDoFixo.getByRole("button", { name: /^Excluir/ })).toHaveCount(0);
+    await expect(linha(page, fixo)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Mais ações para ${fixo}` })).toHaveCount(0);
   }
+  const resumos = page.getByRole("list", { name: "Em Todo mês" }).getByRole("link");
+  await expect(resumos).toHaveText([/^Entradas fixas\s*1 · /, /^Fixos\s*1 · /]);
 
   const avulso = linha(page, "Item A");
   await gatilho(avulso, "Item A").click();
@@ -284,7 +286,10 @@ test("com a 3/4 paga, excluir a partir da 2/4 tira a 2/4 e a 4/4, e a lista de j
   await expect(linha(page, "Compra A")).toHaveCount(0);
 
   await abrir(page, `/${MARCO}/lancamentos`);
-  await expect(linha(page, "Fixo A")).toBeVisible();
+  /* O resumo dos fixos prova que a lista de março carregou. */
+  await expect(
+    page.getByRole("list", { name: "Em Todo mês" }).getByRole("link", { name: /^Fixos / }),
+  ).toBeVisible();
   await expect(linha(page, "Compra A")).toHaveCount(0);
 
   await abrir(page, `/${FEVEREIRO}/lancamentos`);

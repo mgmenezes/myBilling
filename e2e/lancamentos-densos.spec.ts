@@ -13,10 +13,11 @@ import {
  *
  * Março de 2026 já passou, então o que não foi pago aparece como "Vencido":
  * o mês tem, de propósito, uma linha de cada tipo que pode crescer. São elas
- * uma parcela de compra, um fixo com o valor confirmado, um fixo ainda
- * previsto, um avulso pago, um avulso vencido e uma entrada. No bloco do
- * vencido há ainda um avulso de descrição longa, a única linha que pode
- * crescer (edge case "Descrição longa").
+ * uma parcela de compra, um avulso pago, um avulso vencido e uma entrada. No
+ * bloco do vencido há ainda um avulso de descrição longa, a única linha que
+ * pode crescer (edge case "Descrição longa"). Os dois fixos, um confirmado e
+ * um previsto, não têm linha em Lançamentos desde FTM-01: aparecem somados
+ * na linha de resumo "Fixos".
  *
  * Layout se prova no navegador, com a caixa medida e o estilo computado. Toda
  * medida espera a página pronta antes. Nomes genéricos e valores redondos
@@ -204,10 +205,11 @@ for (const largura of [1280, 1536]) {
     await abrir(page, `/${MARCO}/lancamentos`);
     await expect(linha(page, "Compra A")).toContainText("1/3 · faltam 2");
 
-    /* Sete linhas: as seis de descrição curta e a longa. */
+    /* Cinco linhas: as quatro de descrição curta e a longa. Os fixos não têm
+       linha (FTM-01, AC 1). */
     const { curtas, longas } = await alturasDasLinhas(page);
-    /* Entrada A, Fixo A, Fixo B, Compra A, Item A e Item B. */
-    expect(curtas).toHaveLength(6);
+    /* Entrada A, Compra A, Item A e Item B. */
+    expect(curtas).toHaveLength(4);
     for (const { linha: nome, altura } of curtas) {
       expect(altura, nome).toBeLessThanOrEqual(48);
     }
@@ -222,19 +224,18 @@ for (const largura of [1280, 1536]) {
 test.describe("em 1.920 px, com ponteiro fino", () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test("toda linha das tabelas mede até 48 px, inclusive a parcela, o fixo confirmado e o vencido, e só a de descrição longa cresce (DENS-01, AC 1)", async ({
+  test("toda linha das tabelas mede até 48 px, inclusive a parcela e o vencido, e só a de descrição longa cresce (DENS-01, AC 1)", async ({
     page,
   }) => {
     await abrir(page, `/${MARCO}/lancamentos`);
 
     /* As linhas que antes cresciam estão todas na tela. */
     await expect(linha(page, "Compra A")).toContainText("1/3 · faltam 2");
-    await expect(linha(page, "Fixo A")).toContainText("confirmado · previa");
     await expect(linha(page, "Item B")).toContainText("Vencido");
 
     const { curtas, longas } = await alturasDasLinhas(page);
-    /* Entrada A, Fixo A, Fixo B, Compra A, Item A e Item B. */
-    expect(curtas).toHaveLength(6);
+    /* Entrada A, Compra A, Item A e Item B. */
+    expect(curtas).toHaveLength(4);
     for (const { linha: nome, altura } of curtas) {
       expect(altura, nome).toBeLessThanOrEqual(48);
     }
@@ -242,19 +243,6 @@ test.describe("em 1.920 px, com ponteiro fino", () => {
     for (const { linha: nome, altura } of longas) {
       expect(altura, nome).toBeGreaterThan(48);
     }
-  });
-
-  test('o fixo confirmado mostra "confirmado · previa" na mesma linha do valor, à esquerda dele (DENS-01, AC 5)', async ({
-    page,
-  }) => {
-    await abrir(page, `/${MARCO}/lancamentos`);
-
-    const fixo = linha(page, "Fixo A");
-    const valor = await caixa(fixo.getByRole("button", { name: /confirmar o valor de Fixo A/ }));
-    const previsao = await caixa(fixo.getByText("confirmado · previa R$ 100,00"));
-    expect(previsao.x + previsao.width).toBeLessThanOrEqual(valor.x + 1);
-    expect(previsao.y).toBeLessThan(valor.y + valor.height);
-    expect(previsao.y + previsao.height).toBeGreaterThan(valor.y);
   });
 
   test('o selo fica ao lado de "Vencido" e alterna o pagamento com o mesmo nome (DENS-01, ACs 3 e 4)', async ({
@@ -282,83 +270,38 @@ test.describe("em 1.920 px, com ponteiro fino", () => {
   });
 });
 
-/** A caixa do valor de um fixo e a da previsão dele, na linha do fixo. */
-async function valorEPrevisao(
-  page: Page,
-  descricao: string,
-  previsao: string,
-): Promise<{
-  valor: { x: number; y: number; width: number; height: number };
-  previsao: { x: number; y: number; width: number; height: number };
-}> {
-  const fixo = linha(page, descricao);
-  return {
-    valor: await caixa(
-      fixo.getByRole("button", { name: new RegExp(`confirmar o valor de ${descricao}$`) }),
-    ),
-    previsao: await caixa(fixo.getByText(previsao, { exact: true })),
-  };
-}
-
 /*
- * A previsão vai para a linha do valor no mesmo limiar da linha baixa, 1.280
- * px. Abaixo dele, fica embaixo do valor, alinhada à direita com ele, como
- * antes da fatia: na mesma linha, ela alargava a tabela Fixos para fora da
- * coluna em 1.024 px (decisão do dono em 2026-10-31). Os dois lados do limiar,
- * com os dois textos, e a outra ponta da faixa, 768 px, onde o alinhamento à
- * direita começa (L-029, L-050, L-052).
+ * A nota "previsto" e "confirmado · previa" do DENS-01, AC 5 saiu de
+ * Lançamentos junto com a linha do fixo (FTM-01, FTM-04): o valor acertado se
+ * lê no painel do fixo, em Todo mês, e a medida dela está em
+ * `todo-mes-colunas.spec.ts`.
  */
-test('em 768 e 1.279 px, "confirmado · previa" e "previsto" ficam embaixo do valor, alinhados à direita com ele; em 1.280 px, na mesma linha, à esquerda dele (DENS-01, AC 5)', async ({
-  page,
-}) => {
-  const fixos = [
-    { descricao: "Fixo A", texto: "confirmado · previa R$ 100,00" },
-    { descricao: "Fixo B", texto: "previsto" },
-  ];
-
-  await page.setViewportSize({ width: 768, height: 900 });
-  await abrir(page, `/${MARCO}/lancamentos`);
-  for (const largura of [768, 1279]) {
-    await page.setViewportSize({ width: largura, height: 900 });
-    for (const { descricao, texto } of fixos) {
-      const { valor, previsao } = await valorEPrevisao(page, descricao, texto);
-      const onde = `${descricao} em ${largura} px`;
-      expect(previsao.y, onde).toBeGreaterThanOrEqual(valor.y + valor.height);
-      expect(
-        Math.abs(previsao.x + previsao.width - (valor.x + valor.width)),
-        onde,
-      ).toBeLessThanOrEqual(1);
-    }
-  }
-
-  await page.setViewportSize({ width: 1280, height: 900 });
-  for (const { descricao, texto } of fixos) {
-    const { valor, previsao } = await valorEPrevisao(page, descricao, texto);
-    expect(previsao.x + previsao.width, descricao).toBeLessThanOrEqual(valor.x + 1);
-    expect(previsao.y, descricao).toBeLessThan(valor.y + valor.height);
-    expect(previsao.y + previsao.height, descricao).toBeGreaterThan(valor.y);
-  }
-});
 
 /*
- * "confirmado · previa R$ X" é o que mais alarga a coluna do Valor. Com ele na
- * tela, toda tabela cabe na coluna de conteúdo nas larguras de LST-05, AC 3,
- * que esta fatia mantém abaixo de 1.536 px. A tabela de `lista-enxuta.spec.ts`
- * só tem fixos previstos (L-045, L-049).
+ * Toda tabela e as linhas de resumo cabem na coluna de conteúdo nas larguras
+ * de LST-05, AC 3, que a fatia das linhas densas mantém abaixo de 1.536 px.
  */
 for (const largura of [1024, 1280, 1440]) {
-  test(`em ${largura} px, com o fixo confirmado, toda tabela termina dentro da coluna de conteúdo e a página não rola de lado (LST-05, AC 3)`, async ({
+  test(`em ${largura} px, toda tabela e as linhas de resumo terminam dentro da coluna de conteúdo e a página não rola de lado (LST-05, AC 3; FTM-02, AC 1)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await abrir(page, `/${MARCO}/lancamentos`);
-    await expect(linha(page, "Fixo A").getByText("confirmado · previa R$ 100,00")).toBeVisible();
+    /* Fixo A, confirmado em R$ 105,00, e Fixo B, R$ 50,00. */
+    const resumo = page.getByRole("list", { name: "Em Todo mês" }).getByRole("link");
+    await expect(resumo).toHaveText(/^Fixos\s*2 · R\$ 155,00 · 2 a pagar/);
 
     /* Abaixo de 1.536 px, a coluna de conteúdo é a largura do cartão de filtros. */
     const coluna = await caixa(cartao(page));
-    /* Entradas, Fixos, Cartão de Crédito e Gastos do Mês. */
+    /* Medido no texto: o fundo do link passa 8 px de cada lado, de propósito,
+       para o texto alinhar com a coluna quando o ponteiro está em cima. */
+    const caixaDoResumo = await caixa(resumo.getByText("ver em Todo mês"));
+    expect(caixaDoResumo.x + caixaDoResumo.width, "fim do resumo").toBeLessThanOrEqual(
+      coluna.x + coluna.width + 0.5,
+    );
+    /* Entradas avulsas, Cartão de Crédito e Gastos do Mês. */
     const tabelas = page.getByRole("table");
-    await expect(tabelas).toHaveCount(4);
+    await expect(tabelas).toHaveCount(3);
     for (const tabela of await tabelas.all()) {
       const nome = await tabela.locator("caption").textContent();
       const medida = await caixa(tabela);
@@ -377,23 +320,23 @@ for (const largura of [1024, 1280, 1440]) {
 test.describe("o menu da linha, em 1.920 px", () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  /* Desde EDL-03 o fixo também tem o "⋯", só com "Editar". */
-  test('toda linha tem o "⋯", o do fixo sem "Excluir", e nenhuma linha mostra "Excluir" fora dele (DENS-02, ACs 1, 2 e 6; EXC-01, ACs 1 e 3; EDL-03, AC 1)', async ({
+  /* O fixo não tem linha em Lançamentos, e por isso não tem "⋯" (FTM-01). */
+  test('toda linha tem o "⋯", o fixo não tem linha, e nenhuma linha mostra "Excluir" fora do menu (DENS-02, ACs 1, 2 e 6; EXC-01, AC 1; FTM-01, AC 1)', async ({
     page,
   }) => {
     await abrir(page, `/${MARCO}/lancamentos`);
 
-    for (const comMenu of ["Entrada A", "Item A", "Item B", "Compra A", "Fixo A", "Fixo B"]) {
+    for (const comMenu of ["Entrada A", "Item A", "Item B", "Compra A"]) {
       await expect(
         linha(page, comMenu).getByRole("button", { name: `Mais ações para ${comMenu}` }),
       ).toBeVisible();
     }
     await expect(page.getByRole("button", { name: /^Excluir/ })).toHaveCount(0);
 
-    const fixo = linha(page, "Fixo A");
-    await fixo.getByRole("button", { name: "Mais ações para Fixo A" }).click();
-    await expect(fixo.getByRole("button", { name: /^Editar/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Excluir/ })).toHaveCount(0);
+    for (const fixo of ["Fixo A", "Fixo B"]) {
+      await expect(linha(page, fixo)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: `Mais ações para ${fixo}` })).toHaveCount(0);
+    }
   });
 
   /* O lugar que o dono confirmou: ao lado do selo, e não no fim da linha, para
@@ -416,7 +359,7 @@ test.describe("o menu da linha, em 1.920 px", () => {
       ]);
       const situacao = await caixa(item.getByRole("cell").nth(3));
       const selo = await caixa(
-        item.getByRole("button", { name: new RegExp(`^(Pago|Previsto)\\s*, ${avulso}`) }),
+        item.getByRole("button", { name: new RegExp(`^(Pago|Recebido|Previsto)\\s*, ${avulso}`) }),
       );
       const menu = await caixa(item.getByRole("button", { name: `Mais ações para ${avulso}` }));
 
@@ -546,7 +489,7 @@ test.describe("a coluna de filtros, em 1.920 px", () => {
     await abrir(page, `/${MARCO}/lancamentos`);
 
     const coluna = await caixa(cartao(page));
-    const entradas = await caixa(page.getByRole("region", { name: "Entradas" }));
+    const entradas = await caixa(page.getByRole("region", { name: "Entradas avulsas" }));
     expect(coluna.x).toBeGreaterThanOrEqual(entradas.x + entradas.width);
 
     const linhaFina = await cartao(page)
@@ -595,7 +538,7 @@ test.describe("a coluna de filtros, em 1.920 px", () => {
 
     const menu = await caixa(page.getByRole("complementary", { name: "Menu do Jano" }));
     const coluna = await caixa(cartao(page).locator("xpath=.."));
-    const lista = await caixa(page.getByRole("region", { name: "Entradas" }));
+    const lista = await caixa(page.getByRole("region", { name: "Entradas avulsas" }));
     expect(lista.width).toBeLessThanOrEqual(1100);
     const folgaEsquerda = lista.x - (menu.x + menu.width);
     const folgaDireita = coluna.x - (lista.x + lista.width);
@@ -650,7 +593,7 @@ test("em 1.535 px os filtros ficam no topo, acima da lista; em 1.536 px, na colu
 }) => {
   await page.setViewportSize({ width: 1535, height: 900 });
   await abrir(page, `/${MARCO}/lancamentos`);
-  const entradas = page.getByRole("region", { name: "Entradas" });
+  const entradas = page.getByRole("region", { name: "Entradas avulsas" });
 
   const noTopo = await caixa(cartao(page));
   expect(noTopo.y + noTopo.height).toBeLessThanOrEqual((await caixa(entradas)).y);
@@ -662,15 +605,16 @@ test("em 1.535 px os filtros ficam no topo, acima da lista; em 1.536 px, na colu
 });
 
 /**
- * Rola até o meio do bloco "Fixos": o topo da seção passa do alto da tela, e
- * as linhas dele continuam à vista.
+ * Rola até o meio do bloco "Entradas avulsas", o primeiro: o topo da seção
+ * passa do alto da tela, e a linha dele continua à vista. O bloco "Fixos", que
+ * este teste usava, virou linha de resumo (FTM-01, AC 2).
  */
-async function rolarAteOMeioDosFixos(page: Page): Promise<void> {
+async function rolarAteOMeioDasEntradas(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const titulo = document.getElementById("bloco-fixos");
+    const titulo = document.getElementById("bloco-entradas");
     const secao = titulo?.closest("section");
     if (secao === null || secao === undefined) {
-      throw new Error("o bloco Fixos não está na página");
+      throw new Error("o bloco Entradas avulsas não está na página");
     }
     window.scrollTo(0, secao.getBoundingClientRect().top + window.scrollY + 60);
   });
@@ -678,21 +622,21 @@ async function rolarAteOMeioDosFixos(page: Page): Promise<void> {
 }
 
 /* O limiar dos títulos presos (DENS-04), dos dois lados (L-029). */
-test('em 1.536 px o título "Fixos" fica preso no alto ao rolar até o meio do bloco; em 1.535 px, não (DENS-04, AC 1)', async ({
+test('em 1.536 px o título "Entradas avulsas" fica preso no alto ao rolar até o meio do bloco; em 1.535 px, não (DENS-04, AC 1)', async ({
   page,
 }) => {
-  const titulo = page.getByRole("heading", { level: 3, name: "Fixos" });
+  const titulo = page.getByRole("heading", { level: 3, name: "Entradas avulsas" });
 
   await page.setViewportSize({ width: 1536, height: 420 });
   await abrir(page, `/${MARCO}/lancamentos`);
-  await rolarAteOMeioDosFixos(page);
+  await rolarAteOMeioDasEntradas(page);
   expect(Math.abs((await caixa(titulo)).y)).toBeLessThanOrEqual(1);
-  await expect(linha(page, "Fixo B")).toBeInViewport();
+  await expect(linha(page, "Entrada A")).toBeInViewport();
   /* O resumo fica preso junto: inteiro na tela, e não só um pedaço, e na
      faixa do título (L-010). */
   const resumo = page
-    .getByRole("region", { name: "Fixos" })
-    .getByText("2 · R$ 155,00 · 2 a pagar", { exact: true });
+    .getByRole("region", { name: "Entradas avulsas" })
+    .getByText("1 · R$ 1.000,00 · 0 a receber", { exact: true });
   await expect(resumo).toBeInViewport({ ratio: 1 });
   const faixa = await caixa(titulo);
   const caixaDoResumo = await caixa(resumo);
@@ -701,7 +645,7 @@ test('em 1.536 px o título "Fixos" fica preso no alto ao rolar até o meio do b
 
   await page.setViewportSize({ width: 1535, height: 420 });
   await abrir(page, `/${MARCO}/lancamentos`);
-  await rolarAteOMeioDosFixos(page);
+  await rolarAteOMeioDasEntradas(page);
   expect((await caixa(titulo)).y).toBeLessThan(-1);
 });
 
@@ -710,13 +654,13 @@ test("com o título preso, recolher e expandir o bloco continua funcionando (DEN
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await abrir(page, `/${MARCO}/lancamentos`);
-  const alternar = page.getByRole("button", { name: "Fixos" });
+  const alternar = page.getByRole("button", { name: "Gastos do Mês" });
 
   await alternar.click();
   await expect(alternar).toHaveAttribute("aria-expanded", "false");
-  await expect(linha(page, "Fixo A")).toBeHidden();
+  await expect(linha(page, "Item B")).toBeHidden();
 
   await alternar.click();
   await expect(alternar).toHaveAttribute("aria-expanded", "true");
-  await expect(linha(page, "Fixo A")).toBeVisible();
+  await expect(linha(page, "Item B")).toBeVisible();
 });

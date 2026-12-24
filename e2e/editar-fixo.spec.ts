@@ -67,8 +67,8 @@ async function cadastrarFixo(
 /** Abre os meses, para que as ocorrências existam antes da edição. */
 async function abrirMeses(page: Page, competencias: ReadonlyArray<string>): Promise<void> {
   for (const competencia of competencias) {
-    await page.goto(`/${competencia}/lancamentos`);
-    await expect(page.getByRole("region", { name: "Fixos" })).toBeVisible();
+    await page.goto(`/${competencia}/fixos`);
+    await expect(page.getByRole("region", { name: "Saídas fixas" })).toBeVisible();
   }
 }
 
@@ -97,12 +97,22 @@ async function salvar(form: Locator): Promise<void> {
   await expect(form.getByRole("status")).toHaveText("Alterações salvas.");
 }
 
-/** A linha de um gasto fixo na lista de lançamentos de um mês. */
+/**
+ * A linha de um gasto fixo em "Todo mês" de um mês, com o valor e o selo da
+ * ocorrência daquele mês. Desde FTM-01 o fixo não tem linha em Lançamentos.
+ */
 async function linhaNaLista(page: Page, competencia: string, descricao: string): Promise<Locator> {
-  await page.goto(`/${competencia}/lancamentos`);
+  await page.goto(`/${competencia}/fixos`);
+  await expect(page.getByRole("heading", { level: 1, name: "Todo mês" })).toBeVisible();
   return page
-    .getByRole("region", { name: "Fixos" })
-    .getByRole("row", { name: new RegExp(descricao) });
+    .getByRole("region", { name: "Saídas fixas" })
+    .getByRole("row")
+    .filter({ has: page.getByRole("button", { name: new RegExp(`^${descricao}( |$)`) }) });
+}
+
+/** A linha de resumo "Fixos" de Lançamentos (FTM-02). */
+function resumoDosFixos(page: Page): Locator {
+  return page.getByRole("list", { name: "Em Todo mês" }).getByRole("link", { name: /^Fixos / });
 }
 
 test("trocar categoria e descrição em novembro corrige também outubro, que continua pago (EDF-02)", async ({
@@ -146,22 +156,26 @@ test("trocar categoria e descrição em novembro corrige também outubro, que co
 
   for (const competencia of ["2026-10", "2026-11"]) {
     const linha = await linhaNaLista(page, competencia, "Tarifa de energia");
-    /* A categoria da linha é um seletor, que traz todas como opção: o texto da
-       linha contém as duas. O que prova a correção é a opção escolhida. */
-    const escolhida = linha
-      .getByRole("combobox", { name: "Categoria de Tarifa de energia" })
-      .locator("option:checked");
-    await expect(escolhida).toHaveText("Categoria Dois");
-    await expect(escolhida).not.toHaveText("Categoria Um");
+    await expect(linha.getByRole("cell").nth(1)).toHaveText("Categoria Dois");
+
+    /* A linha mostra a categoria do fixo. A da ocorrência do mês se prova em
+       Lançamentos: filtrado pela categoria nova, o resumo "Fixos" conta só a
+       conta renomeada, e pela antiga, só "Internet". */
+    await page.goto(`/${competencia}/lancamentos`);
+    await page.getByRole("button", { name: "Categoria Dois · R$ 100,00" }).click();
+    await expect(page).toHaveURL(/categoriaId=/);
+    await expect(resumoDosFixos(page)).toContainText("1 · R$ 100,00");
+    await page.goto(`/${competencia}/lancamentos`);
+    await page.getByRole("button", { name: "Categoria Um · R$ 80,00" }).click();
+    await expect(page).toHaveURL(/categoriaId=/);
+    await expect(resumoDosFixos(page)).toContainText("1 · R$ 80,00");
   }
   const outubroDepois = await linhaNaLista(page, "2026-10", "Tarifa de energia");
   await expect(outubroDepois.locator("button[aria-pressed]")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(
-    page.getByRole("region", { name: "Fixos" }).getByRole("row", { name: /Conta de luz/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: "Conta de luz" })).toHaveCount(0);
 });
 
 test("mudar o valor a partir de novembro mantém outubro com o valor antigo (EDF-03)", async ({
