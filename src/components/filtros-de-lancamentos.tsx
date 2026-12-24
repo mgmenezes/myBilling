@@ -55,7 +55,7 @@ export function FiltrosDeLancamentos({
   meios,
   usuarios,
   ordem,
-  totalVisivel,
+  totais,
   quantidadeVisivel,
 }: {
   /** O gasto do mês por categoria, em ordem decrescente: os chips. */
@@ -64,7 +64,12 @@ export function FiltrosDeLancamentos({
   readonly usuarios: ReadonlyArray<OpcaoDeCadastro>;
   /** A ordem em uso. Não é filtro: não conta em "com N filtros" (ORD-01). */
   readonly ordem: OrdemDosLancamentos;
-  readonly totalVisivel: string;
+  /**
+   * Um total, chamado "Total", ou um por natureza quando a lista mistura
+   * entradas, gastos e investimentos: eles não se somam (FTM-02, ACs 7 e 8).
+   * Os valores já vêm formatados.
+   */
+  readonly totais: ReadonlyArray<{ readonly rotulo: string; readonly valor: string }>;
   readonly quantidadeVisivel: number;
 }) {
   const { parametros, naUrl, busca, setBusca, navegarCom, limparTudo, navegando } =
@@ -205,10 +210,23 @@ export function FiltrosDeLancamentos({
             {quantidadeVisivel === 1 ? "1 lançamento" : `${quantidadeVisivel} lançamentos`}
             <span className="max-md:sr-only">
               {ativos === 0 ? "" : ` com ${ativos === 1 ? "1 filtro" : `${ativos} filtros`}`}
-              {". Total "}
+              {". "}
             </span>
           </span>
-          <span className="tabular text-ink">{totalVisivel}</span>
+          {/* Com um total só, o celular mostra o número sem a palavra "Total",
+              como antes. Com mais de um, cada um leva o nome, e no celular
+              eles ficam um embaixo do outro, à direita. */}
+          <span className="max-md:flex max-md:flex-col max-md:items-end">
+            {totais.map((total, indice) => (
+              <span key={total.rotulo}>
+                {indice === 0 ? null : <span className="max-md:hidden"> · </span>}
+                <span className={totais.length === 1 ? "max-md:sr-only" : undefined}>
+                  {total.rotulo}{" "}
+                </span>
+                <span className="tabular text-ink">{total.valor}</span>
+              </span>
+            ))}
+          </span>
         </p>
 
         {ativos === 0 ? null : (

@@ -212,7 +212,7 @@ function Pagina() {
           meios={[]}
           usuarios={[]}
           ordem="DATA"
-          totalVisivel="R$ 0,00"
+          totais={[{ rotulo: "Total", valor: "R$ 0,00" }]}
           quantidadeVisivel={0}
         />
       </div>

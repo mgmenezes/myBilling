@@ -8,10 +8,9 @@ import {
   type ItemEditavel,
 } from "./edicao-na-lista";
 import type { LancamentoEmEdicao } from "./form-lancamento-avulso";
-import type { FixoEmEdicao } from "./form-recorrencia";
 import { MenuDaLinha } from "./menu-da-linha";
 
-/** Derivado de EDL-02 (ACs 2, 3, 4, 9 e 10) e EDL-03 (ACs 2 a 4). */
+/** Derivado de EDL-02 (ACs 2, 3, 4, 9 e 10). O fixo se edita em Todo mês (FTM-01). */
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -41,7 +40,6 @@ afterEach(cleanup);
 const CONTA = "11111111-1111-4111-8111-111111111111";
 const PESSOA = "33333333-3333-4333-8333-333333333333";
 const LINHA = "44444444-4444-4444-8444-444444444444";
-const FIXO_ID = "55555555-5555-4555-8555-555555555555";
 
 const LANCAMENTO: LancamentoEmEdicao = {
   lancamentoId: LINHA,
@@ -55,41 +53,21 @@ const LANCAMENTO: LancamentoEmEdicao = {
   categoria: null,
   parcela: null,
 };
-const FIXO: FixoEmEdicao = {
-  recorrenciaId: FIXO_ID,
-  descricao: "Fixo A",
-  natureza: "DESPESA",
-  valorCentavos: 1500,
-  diaVencimento: 10,
-  competenciaInicio: "2026-10",
-  competenciaFim: null,
-  meioPagamentoId: CONTA,
-  categoriaId: null,
-  usuarioId: PESSOA,
-};
-
 const lancamento = (campos: Partial<LancamentoEmEdicao> = {}): ItemEditavel => ({
   tipo: "LANCAMENTO",
   lancamento: { ...LANCAMENTO, ...campos },
 });
-const fixo = (campos: Partial<FixoEmEdicao> = {}): ItemEditavel => ({
-  tipo: "FIXO",
-  fixo: { ...FIXO, ...campos },
-});
-
 function contexto(
   item: ItemEditavel | null,
-  acoes: { editarLancamento?: unknown; editarFixo?: unknown } = {},
+  acoes: { editarLancamento?: unknown } = {},
 ): ContextoDaEdicao {
   return {
-    competencia: "2027-01",
     rotuloDaCompetencia: "Janeiro de 2027",
     itens: item === null ? {} : { [LINHA]: item },
     meios: [{ id: CONTA, nome: "Conta Corrente", geraFatura: false }],
     categorias: [],
     usuarios: [{ id: PESSOA, nome: "Pessoa A" }],
     editarLancamento: vi.fn(),
-    editarFixo: vi.fn(),
     criarCategoria: vi.fn(),
     criarMeioDePagamento: vi.fn(),
     ...acoes,
@@ -104,7 +82,7 @@ function Pagina({
 }: {
   item: ItemEditavel | null;
   bloco?: string;
-  acoes?: { editarLancamento?: unknown; editarFixo?: unknown };
+  acoes?: { editarLancamento?: unknown };
 }) {
   return (
     <EdicaoNaLista contexto={contexto(item, acoes)}>
@@ -142,8 +120,6 @@ describe("abrir a janela (EDL-02, ACs 2 a 4)", () => {
     [lancamento({ natureza: "RECEITA" }), "Editar entrada: Item A"],
     [lancamento({ parcela: { numero: 2, total: 4 } }), "Editar compra: Item A, 4 parcelas"],
     [lancamento({ parcela: { numero: 1, total: 1 } }), "Editar compra: Item A, 1 parcela"],
-    [fixo(), "Editar gasto fixo: Fixo A"],
-    [fixo({ natureza: "RECEITA" }), "Editar entrada fixa: Fixo A"],
   ])("o título diz o que se edita (%#)", async (item, esperado) => {
     render(<Pagina item={item} />);
     await abrir();
@@ -223,36 +199,10 @@ describe("fechar e reabrir (EDL-02, ACs 9 e 10)", () => {
   });
 
   it("se o item sai do mês com a janela aberta, ela continua com o da abertura", async () => {
-    const { rerender } = render(<Pagina item={fixo()} />);
+    const { rerender } = render(<Pagina item={lancamento()} />);
     await abrir();
     rerender(<Pagina item={null} />);
 
-    expect(titulo()).toBe("Editar gasto fixo: Fixo A");
-  });
-});
-
-describe("o fixo (EDL-03, ACs 2 a 4)", () => {
-  it("diz que vale para todos os meses e grava pela action do fixo, com o mês exibido", async () => {
-    const editarFixo = vi.fn(async () => ({ ok: true, data: { mudou: false } }));
-    render(<Pagina item={fixo()} acoes={{ editarFixo }} />);
-    const usuario = await abrir();
-
-    expect(
-      screen.getByText(
-        "As mudanças valem para todos os meses, inclusive os que já passaram. O valor muda a partir do mês que você escolher.",
-      ),
-    ).toBeDefined();
-    expect(screen.queryByLabelText("Vale a partir de")).toBeNull();
-
-    await usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
-
-    expect(editarFixo).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        recorrenciaId: FIXO_ID,
-        valorCentavos: 1500,
-        competenciaExibida: "2027-01",
-      }),
-    );
-    expect(await screen.findByText("Nada mudou: já estava tudo assim.")).toBeDefined();
+    expect(titulo()).toBe("Editar gasto: Item A");
   });
 });

@@ -149,6 +149,10 @@ coluna ainda à vista, sem a barra compacta; em 1.535 px, os filtros estão no t
 
 ### P2: Títulos dos blocos presos ao rolar — DENS-04
 
+> **Substituído, para "Fixos" e "Entradas", por FTM-01** (`fixos-em-todo-mes`, AD-032), em 2026-12-24:
+> o bloco "Fixos" não existe mais em Lançamentos, e o de entradas se chama "Entradas avulsas". A nota
+> "previsto" e "confirmado · previa" do DENS-01 AC 5 também saiu de Lançamentos (FTM-04).
+
 **User Story**: Como quem rola uma lista longa, quero ver em que bloco estou, para não confundir um
 fixo com um gasto do mês.
 

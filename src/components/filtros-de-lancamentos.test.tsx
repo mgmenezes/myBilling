@@ -36,7 +36,10 @@ const MEIOS = [{ id: CONTA, nome: "Conta Corrente" }];
 const USUARIOS = [{ id: PESSOA_A, nome: "Pessoa A" }];
 
 function montar(exibidos?: {
+  /** Um total só, chamado "Total". */
   readonly totalVisivel?: string;
+  /** Mais de um total, cada um com o nome: tem precedência sobre `totalVisivel`. */
+  readonly totais?: ReadonlyArray<{ readonly rotulo: string; readonly valor: string }>;
   readonly quantidadeVisivel?: number;
 }) {
   return render(
@@ -45,7 +48,9 @@ function montar(exibidos?: {
       meios={MEIOS}
       usuarios={USUARIOS}
       ordem="DATA"
-      totalVisivel={exibidos?.totalVisivel ?? "R$ 120,00"}
+      totais={
+        exibidos?.totais ?? [{ rotulo: "Total", valor: exibidos?.totalVisivel ?? "R$ 120,00" }]
+      }
       quantidadeVisivel={exibidos?.quantidadeVisivel ?? 2}
     />,
     { wrapper: NavegacaoDosFiltros },
@@ -253,6 +258,53 @@ describe("o total e a contagem exibidos são os recebidos (REDE-01, AC 6)", () =
     montar({ quantidadeVisivel: 1, totalVisivel: "R$ 10,00" });
 
     expect(screen.getByRole("status").textContent).toBe("1 lançamento. Total R$ 10,00");
+  });
+
+  it("com dois totais, cada um vem com o nome, na ordem recebida, e nenhum número é a soma (FTM-02, AC 7)", () => {
+    montar({
+      quantidadeVisivel: 5,
+      totais: [
+        { rotulo: "Entradas", valor: "R$ 110,00" },
+        { rotulo: "Gastos", valor: "R$ 1,11" },
+      ],
+    });
+
+    const frase = screen.getByRole("status").textContent;
+    expect(frase).toBe("5 lançamentos. Entradas R$ 110,00 · Gastos R$ 1,11");
+    expect(frase).not.toContain("Total");
+    expect(frase).not.toContain("R$ 111,11");
+  });
+
+  it("com três totais, os três aparecem", () => {
+    montar({
+      quantidadeVisivel: 4,
+      totais: [
+        { rotulo: "Entradas", valor: "R$ 10,00" },
+        { rotulo: "Gastos", valor: "R$ 100,00" },
+        { rotulo: "Investimentos", valor: "R$ 1,10" },
+      ],
+    });
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "4 lançamentos. Entradas R$ 10,00 · Gastos R$ 100,00 · Investimentos R$ 1,10",
+    );
+  });
+
+  it('com um total só, a palavra "Total" some no celular e fica para o leitor de tela; com dois, os nomes ficam à vista', () => {
+    const { unmount } = montar({ quantidadeVisivel: 1, totalVisivel: "R$ 10,00" });
+    expect(screen.getByText("Total").className.split(/\s+/)).toContain("max-md:sr-only");
+    unmount();
+
+    montar({
+      quantidadeVisivel: 2,
+      totais: [
+        { rotulo: "Entradas", valor: "R$ 10,00" },
+        { rotulo: "Gastos", valor: "R$ 1,00" },
+      ],
+    });
+    for (const nome of ["Entradas", "Gastos"]) {
+      expect(screen.getByText(nome).className.split(/\s+/)).not.toContain("max-md:sr-only");
+    }
   });
 
   it("não imprime filtro ativo quando a URL não tem nenhum", () => {

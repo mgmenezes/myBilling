@@ -1,23 +1,16 @@
+import { ArrowsClockwiseIcon, CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
 import type { excluirCompraDestaParcela as excluirCompraAction } from "@/app/actions/compras";
 import type {
   cancelarLancamento as cancelarAction,
   editarValor as editarValorAction,
   trocarCategoria as trocarCategoriaAction,
 } from "@/app/actions/lancamentos";
-import type {
-  alternarPagamento as alternarPagamentoAction,
-  confirmarValorDaOcorrencia as confirmarValorAction,
-} from "@/app/actions/pagamentos";
+import type { alternarPagamento as alternarPagamentoAction } from "@/app/actions/pagamentos";
 import { situacaoDe } from "@/application/mes/filtrar-lancamentos";
 import type { LancamentoDoMes } from "@/application/mes/obter-visao-mensal/handler";
-import {
-  type BlocoDoMes,
-  type Cents,
-  type Competencia,
-  resolverValorEfetivo,
-  somar,
-  ZERO_CENTS,
-} from "@/domain";
+import { type ResumoDeFixos, separarTodoMes } from "@/application/mes/separar-todo-mes";
+import { type BlocoDoMes, type Cents, type Competencia, somar, ZERO_CENTS } from "@/domain";
 import type { ChaveDeBloco } from "@/lib/blocos-recolhidos";
 import { formatarBRL, formatarData } from "@/lib/formatar";
 import { BlocoRecolhivel } from "./bloco-recolhivel";
@@ -30,24 +23,31 @@ import { MenuDaLinha } from "./menu-da-linha";
 import { SeletorDeCategoria, type SeletorDeCategoriaProps } from "./seletor-de-categoria";
 import { restoDaParcela } from "./texto-da-parcela";
 import { Chip } from "./ui";
-import { ValorConfirmavel } from "./valor-confirmavel";
-import { corDaNatureza, ValorDaNatureza } from "./valor-da-natureza";
+import { corDaNatureza } from "./valor-da-natureza";
 import { ValorEditavel } from "./valor-editavel";
 
 /**
- * Os lançamentos do mês, segmentados em quatro blocos: Entradas, Fixos, Cartão
- * de Crédito e Gastos do Mês (UI-01 AC 5, ENTR-02). Sem filtro os quatro
- * aparecem, mesmo vazios, porque é assim que a aba do mês se parece e é o que
- * permite ler a ausência de um bloco como ausência, não como esquecimento. Com
- * busca ou filtro, só os que têm resultado: quem procura quer o que achou
- * (CEL-04).
+ * Os lançamentos do mês que não se repetem: Entradas avulsas, Cartão de
+ * Crédito e Gastos do Mês, e acima deles o resumo do que mora em Todo mês
+ * (FTM-01, FTM-02).
  *
- * **Entradas vem primeiro, e passou a aparecer sempre.** Antes ela só existia
- * quando tinha conteúdo, enquanto os três blocos de despesa apareciam vazios —
- * então o dinheiro que entra era o único que sumia da tela quando faltava, e
- * num mês sem receita nem o convite para cadastrar aparecia. O nome perdeu "e
- * investimentos" porque investimento não tem porta de entrada em formulário
- * nenhum do app.
+ * **O que é de Todo mês não tem linha aqui.** A ocorrência de fixo e a de
+ * entrada fixa apareciam nos blocos "Fixos" e "Entradas", repetindo linha por
+ * linha a tela de Todo mês. Agora cada grupo é uma linha de resumo, com
+ * quantas são, quanto somam e quantas faltam, que leva para lá: é em Todo mês
+ * que se paga, se acerta o valor e se edita o fixo. O resumo é contado sobre a
+ * lista recebida, com os filtros já aplicados, e some quando nada do grupo
+ * corresponde. Assim as linhas mais os resumos somam o número que a pessoa
+ * clicou na Visão geral.
+ *
+ * **Sem filtro, Cartão de Crédito e Gastos do Mês aparecem mesmo vazios**: é o
+ * que permite ler a ausência como ausência, não como esquecimento. Com busca
+ * ou filtro, só os que têm resultado: quem procura quer o que achou (CEL-04).
+ *
+ * **"Entradas avulsas" só aparece quando existe alguma.** O salário não está
+ * mais neste bloco, e um bloco de entradas vazio em todo mês diria que falta
+ * dinheiro entrando. O convite para lançar uma entrada continua no botão
+ * "+ Novo lançamento".
  *
  * **A tabela não decide o bloco.** Ela lê `item.bloco`, carimbado por
  * `obterVisaoMensal` com a mesma função que o painel usa para somar. Ela nunca
@@ -114,16 +114,13 @@ interface BlocoDeDespesa {
 }
 
 /**
- * A ordem da planilha, com Entradas antes de tudo: dinheiro entra antes de
+ * A ordem da planilha, com as entradas antes de tudo: dinheiro entra antes de
  * sair, e é o primeiro número que a pessoa procura ao abrir o mês.
  *
- * "Fixos" continua sendo o nome do bloco de despesa recorrente, ainda que a
- * área que o administra tenha passado a se chamar "Todo mês". Os dois já eram
- * coisas diferentes: aquela área administra também a receita recorrente, cuja
- * ocorrência aparece em Entradas e nunca aqui.
+ * O bloco "FIXOS" continua existindo para a Visão geral, que soma por ele; a
+ * lista é que não o desenha mais (FTM-01, AC 2).
  */
 const BLOCOS_DE_DESPESA: ReadonlyArray<BlocoDeDespesa> = [
-  { id: "fixos", titulo: "Fixos", bloco: "FIXOS" },
   { id: "cartao", titulo: "Cartão de Crédito", bloco: "CARTAO" },
   { id: "avulsos", titulo: "Gastos do Mês", bloco: "AVULSOS" },
 ];
@@ -145,9 +142,9 @@ export function TabelaLancamentos({
   lancamentos,
   categorias,
   cartoes,
+  competencia,
   competenciaCorrente,
   alternarPagamento,
-  confirmarValor,
   editarValor,
   excluir,
   excluirCompra,
@@ -156,6 +153,10 @@ export function TabelaLancamentos({
   recolhidos = [],
   comFiltro = false,
 }: {
+  /**
+   * O que a tela mostra, com os filtros já aplicados, **inclusive as
+   * ocorrências de Todo mês**: é delas que saem as linhas de resumo.
+   */
   readonly lancamentos: ReadonlyArray<LancamentoDoMes>;
   /**
    * Id para nome, **inclusive das arquivadas**. O lançamento só carrega o id; o
@@ -170,6 +171,8 @@ export function TabelaLancamentos({
   readonly cartoes: ReadonlyMap<string, string>;
   /** As ativas, na ordem dos formulários: são as opções do seletor. */
   readonly opcoesDeCategoria: SeletorDeCategoriaProps["categorias"];
+  /** O mês aberto: é para o Todo mês dele que as linhas de resumo levam. */
+  readonly competencia: Competencia;
   /**
    * O mês de hoje, e não o mês aberto. É o argumento que decide se um não pago
    * está vencido, e é obrigatório de propósito: um padrão silencioso aqui
@@ -178,12 +181,11 @@ export function TabelaLancamentos({
   readonly competenciaCorrente: Competencia;
   /** A action chega por prop: a tabela não conhece infraestrutura nenhuma. */
   readonly alternarPagamento: typeof alternarPagamentoAction;
-  readonly confirmarValor: typeof confirmarValorAction;
   /** A correção do valor de avulso e parcela, na própria linha (EDV-02). */
   readonly editarValor: typeof editarValorAction;
   /** O "Excluir" de dois toques do avulso. */
   readonly excluir: typeof cancelarAction;
-  /** O "Excluir" da parcela, desta em diante (EXC-01). A ocorrência de fixo não tem nenhum. */
+  /** O "Excluir" da parcela, desta em diante (EXC-01). */
   readonly excluirCompra: typeof excluirCompraAction;
   readonly trocarCategoria: typeof trocarCategoriaAction;
   /** Os blocos que o cookie diz estarem recolhidos. Sem cookie, nenhum. */
@@ -203,8 +205,9 @@ export function TabelaLancamentos({
     );
   }
 
-  const despesas = lancamentos.filter((item) => item.lancamento.natureza === "DESPESA");
-  const entradas = lancamentos.filter((item) => item.lancamento.natureza !== "DESPESA");
+  const { linhas, entradasFixas, saidasFixas } = separarTodoMes(lancamentos);
+  const despesas = linhas.filter((item) => item.lancamento.natureza === "DESPESA");
+  const entradas = linhas.filter((item) => item.lancamento.natureza !== "DESPESA");
   const blocosDeDespesa = BLOCOS_DE_DESPESA.map((bloco) => ({
     ...bloco,
     itens: despesas.filter((item) => item.bloco === bloco.bloco),
@@ -212,17 +215,39 @@ export function TabelaLancamentos({
 
   return (
     <div className="flex flex-col gap-7 max-md:gap-4">
-      {comFiltro && entradas.length === 0 ? null : (
+      {entradasFixas === null && saidasFixas === null ? null : (
+        /* No celular, mais perto do primeiro bloco: com a linha de resumo, o
+           primeiro lançamento ainda cabe na primeira tela (CEL-02, AC 11). */
+        <ul aria-label="Em Todo mês" className="flex flex-col max-md:-mb-2">
+          {entradasFixas === null ? null : (
+            <ResumoDeTodoMes
+              titulo="Entradas fixas"
+              resumo={entradasFixas}
+              emAberto="a receber"
+              href={`/${competencia}/fixos#secao-entradas`}
+            />
+          )}
+          {saidasFixas === null ? null : (
+            <ResumoDeTodoMes
+              titulo="Fixos"
+              resumo={saidasFixas}
+              emAberto="a pagar"
+              href={`/${competencia}/fixos#secao-saidas`}
+            />
+          )}
+        </ul>
+      )}
+      {entradas.length === 0 ? null : (
         <BlocoDeLancamentos
           id="entradas"
           chave="ENTRADAS"
           recolhido={recolhidos.includes("ENTRADAS")}
-          titulo="Entradas"
+          titulo="Entradas avulsas"
+          emAberto="a receber"
           categorias={categorias}
           cartoes={cartoes}
           competenciaCorrente={competenciaCorrente}
           alternarPagamento={alternarPagamento}
-          confirmarValor={confirmarValor}
           editarValor={editarValor}
           excluir={excluir}
           excluirCompra={excluirCompra}
@@ -238,11 +263,11 @@ export function TabelaLancamentos({
           chave={bloco.bloco}
           recolhido={recolhidos.includes(bloco.bloco)}
           titulo={bloco.titulo}
+          emAberto="a pagar"
           categorias={categorias}
           cartoes={cartoes}
           competenciaCorrente={competenciaCorrente}
           alternarPagamento={alternarPagamento}
-          confirmarValor={confirmarValor}
           editarValor={editarValor}
           excluir={excluir}
           excluirCompra={excluirCompra}
@@ -255,6 +280,9 @@ export function TabelaLancamentos({
   );
 }
 
+/** O que falta num grupo: a entrada se recebe, o gasto se paga (FTM-01, AC 6). */
+type EmAberto = "a pagar" | "a receber";
+
 /**
  * "12 · R$ 1.200,00 · 8 a pagar". Vencido é não pago lido pelo calendário,
  * e conta como a pagar.
@@ -262,13 +290,68 @@ export function TabelaLancamentos({
 function resumoDoBloco(
   itens: ReadonlyArray<LancamentoDoMes>,
   competenciaCorrente: Competencia,
+  emAberto: EmAberto,
 ): string {
   const total = itens.reduce<Cents>(
     (acumulado, item) => somar(acumulado, item.lancamento.valor),
     ZERO_CENTS,
   );
-  const aPagar = itens.filter((item) => situacaoDe(item, competenciaCorrente) !== "PAGO").length;
-  return `${itens.length} · ${formatarBRL(total)} · ${aPagar} a pagar`;
+  const quantos = itens.filter((item) => situacaoDe(item, competenciaCorrente) !== "PAGO").length;
+  return `${itens.length} · ${formatarBRL(total)} · ${quantos} ${emAberto}`;
+}
+
+/**
+ * Um grupo de Todo mês, numa linha que leva para lá (FTM-02).
+ *
+ * É um link, e não um bloco que abre: as linhas dele não estão nesta página.
+ * O título fica alinhado com o dos blocos de baixo, e o ícone no lugar da seta
+ * deles é o de "Todo mês" no menu. No celular o resumo vai para a linha de
+ * baixo, como o dos blocos, e o destino continua escrito à direita do título.
+ */
+function ResumoDeTodoMes({
+  titulo,
+  resumo,
+  emAberto,
+  href,
+}: {
+  readonly titulo: string;
+  readonly resumo: ResumoDeFixos;
+  readonly emAberto: EmAberto;
+  /** Todo mês do mês aberto, na seção do grupo. */
+  readonly href: string;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="group -mx-2 grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 rounded-lg px-2 py-1 transition-colors max-md:py-0 duration-200 hover:bg-surface-strong md:grid-cols-[auto_auto_minmax(0,1fr)_auto] md:gap-x-3"
+      >
+        <ArrowsClockwiseIcon
+          size={16}
+          weight="bold"
+          aria-hidden="true"
+          className="text-ink-muted md:-mr-1.5"
+        />
+        <span className="text-[17px] font-medium tracking-[-0.01em] max-md:leading-6">
+          {titulo}
+        </span>
+        {/* Os espaços são texto: sem eles o leitor de tela lê "Fixos3". A
+            grade não os desenha. */}{" "}
+        <span className="text-[14px] text-ink-muted max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:leading-5">
+          {resumo.quantidade} · {formatarBRL(resumo.total)} · {resumo.emAberto} {emAberto}
+        </span>{" "}
+        <span className="inline-flex items-center gap-1 justify-self-end text-[14px] text-primary-texto max-md:col-start-3 max-md:row-start-1">
+          ver em Todo mês
+          <CaretRightIcon
+            size={14}
+            weight="bold"
+            aria-hidden="true"
+            className="transition-transform duration-200 group-hover:translate-x-0.5"
+          />
+        </span>
+      </Link>
+    </li>
+  );
 }
 
 function BlocoDeLancamentos({
@@ -276,12 +359,12 @@ function BlocoDeLancamentos({
   chave,
   recolhido,
   titulo,
+  emAberto,
   itens,
   categorias,
   cartoes,
   competenciaCorrente,
   alternarPagamento,
-  confirmarValor,
   editarValor,
   excluir,
   excluirCompra,
@@ -293,12 +376,12 @@ function BlocoDeLancamentos({
   readonly chave: ChaveDeBloco;
   readonly recolhido: boolean;
   readonly titulo: string;
+  readonly emAberto: EmAberto;
   readonly itens: ReadonlyArray<LancamentoDoMes>;
   readonly categorias: ReadonlyMap<string, string>;
   readonly cartoes: ReadonlyMap<string, string>;
   readonly competenciaCorrente: Competencia;
   readonly alternarPagamento: typeof alternarPagamentoAction;
-  readonly confirmarValor: typeof confirmarValorAction;
   /** A correção do valor de avulso e parcela, na própria linha (EDV-02). */
   readonly editarValor: typeof editarValorAction;
   readonly excluir: typeof cancelarAction;
@@ -313,7 +396,7 @@ function BlocoDeLancamentos({
       id={id}
       chave={chave}
       titulo={titulo}
-      resumo={resumoDoBloco(itens, competenciaCorrente)}
+      resumo={resumoDoBloco(itens, competenciaCorrente, emAberto)}
       recolhidoNoInicio={recolhido}
     >
       {itens.length === 0 ? (
@@ -448,23 +531,22 @@ function BlocoDeLancamentos({
                         lancamentoId={lancamento.id}
                         descricao={lancamento.descricao}
                         pago={lancamento.pagoEm !== null}
+                        rotuloDoPago={lancamento.natureza === "RECEITA" ? "Recebido" : "Pago"}
                         alternar={alternarPagamento}
                       />
                       {situacaoDe(item, competenciaCorrente) === "VENCIDO" ? (
                         <Chip tom="negativo">Vencido</Chip>
                       ) : null}
-                      {/* "Editar" em toda linha (EDL-02, EDL-03). O avulso exclui em
-                        dois toques; a parcela avisa o que sai dos meses seguintes
-                        antes (EXC-01, EXC-02). A ocorrência de fixo renasce na
-                        materialização seguinte e não exclui: ela se encerra em
-                        Todo mês. */}
+                      {/* "Editar" em toda linha (EDL-02). O avulso exclui em dois
+                        toques; a parcela avisa o que sai dos meses seguintes
+                        antes (EXC-01, EXC-02). */}
                       <MenuDaLinha lancamentoId={lancamento.id} descricao={lancamento.descricao}>
                         <span className="flex flex-col items-start gap-1">
                           <BotaoEditar
                             lancamentoId={lancamento.id}
                             descricao={lancamento.descricao}
                           />
-                          {lancamento.origem === "RECORRENCIA" ? null : parcela === null ? (
+                          {parcela === null ? (
                             <BotaoExcluir
                               lancamentoId={lancamento.id}
                               descricao={lancamento.descricao}
@@ -485,50 +567,16 @@ function BlocoDeLancamentos({
                   <td
                     className={`${CELULA} tabular text-right whitespace-nowrap max-md:order-2 max-md:has-[input]:my-1.5 max-md:has-[input]:basis-full max-md:has-[input]:text-left ${corDaNatureza(lancamento.natureza)}`}
                   >
-                    {/*
-                    Ocorrência de gasto fixo tem valor confirmável; o de parcela
-                    e o de avulso se corrigem (EDV-02). `resolverValorEfetivo` ganha aqui o chamador que
-                    faltava desde a fase 3 do MVP — este é o caminho de leitura,
-                    que é onde ela pertence: decidir o que exibir e dizer se
-                    houve sobrescrita. A adaptação `valor !== previsto` existe
-                    porque a materialização grava os dois iguais; é o mesmo
-                    critério que `ocorrenciaProtegida` usa.
-                  */}
-                    {lancamento.origem === "RECORRENCIA" && lancamento.valorPrevisto !== null ? (
-                      <ValorConfirmavel
-                        /* O sinal vem junto, e não some por a célula ter virado
-                         controle: sem ele a linha de fixo seria a única da
-                         tabela a depender só da cor para dizer o que é. */
-                        sinal={lancamento.natureza === "RECEITA" ? "+" : "−"}
-                        lancamentoId={lancamento.id}
-                        descricao={lancamento.descricao}
-                        valorFormatado={formatarBRL(
-                          resolverValorEfetivo(
-                            lancamento.valorPrevisto,
-                            lancamento.valor === lancamento.valorPrevisto ? null : lancamento.valor,
-                          ).valorEfetivo,
-                        )}
-                        previstoFormatado={formatarBRL(lancamento.valorPrevisto)}
-                        confirmado={
-                          resolverValorEfetivo(
-                            lancamento.valorPrevisto,
-                            lancamento.valor === lancamento.valorPrevisto ? null : lancamento.valor,
-                          ).sobrescritaManualmente
-                        }
-                        confirmar={confirmarValor}
-                      />
-                    ) : lancamento.origem === "RECORRENCIA" ? (
-                      <ValorDaNatureza natureza={lancamento.natureza} valor={lancamento.valor} />
-                    ) : (
-                      <ValorEditavel
-                        lancamentoId={lancamento.id}
-                        descricao={lancamento.descricao}
-                        natureza={lancamento.natureza}
-                        valor={lancamento.valor}
-                        parcela={parcela}
-                        editar={editarValor}
-                      />
-                    )}
+                    {/* O valor de parcela e o de avulso se corrigem na linha
+                        (EDV-02). O do fixo se acerta em Todo mês (FTM-04). */}
+                    <ValorEditavel
+                      lancamentoId={lancamento.id}
+                      descricao={lancamento.descricao}
+                      natureza={lancamento.natureza}
+                      valor={lancamento.valor}
+                      parcela={parcela}
+                      editar={editarValor}
+                    />
                   </td>
                 </tr>
               );

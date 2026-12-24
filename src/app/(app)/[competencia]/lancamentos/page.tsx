@@ -9,8 +9,7 @@ import {
   trocarCategoria,
 } from "@/app/actions/lancamentos";
 import { criarMeioDePagamento } from "@/app/actions/meios-de-pagamento";
-import { alternarPagamento, confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
-import { editarRecorrencia } from "@/app/actions/recorrencias";
+import { alternarPagamento } from "@/app/actions/pagamentos";
 import {
   contarFiltrosAtivos,
   type FiltroDeLancamentos,
@@ -21,6 +20,7 @@ import { filtrosAtivos } from "@/application/mes/filtros-ativos";
 import { nomesDosCartoes, nomesDosMeios } from "@/application/mes/nomes-dos-cartoes";
 import { obterVisaoMensal } from "@/application/mes/obter-visao-mensal/handler";
 import { ordenarLancamentos } from "@/application/mes/ordenar-lancamentos";
+import { totaisDoTopo } from "@/application/mes/separar-todo-mes";
 import { totaisPorCategoria } from "@/application/mes/totais-por-categoria";
 import {
   MESES_DE_PROJECAO,
@@ -33,15 +33,7 @@ import { FiltrosDeLancamentos } from "@/components/filtros-de-lancamentos";
 import { NavegacaoDosFiltros } from "@/components/filtros-na-url";
 import { itensEditaveis } from "@/components/itens-editaveis";
 import { TabelaLancamentos } from "@/components/tabela-lancamentos";
-import {
-  type Cents,
-  corDaCategoria,
-  criarCompetencia,
-  dataPadraoDoLancamento,
-  type Natureza,
-  somar,
-  ZERO_CENTS,
-} from "@/domain";
+import { corDaCategoria, criarCompetencia, dataPadraoDoLancamento, type Natureza } from "@/domain";
 import { criarRepositorios } from "@/infrastructure/container";
 import { db } from "@/infrastructure/db/client";
 import { RecorrenciaRepositoryDrizzle } from "@/infrastructure/db/repositories/recorrencia.repository";
@@ -58,6 +50,12 @@ import { CadastroDeLancamento } from "../cadastro-de-lancamento";
  * O filtro vem da URL e é aplicado no servidor pela **mesma** função que o
  * indicador do painel usa para montar o link. É isso que garante que a soma
  * dos lançamentos listados bata com o número que foi clicado lá.
+ *
+ * **O que é de Todo mês entra na conta, e não nas linhas** (FTM-01, FTM-02).
+ * A tabela recebe a lista filtrada inteira, com as ocorrências de fixo e de
+ * entrada fixa, e as mostra em duas linhas de resumo que levam a Todo mês. A
+ * contagem e os totais do topo também são da lista inteira: tirar as
+ * ocorrências antes de contar faria o topo discordar do indicador clicado.
  *
  * O cadastro mora aqui num diálogo, e também aberto na coluna de ação da
  * Visão geral (TRES-03): o dono quer lançar sem sair dela. Os dois lugares
@@ -143,20 +141,21 @@ export default async function PaginaDeLancamentos({
     resultado.value,
     MESES_DE_PROJECAO,
   );
-  const [visao, meios, categorias, todasAsCategorias, usuarios, fixos] = await Promise.all([
+  const [visao, meios, categorias, todasAsCategorias, usuarios] = await Promise.all([
     obterVisaoMensal(repositorios, resultado.value),
     repositorios.cadastros.listarMeiosDePagamentoDisponiveis(),
     repositorios.cadastros.listarCategoriasDisponiveis(),
     repositorios.cadastros.listarTodasAsCategorias(),
     repositorios.cadastros.listarUsuarios(),
-    recorrencias.listarComVersoes(),
   ]);
 
   const visiveis = filtrarLancamentos(visao.lancamentos, filtro, corrente.value);
-  const total = visiveis.reduce<Cents>(
-    (acumulado, item) => somar(acumulado, item.lancamento.valor),
-    ZERO_CENTS,
-  );
+  /* Entrada, gasto e investimento não se somam: com mais de uma natureza na
+     lista, um total para cada (FTM-02, AC 7). */
+  const totais = totaisDoTopo(visiveis).map(({ rotulo, valor }) => ({
+    rotulo,
+    valor: formatarBRL(valor),
+  }));
   const temFiltro = contarFiltrosAtivos(filtro) > 0;
   const nomePorCartao = await nomesDosCartoes(repositorios.cadastros, visao.lancamentos, meios);
   /* O lançamento carrega só o id da categoria; o nome vive no cadastro, e é
@@ -165,8 +164,9 @@ export default async function PaginaDeLancamentos({
      seletor, que só oferece as ativas (TRC-02, AC 3). */
   const nomePorCategoria = new Map(todasAsCategorias.map((c) => [c.id, c.nome]));
   /* Do mês inteiro, e não do que sobrou do filtro: renomear um item durante uma
-     busca pode tirá-lo da lista com a janela dele ainda aberta. */
-  const editaveis = itensEditaveis(visao.lancamentos, resultado.value, fixos, {
+     busca pode tirá-lo da lista com a janela dele ainda aberta. A ocorrência
+     de fixo fica de fora: ela não tem linha aqui (FTM-01). */
+  const editaveis = itensEditaveis(visao.lancamentos, {
     meios: await nomesDosMeios(
       repositorios.cadastros,
       visao.lancamentos.filter((item) => item.lancamento.origem !== "RECORRENCIA"),
@@ -263,7 +263,7 @@ export default async function PaginaDeLancamentos({
               meios={meios.map((m) => ({ id: m.id, nome: m.nome }))}
               usuarios={usuarios.map((u) => ({ id: u.id, nome: u.nome }))}
               ordem={ordem}
-              totalVisivel={formatarBRL(total)}
+              totais={totais}
               quantidadeVisivel={visiveis.length}
             />
           </div>
@@ -279,7 +279,6 @@ export default async function PaginaDeLancamentos({
       <div className="min-w-0 2xl:col-start-1 2xl:row-start-2 2xl:mx-auto 2xl:w-full 2xl:max-w-[1100px] 2xl:px-6 2xl:pb-10">
         <EdicaoNaLista
           contexto={{
-            competencia: resultado.value,
             rotuloDaCompetencia: formatarCompetencia(resultado.value),
             itens: editaveis,
             meios: meios.map((m) => ({
@@ -290,7 +289,6 @@ export default async function PaginaDeLancamentos({
             categorias: categorias.map((c) => ({ id: c.id, nome: c.nome })),
             usuarios: opcoesDeUsuario,
             editarLancamento,
-            editarFixo: editarRecorrencia,
             criarCategoria,
             criarMeioDePagamento,
           }}
@@ -306,9 +304,9 @@ export default async function PaginaDeLancamentos({
               cartoes={nomePorCartao}
               categorias={nomePorCategoria}
               opcoesDeCategoria={opcoesDeCategoria}
+              competencia={resultado.value}
               competenciaCorrente={corrente.value}
               alternarPagamento={alternarPagamento}
-              confirmarValor={confirmarValorDaOcorrencia}
               editarValor={editarValor}
               excluir={cancelarLancamento}
               excluirCompra={excluirCompraDestaParcela}

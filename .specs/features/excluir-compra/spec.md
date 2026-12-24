@@ -61,6 +61,9 @@ o "⋯" some na parcela.
 
 ### P1: "⋯" com "Excluir" na parcela ⭐ MVP — EXC-01
 
+> **AC 3 substituído, na parte do fixo, por FTM-01** (`fixos-em-todo-mes`, AD-032), em 2026-12-24: a
+> ocorrência de fixo não tem mais linha em Lançamentos, então não há "⋯" para ela.
+
 **User Story**: Como quem cadastrou uma compra que não vale mais, quero achar "Excluir" na linha
 da parcela, no mesmo lugar do avulso, para não procurar um caminho que não existe.
 

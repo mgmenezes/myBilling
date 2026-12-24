@@ -1,6 +1,6 @@
 import { cleanup, render as renderizar, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { excluirCompraDestaParcela } from "@/app/actions/compras";
@@ -49,7 +49,7 @@ function render(ui: ReactElement, edicao: ContextoDaEdicao = SEM_EDICAO) {
 /** As linhas destes ids oferecem "Editar"; o que ele abre é prova de outro arquivo. */
 function comEditar(...ids: ReadonlyArray<string>): ContextoDaEdicao {
   return {
-    itens: Object.fromEntries(ids.map((id) => [id, { tipo: "FIXO" }])),
+    itens: Object.fromEntries(ids.map((id) => [id, { tipo: "LANCAMENTO" }])),
   } as unknown as ContextoDaEdicao;
 }
 
@@ -93,11 +93,6 @@ const MARCO = "2026-03" as Competencia;
 const alternarOk = vi.fn(async (lancamentoId: string, pago: boolean) => ({
   ok: true as const,
   data: { lancamentoId, pagoEm: pago ? "2026-03-15" : null },
-}));
-
-const confirmarOk = vi.fn(async (_id: string, valorCentavos: number) => ({
-  ok: true as const,
-  data: { valorCentavos },
 }));
 
 const editarOk = vi.fn(async (payload: unknown) => ({
@@ -177,211 +172,131 @@ function item(
   };
 }
 
-describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
-  it("exibe Entradas, Fixos, Cartão de Crédito e Gastos do Mês separadamente", () => {
-    render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
-        lancamentos={[
-          item({ id: "1", origem: "RECORRENCIA", descricao: "Conta fixa A" }),
-          item(
-            {
-              id: "2",
-              origem: "PARCELA",
-              descricao: "Compra parcelada A",
-              compraId: "c1",
-              numeroParcela: 1,
-              recorrenciaId: null,
-            },
-            { numero: 1, total: 3, restantes: 2 },
-          ),
-          item({ id: "3", origem: "AVULSO", descricao: "Lançamento avulso A" }),
-        ]}
-      />,
-    );
+/** A tabela com o que nenhum destes testes precisa escolher. */
+function Tabela(
+  props: Pick<ComponentProps<typeof TabelaLancamentos>, "lancamentos"> &
+    Partial<ComponentProps<typeof TabelaLancamentos>>,
+) {
+  return (
+    <TabelaLancamentos
+      competencia={MARCO}
+      competenciaCorrente={MARCO}
+      categorias={CATEGORIAS}
+      cartoes={CARTOES}
+      alternarPagamento={alternarOk}
+      editarValor={editarOk}
+      excluir={excluirOk}
+      excluirCompra={excluirCompraOk}
+      opcoesDeCategoria={OPCOES}
+      trocarCategoria={trocarOk}
+      {...props}
+    />
+  );
+}
 
-    expect(screen.getByRole("heading", { name: "Entradas" })).toBeDefined();
-    expect(screen.getByRole("heading", { name: "Fixos" })).toBeDefined();
-    expect(screen.getByRole("heading", { name: "Cartão de Crédito" })).toBeDefined();
-    expect(screen.getByRole("heading", { name: "Gastos do Mês" })).toBeDefined();
+/** Os títulos dos blocos, na ordem da tela. As linhas de resumo não são blocos. */
+function titulosDosBlocos(): ReadonlyArray<string | null> {
+  return screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+}
+
+/** A linha de resumo de um grupo de Todo mês: um link, e não um bloco. */
+function resumoDe(titulo: "Fixos" | "Entradas fixas"): HTMLAnchorElement {
+  return screen.getByRole<HTMLAnchorElement>("link", { name: new RegExp(`^${titulo} `) });
+}
+
+const FIXO = item({ id: "f", origem: "RECORRENCIA", descricao: "Conta fixa A" });
+const ENTRADA_FIXA = item({
+  id: "s",
+  origem: "RECORRENCIA",
+  natureza: "RECEITA",
+  descricao: "Entrada fixa A",
+});
+const PARCELA = item(
+  { id: "p", origem: "PARCELA", descricao: "Compra parcelada A", compraId: "c1", numeroParcela: 1 },
+  { numero: 1, total: 3, restantes: 2 },
+);
+const AVULSO = item({ id: "a", origem: "AVULSO", descricao: "Lançamento avulso A" });
+const ENTRADA_AVULSA = item({ id: "x", natureza: "RECEITA", descricao: "Entrada avulsa A" });
+const MES_INTEIRO = [FIXO, ENTRADA_FIXA, PARCELA, AVULSO, ENTRADA_AVULSA];
+
+describe("o que a lista mostra linha por linha (FTM-01)", () => {
+  it("a ocorrência de fixo e a de entrada fixa não têm linha; a parcela, o avulso e a entrada avulsa têm (AC 1)", () => {
+    render(<Tabela lancamentos={MES_INTEIRO} />);
+
+    expect(screen.queryByText("Conta fixa A")).toBeNull();
+    expect(screen.queryByText("Entrada fixa A")).toBeNull();
+    /* Três linhas de lançamento, e uma de cabeçalho em cada um dos três blocos. */
+    expect(screen.getAllByRole("row")).toHaveLength(6);
+    for (const descricao of ["Compra parcelada A", "Lançamento avulso A", "Entrada avulsa A"]) {
+      expect(screen.getByText(descricao).closest("tr")).not.toBeNull();
+    }
   });
 
-  it("põe Entradas antes de todos os blocos de despesa — ENTR-02, AC 3", () => {
-    render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
-        lancamentos={[item({ id: "1", origem: "AVULSO", descricao: "Lançamento avulso A" })]}
-      />,
-    );
+  it('não há bloco "Fixos": os blocos são Entradas avulsas, Cartão de Crédito e Gastos do Mês, nessa ordem (ACs 2 e 3)', () => {
+    render(<Tabela lancamentos={MES_INTEIRO} />);
 
-    const titulos = screen.getAllByRole("heading").map((h) => h.textContent);
-    expect(titulos).toEqual(["Entradas", "Fixos", "Cartão de Crédito", "Gastos do Mês"]);
+    expect(titulosDosBlocos()).toEqual(["Entradas avulsas", "Cartão de Crédito", "Gastos do Mês"]);
+    expect(screen.queryByRole("region", { name: "Fixos" })).toBeNull();
   });
 
-  it("põe cada lançamento no bloco que a visão do mês carimbou, e não em outro", () => {
-    render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
-        lancamentos={[
-          item({ id: "1", origem: "RECORRENCIA", descricao: "Conta fixa A" }),
-          item({ id: "3", origem: "AVULSO", descricao: "Lançamento avulso A" }),
-        ]}
-      />,
-    );
+  it("sem entrada avulsa o bloco dela não aparece, mesmo sem filtro e mesmo com entrada fixa no mês (AC 4)", () => {
+    render(<Tabela lancamentos={[FIXO, ENTRADA_FIXA, PARCELA, AVULSO]} />);
 
-    const fixos = screen.getByRole("region", { name: "Fixos" });
-    const avulsos = screen.getByRole("region", { name: "Gastos do Mês" });
-    expect(within(fixos).getByText("Conta fixa A")).toBeDefined();
-    expect(within(avulsos).getByText("Lançamento avulso A")).toBeDefined();
-    expect(within(fixos).queryByText("Lançamento avulso A")).toBeNull();
+    expect(titulosDosBlocos()).toEqual(["Cartão de Crédito", "Gastos do Mês"]);
+    expect(screen.queryByRole("region", { name: /Entradas/ })).toBeNull();
   });
 
-  it("mantém os blocos de despesa visíveis mesmo quando um deles está vazio", () => {
-    render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        lancamentos={[item({ id: "3", origem: "AVULSO" })]}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
-      />,
-    );
+  it("sem filtro, Cartão de Crédito e Gastos do Mês aparecem mesmo vazios (AC 5)", () => {
+    render(<Tabela lancamentos={[ENTRADA_AVULSA]} />);
 
-    const cartao = screen.getByRole("region", { name: "Cartão de Crédito" });
-    expect(within(cartao).getByText("Nenhum lançamento neste bloco.")).toBeDefined();
+    expect(titulosDosBlocos()).toEqual(["Entradas avulsas", "Cartão de Crédito", "Gastos do Mês"]);
+    for (const nome of ["Cartão de Crédito", "Gastos do Mês"]) {
+      const bloco = screen.getByRole("region", { name: nome });
+      expect(within(bloco).getByText("Nenhum lançamento neste bloco.")).toBeDefined();
+      expect(within(bloco).queryByRole("table")).toBeNull();
+    }
   });
 
   it("com busca ou filtro, só aparecem os blocos com resultado (CEL-04, AC 1)", () => {
-    const blocos = (lancamentos: Parameters<typeof TabelaLancamentos>[0]["lancamentos"]) => {
-      render(
-        <TabelaLancamentos
-          comFiltro
-          competenciaCorrente={MARCO}
-          lancamentos={lancamentos}
-          categorias={CATEGORIAS}
-          cartoes={CARTOES}
-          alternarPagamento={alternarOk}
-          confirmarValor={confirmarOk}
-          editarValor={editarOk}
-          excluir={excluirOk}
-          excluirCompra={excluirCompraOk}
-          opcoesDeCategoria={OPCOES}
-          trocarCategoria={trocarOk}
-        />,
-      );
-      const nomes = screen.getAllByRole("region").map((bloco) => {
-        const titulo = within(bloco).getByRole("heading", { level: 3 });
-        return titulo.textContent;
-      });
+    const blocos = (lancamentos: ReadonlyArray<LancamentoDoMes>) => {
+      render(<Tabela comFiltro lancamentos={lancamentos} />);
+      const nomes = titulosDosBlocos();
       cleanup();
       return nomes;
     };
 
-    expect(blocos([item({ id: "3", origem: "AVULSO" })])).toEqual(["Gastos do Mês"]);
-    expect(blocos([item({ id: "4", natureza: "RECEITA" })])).toEqual(["Entradas"]);
+    expect(blocos([AVULSO])).toEqual(["Gastos do Mês"]);
+    expect(blocos([ENTRADA_AVULSA])).toEqual(["Entradas avulsas"]);
+    expect(blocos([PARCELA, FIXO])).toEqual(["Cartão de Crédito"]);
   });
 
-  it("põe a receita no bloco Entradas, e não em bloco de despesa nenhum", () => {
-    render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
-        lancamentos={[
-          item({ id: "r", natureza: "RECEITA", descricao: "Entrada A", valor: 500000 as Cents }),
-        ]}
-      />,
-    );
+  it("põe cada lançamento no bloco que a visão do mês carimbou, e não em outro", () => {
+    render(<Tabela lancamentos={MES_INTEIRO} />);
 
-    const entradas = screen.getByRole("region", { name: "Entradas" });
-    expect(within(entradas).getByText("Entrada A")).toBeDefined();
-    for (const nome of ["Fixos", "Cartão de Crédito", "Gastos do Mês"]) {
+    const cartao = screen.getByRole("region", { name: "Cartão de Crédito" });
+    const avulsos = screen.getByRole("region", { name: "Gastos do Mês" });
+    expect(within(cartao).getByText("Compra parcelada A")).toBeDefined();
+    expect(within(avulsos).getByText("Lançamento avulso A")).toBeDefined();
+    expect(within(cartao).queryByText("Lançamento avulso A")).toBeNull();
+    expect(within(avulsos).queryByText("Compra parcelada A")).toBeNull();
+  });
+
+  it("põe a receita avulsa em Entradas avulsas, e não em bloco de despesa nenhum", () => {
+    render(<Tabela lancamentos={MES_INTEIRO} />);
+
+    const entradas = screen.getByRole("region", { name: "Entradas avulsas" });
+    expect(within(entradas).getByText("Entrada avulsa A")).toBeDefined();
+    expect(within(entradas).getAllByRole("row")).toHaveLength(2);
+    for (const nome of ["Cartão de Crédito", "Gastos do Mês"]) {
       expect(
-        within(screen.getByRole("region", { name: nome })).queryByText("Entrada A"),
+        within(screen.getByRole("region", { name: nome })).queryByText("Entrada avulsa A"),
       ).toBeNull();
     }
   });
 
-  /*
-   * O bloco de entradas aparecia só quando tinha conteúdo, enquanto os três de
-   * despesa apareciam vazios. Num mês sem receita, o dinheiro que entra era o
-   * único que sumia da tela — e com ele o convite para cadastrar.
-   */
-  it("mantém Entradas visível num mês sem nenhuma receita — ENTR-02, AC 2 e 4", () => {
-    render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
-        lancamentos={[item({ id: "1", origem: "AVULSO", descricao: "Lançamento avulso A" })]}
-      />,
-    );
-
-    const entradas = screen.getByRole("region", { name: "Entradas" });
-    expect(within(entradas).getByText("Nenhum lançamento neste bloco.")).toBeDefined();
-    expect(within(entradas).queryByRole("table")).toBeNull();
-  });
-
   it("classifica pelo bloco recebido, e não pela origem: avulso no cartão vai para Cartão", () => {
     render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
+      <Tabela
         lancamentos={[
           item({ id: "1", origem: "AVULSO", descricao: "Farmácia no cartão" }, null, "CARTAO"),
           item(
@@ -404,6 +319,215 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
     expect(within(cartao).getByText("Farmácia no cartão")).toBeDefined();
     expect(within(gastos).getByText("Parcela no carnê")).toBeDefined();
   });
+
+  it('o resumo de Entradas avulsas diz "a receber"; o dos blocos de gasto, "a pagar" (AC 6)', () => {
+    render(
+      <Tabela
+        lancamentos={[
+          item({
+            id: "x1",
+            natureza: "RECEITA",
+            descricao: "Entrada avulsa A",
+            valor: 100 as Cents,
+          }),
+          item({
+            id: "x2",
+            natureza: "RECEITA",
+            descricao: "Entrada avulsa B",
+            valor: 10 as Cents,
+            pagoEm: "2026-03-05",
+          }),
+          item({ id: "a", descricao: "Lançamento avulso A", valor: 1 as Cents }),
+        ]}
+      />,
+    );
+
+    const entradas = screen.getByRole("region", { name: "Entradas avulsas" });
+    expect(within(entradas).getByText("2 · R$ 1,10 · 1 a receber")).toBeDefined();
+    expect(within(entradas).queryByText(/a pagar/)).toBeNull();
+    const gastos = screen.getByRole("region", { name: "Gastos do Mês" });
+    expect(within(gastos).getByText("1 · R$ 0,01 · 1 a pagar")).toBeDefined();
+    const cartao = screen.getByRole("region", { name: "Cartão de Crédito" });
+    expect(within(cartao).getByText("0 · R$ 0,00 · 0 a pagar")).toBeDefined();
+  });
+
+  it('a receita paga diz "Recebido"; o gasto e o investimento pagos, "Pago"; o não pago, "Previsto" (AC 7)', () => {
+    render(
+      <Tabela
+        lancamentos={[
+          item({ id: "r", natureza: "RECEITA", descricao: "Entrada paga", pagoEm: "2026-03-05" }),
+          item({ id: "r2", natureza: "RECEITA", descricao: "Entrada prevista" }),
+          item({ id: "d", descricao: "Gasto pago", pagoEm: "2026-03-05" }),
+          item({
+            id: "i",
+            natureza: "INVESTIMENTO",
+            descricao: "Aporte pago",
+            pagoEm: "2026-03-05",
+          }),
+        ]}
+      />,
+    );
+
+    const selo = (descricao: string) =>
+      screen.getByRole("button", { name: new RegExp(`, ${descricao}$`), pressed: undefined });
+    expect(selo("Entrada paga").textContent).toBe("Recebido, Entrada paga");
+    expect(selo("Entrada prevista").textContent).toBe("Previsto, Entrada prevista");
+    expect(selo("Gasto pago").textContent).toBe("Pago, Gasto pago");
+    expect(selo("Aporte pago").textContent).toBe("Pago, Aporte pago");
+  });
+});
+
+describe("o resumo do que mora em Todo mês (FTM-02)", () => {
+  it('"Fixos" diz quantas são, quanto somam e quantas faltam pagar, e leva a "Saídas fixas" de Todo mês do mês aberto (ACs 1 e 3)', () => {
+    render(
+      <Tabela
+        lancamentos={[
+          item({ id: "f1", origem: "RECORRENCIA", descricao: "Conta fixa A", valor: 1 as Cents }),
+          item({
+            id: "f2",
+            origem: "RECORRENCIA",
+            descricao: "Conta fixa B",
+            valor: 10 as Cents,
+            pagoEm: "2026-03-05",
+          }),
+          item({ id: "f3", origem: "RECORRENCIA", descricao: "Conta fixa C", valor: 100 as Cents }),
+          item({ id: "a", descricao: "Lançamento avulso A", valor: 1000 as Cents }),
+        ]}
+      />,
+    );
+
+    const fixos = resumoDe("Fixos");
+    expect(within(fixos).getByText("3 · R$ 1,11 · 2 a pagar")).toBeDefined();
+    expect(within(fixos).getByText("ver em Todo mês")).toBeDefined();
+    expect(fixos.getAttribute("href")).toBe("/2026-03/fixos#secao-saidas");
+  });
+
+  it('"Entradas fixas" diz quantas faltam com "a receber", e leva a "Entradas fixas" de Todo mês (ACs 2 e 3)', () => {
+    render(
+      <Tabela
+        competencia={"2027-01" as Competencia}
+        lancamentos={[
+          item({
+            id: "s1",
+            origem: "RECORRENCIA",
+            natureza: "RECEITA",
+            descricao: "Entrada fixa A",
+            valor: 1000 as Cents,
+            pagoEm: "2026-03-05",
+          }),
+          item({
+            id: "s2",
+            origem: "RECORRENCIA",
+            natureza: "RECEITA",
+            descricao: "Entrada fixa B",
+            valor: 10000 as Cents,
+          }),
+          item({
+            id: "x",
+            natureza: "RECEITA",
+            descricao: "Entrada avulsa A",
+            valor: 100 as Cents,
+          }),
+        ]}
+      />,
+    );
+
+    const entradas = resumoDe("Entradas fixas");
+    expect(within(entradas).getByText("2 · R$ 110,00 · 1 a receber")).toBeDefined();
+    expect(entradas.getAttribute("href")).toBe("/2027-01/fixos#secao-entradas");
+    expect(screen.queryByRole("link", { name: /^Fixos / })).toBeNull();
+  });
+
+  it("os resumos vêm antes dos blocos, as entradas antes dos fixos, numa lista com nome", () => {
+    render(<Tabela lancamentos={MES_INTEIRO} />);
+
+    const lista = screen.getByRole("list", { name: "Em Todo mês" });
+    expect(
+      within(lista)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/2026-03/fixos#secao-entradas", "/2026-03/fixos#secao-saidas"]);
+    const primeiroBloco = screen.getByRole("region", { name: "Entradas avulsas" });
+    expect(
+      lista.compareDocumentPosition(primeiroBloco) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+  });
+
+  it("conta só o que recebeu: com a lista já filtrada, o resumo é o do filtro (AC 4)", () => {
+    render(
+      <Tabela
+        comFiltro
+        lancamentos={[
+          item({ id: "f2", origem: "RECORRENCIA", descricao: "Conta fixa B", valor: 10 as Cents }),
+        ]}
+      />,
+    );
+
+    expect(within(resumoDe("Fixos")).getByText("1 · R$ 0,10 · 1 a pagar")).toBeDefined();
+  });
+
+  it("o grupo sem ocorrência na lista recebida não tem linha (AC 5)", () => {
+    render(<Tabela comFiltro lancamentos={[FIXO, AVULSO]} />);
+
+    expect(resumoDe("Fixos")).toBeDefined();
+    expect(screen.queryByRole("link", { name: /^Entradas fixas / })).toBeNull();
+  });
+
+  it("sem ocorrência de Todo mês, não há lista de resumos", () => {
+    render(<Tabela lancamentos={[PARCELA, AVULSO, ENTRADA_AVULSA]} />);
+
+    expect(screen.queryByRole("list", { name: "Em Todo mês" })).toBeNull();
+    expect(screen.queryByText("ver em Todo mês")).toBeNull();
+  });
+
+  it("filtro que só acha ocorrências de Todo mês: os resumos, nenhum bloco e nenhum convite de mês vazio (Edge Case)", () => {
+    render(<Tabela comFiltro lancamentos={[FIXO, ENTRADA_FIXA]} />);
+
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(titulosDosBlocos()).toEqual([]);
+    expect(screen.queryByText(/Nenhum lançamento neste mês ainda/)).toBeNull();
+  });
+
+  it("mês só com fixos, sem filtro: os resumos e os dois blocos de gasto vazios, sem o convite (Edge Case)", () => {
+    render(<Tabela lancamentos={[FIXO]} />);
+
+    expect(within(resumoDe("Fixos")).getByText("1 · R$ 10,00 · 1 a pagar")).toBeDefined();
+    expect(titulosDosBlocos()).toEqual(["Cartão de Crédito", "Gastos do Mês"]);
+    expect(screen.queryByText(/Nenhum lançamento neste mês ainda/)).toBeNull();
+  });
+
+  it("o resumo não é bloco que recolhe, e o cookie antigo com FIXOS não muda nada (Edge Case)", () => {
+    render(<Tabela recolhidos={["FIXOS"]} lancamentos={MES_INTEIRO} />);
+
+    const fixos = resumoDe("Fixos");
+    expect(within(fixos).queryByRole("button")).toBeNull();
+    expect(fixos.hasAttribute("aria-expanded")).toBe(false);
+    for (const nome of ["Entradas avulsas", "Cartão de Crédito", "Gastos do Mês"]) {
+      const botao = within(screen.getByRole("region", { name: nome })).getByRole("button", {
+        name: nome,
+      });
+      expect(botao.getAttribute("aria-expanded")).toBe("true");
+    }
+  });
+
+  it("o não pago de mês que já passou continua contando como a pagar", () => {
+    render(
+      <Tabela
+        competenciaCorrente={"2026-04" as Competencia}
+        lancamentos={[
+          item({ id: "f1", origem: "RECORRENCIA", descricao: "Conta fixa A" }),
+          item({
+            id: "f2",
+            origem: "RECORRENCIA",
+            descricao: "Conta fixa B",
+            pagoEm: "2026-04-02",
+          }),
+        ]}
+      />,
+    );
+
+    expect(within(resumoDe("Fixos")).getByText("2 · R$ 20,00 · 1 a pagar")).toBeDefined();
+  });
 });
 
 describe("identificação da parcela (PARC-08, AC 7)", () => {
@@ -414,7 +538,7 @@ describe("identificação da parcela (PARC-08, AC 7)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -448,7 +572,7 @@ describe("identificação da parcela (PARC-08, AC 7)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -493,7 +617,7 @@ describe("parcela na linha da descrição (LST-05, DENS-01)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -548,8 +672,9 @@ describe("parcela na linha da descrição (LST-05, DENS-01)", () => {
       item({ id: "a", origem: "AVULSO", descricao: "Lançamento avulso A" }),
     ]);
 
-    expect(screen.getAllByRole("table")).toHaveLength(4);
-    expect(screen.getAllByRole("columnheader", { name: "Descrição" })).toHaveLength(4);
+    /* Três tabelas: o fixo não tem linha, só o resumo (FTM-01). */
+    expect(screen.getAllByRole("table")).toHaveLength(3);
+    expect(screen.getAllByRole("columnheader", { name: "Descrição" })).toHaveLength(3);
     expect(screen.queryByRole("columnheader", { name: "Parcela" })).toBeNull();
   });
 });
@@ -562,7 +687,7 @@ describe("valores e situação", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -597,7 +722,7 @@ describe("estado vazio (UI-02, AC 6)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -625,7 +750,7 @@ describe("categoria na lista", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -654,7 +779,7 @@ describe("categoria na lista", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -677,7 +802,7 @@ describe("categoria na lista", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -697,7 +822,7 @@ describe("categoria na lista", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -724,7 +849,7 @@ describe("Receita na entrada e seletor no gasto (TRC-01, TRC-02)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -741,16 +866,13 @@ describe("Receita na entrada e seletor no gasto (TRC-01, TRC-02)", () => {
       item({
         id: "e2",
         natureza: "RECEITA",
-        origem: "RECORRENCIA",
-        recorrenciaId: "r1",
-        valorPrevisto: 500000 as Cents,
         valor: 500000 as Cents,
         descricao: "Entrada B",
         categoriaId: "cat-1",
       }),
     ]);
 
-    const entradas = screen.getByRole("region", { name: "Entradas" });
+    const entradas = screen.getByRole("region", { name: "Entradas avulsas" });
     /* "Na coluna Categoria": a célula sob aquele cabeçalho, e não a linha. */
     const colunaCategoria = within(entradas)
       .getAllByRole("columnheader")
@@ -766,14 +888,12 @@ describe("Receita na entrada e seletor no gasto (TRC-01, TRC-02)", () => {
   });
 
   it("despesa tem o seletor com a categoria gravada selecionada e as ativas como opções (TRC-02, AC 1)", () => {
-    montar([
-      item({ id: "d1", origem: "RECORRENCIA", descricao: "Conta fixa A", categoriaId: "cat-1" }),
-    ]);
+    montar([item({ id: "d1", descricao: "Gasto A", categoriaId: "cat-1" })]);
 
     const seletor = screen.getByRole<HTMLSelectElement>("combobox", {
-      name: "Categoria de Conta fixa A",
+      name: "Categoria de Gasto A",
     });
-    expect(categoriaSelecionada(document.body, "Conta fixa A")).toBe("Categoria Um");
+    expect(categoriaSelecionada(document.body, "Gasto A")).toBe("Categoria Um");
     expect([...seletor.options].map((opcao) => opcao.textContent)).toEqual([
       "Sem categoria",
       "Categoria Um",
@@ -830,7 +950,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -856,7 +976,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -884,60 +1004,18 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
     expect(screen.getByRole("button", { name: "Excluir, Compra parcelada A" })).toBeDefined();
   });
 
-  it('a linha de gasto fixo tem o "⋯" sem "Excluir": a ocorrência renasce na materialização (EDL-03, AC 1)', async () => {
-    render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
-        lancamentos={[
-          item({ id: "1", origem: "RECORRENCIA", recorrenciaId: "r1", descricao: "Conta fixa A" }),
-        ]}
-      />,
-      comEditar("1"),
-    );
+  it('a ocorrência de fixo e a de entrada fixa não têm "⋯", "Editar" nem "Excluir" aqui: o fixo se administra em Todo mês (FTM-01, AC 1)', () => {
+    render(<Tabela lancamentos={[FIXO, ENTRADA_FIXA, AVULSO]} />, comEditar("f", "s", "a"));
 
-    await userEvent.click(screen.getByRole("button", { name: "Mais ações para Conta fixa A" }));
-    expect(screen.getByRole("button", { name: "Editar, Conta fixa A" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: /^Excluir/ })).toBeNull();
-  });
-
-  it('a linha de entrada fixa tem o "⋯" sem "Excluir" (EXC-01, AC 3; EDL-03, AC 1)', async () => {
-    render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
-        lancamentos={[
-          item({
-            id: "1",
-            origem: "RECORRENCIA",
-            natureza: "RECEITA",
-            recorrenciaId: "r1",
-            descricao: "Entrada fixa A",
-          }),
-        ]}
-      />,
-      comEditar("1"),
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Mais ações para Entrada fixa A" }));
-    expect(screen.getByRole("button", { name: "Editar, Entrada fixa A" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: /^Excluir/ })).toBeNull();
+    for (const descricao of ["Conta fixa A", "Entrada fixa A"]) {
+      expect(screen.queryByRole("button", { name: `Mais ações para ${descricao}` })).toBeNull();
+      expect(screen.queryByRole("button", { name: `Editar, ${descricao}` })).toBeNull();
+      expect(screen.queryByRole("button", { name: `Excluir, ${descricao}` })).toBeNull();
+    }
+    /* O avulso, na mesma lista, continua com o menu dele. */
+    expect(
+      screen.getByRole("button", { name: "Mais ações para Lançamento avulso A" }),
+    ).toBeDefined();
   });
 
   it("oferece na receita avulsa, que também é cancelável", async () => {
@@ -947,7 +1025,7 @@ describe("excluir aparece só onde é permitido (AVUL-03, AC 6; DENS-02)", () =>
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -988,7 +1066,7 @@ describe('o "⋯" da parcela exclui desta em diante (EXC-01, EXC-02)', () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompra}
@@ -1113,7 +1191,7 @@ describe("a situação vencida aparece na linha (VENC-01, AC 6)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -1178,7 +1256,7 @@ describe("os dois controles da linha continuam separados (TOQUE-01)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -1215,7 +1293,7 @@ describe("o vazio do mês oferece a saída (VAZIO-01, ACs 1 e 4)", () => {
           categorias={CATEGORIAS}
           cartoes={CARTOES}
           alternarPagamento={alternarOk}
-          confirmarValor={confirmarOk}
+          competencia={MARCO}
           editarValor={editarOk}
           excluir={excluirOk}
           excluirCompra={excluirCompraOk}
@@ -1257,12 +1335,12 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
   const ABRIL = "2026-04" as Competencia;
   const PAGO_EM = "2026-03-05";
 
-  /** 26 fixos, 6 pagos: "26 · R$ 2.600,26 · 20 a pagar". */
-  const VINTE_E_SEIS_FIXOS = Array.from({ length: 26 }, (_, posicao) =>
+  /** 26 compras no cartão, 6 pagas: "26 · R$ 2.600,26 · 20 a pagar". */
+  const VINTE_E_SEIS_COMPRAS = Array.from({ length: 26 }, (_, posicao) =>
     item({
-      id: `f-${posicao + 1}`,
-      origem: "RECORRENCIA",
-      descricao: `Conta fixa ${posicao + 1}`,
+      id: `c-${posicao + 1}`,
+      origem: "PARCELA",
+      descricao: `Compra ${posicao + 1}`,
       valor: (posicao === 25 ? 10026 : 10000) as Cents,
       pagoEm: posicao < 6 ? PAGO_EM : null,
     }),
@@ -1305,7 +1383,7 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -1334,17 +1412,21 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
   });
 
   describe("o resumo no cabeçalho (AC 1)", () => {
-    it('Fixos diz "26 · R$ 2.600,26 · 20 a pagar" a partir das linhas recebidas', () => {
-      render(tabela(VINTE_E_SEIS_FIXOS));
+    it('Cartão de Crédito diz "26 · R$ 2.600,26 · 20 a pagar" a partir das linhas recebidas', () => {
+      render(tabela(VINTE_E_SEIS_COMPRAS));
 
-      expect(within(bloco("Fixos")).getByText("26 · R$ 2.600,26 · 20 a pagar")).toBeDefined();
+      expect(
+        within(bloco("Cartão de Crédito")).getByText("26 · R$ 2.600,26 · 20 a pagar"),
+      ).toBeDefined();
     });
 
-    it("cada um dos quatro blocos traz o próprio resumo", () => {
+    it("cada um dos três blocos traz o próprio resumo, e o fixo vai no resumo de Todo mês", () => {
       render(tabela(MES));
 
-      expect(within(bloco("Entradas")).getByText("1 · R$ 5.000,00 · 0 a pagar")).toBeDefined();
-      expect(within(bloco("Fixos")).getByText("1 · R$ 123,45 · 1 a pagar")).toBeDefined();
+      expect(
+        within(bloco("Entradas avulsas")).getByText("1 · R$ 5.000,00 · 0 a receber"),
+      ).toBeDefined();
+      expect(within(resumoDe("Fixos")).getByText("1 · R$ 123,45 · 1 a pagar")).toBeDefined();
       expect(
         within(bloco("Cartão de Crédito")).getByText("2 · R$ 500,01 · 1 a pagar"),
       ).toBeDefined();
@@ -1355,7 +1437,7 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
     it("o vencido conta como a pagar", () => {
       render(tabela(MES, { corrente: ABRIL }));
 
-      expect(within(bloco("Fixos")).getByText("1 · R$ 123,45 · 1 a pagar")).toBeDefined();
+      expect(within(bloco("Gastos do Mês")).getByText("1 · R$ 0,99 · 1 a pagar")).toBeDefined();
       expect(
         within(bloco("Cartão de Crédito")).getByText("2 · R$ 500,01 · 1 a pagar"),
       ).toBeDefined();
@@ -1374,28 +1456,28 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
     it("o botão do cabeçalho expõe aria-expanded e aria-controls apontando para as linhas", () => {
       render(tabela(MES));
 
-      const botao = botaoDo("Fixos");
+      const botao = botaoDo("Gastos do Mês");
       const controlado = document.getElementById(botao.getAttribute("aria-controls") ?? "");
       expect(botao.getAttribute("aria-expanded")).toBe("true");
-      expect(controlado?.contains(within(bloco("Fixos")).getByRole("table"))).toBe(true);
+      expect(controlado?.contains(within(bloco("Gastos do Mês")).getByRole("table"))).toBe(true);
     });
 
     it("acionado, as linhas do bloco somem; acionado de novo, voltam", async () => {
       render(tabela(MES));
-      const botao = botaoDo("Fixos");
+      const botao = botaoDo("Gastos do Mês");
 
       await userEvent.click(botao);
 
       expect(botao.getAttribute("aria-expanded")).toBe("false");
-      expect(within(bloco("Fixos")).queryByRole("row")).toBeNull();
-      expect(within(bloco("Fixos")).getByText("1 · R$ 123,45 · 1 a pagar")).toBeDefined();
+      expect(within(bloco("Gastos do Mês")).queryByRole("row")).toBeNull();
+      expect(within(bloco("Gastos do Mês")).getByText("1 · R$ 0,99 · 1 a pagar")).toBeDefined();
       expect(within(bloco("Cartão de Crédito")).getAllByRole("row")).toHaveLength(3);
 
       await userEvent.click(botao);
 
       expect(botao.getAttribute("aria-expanded")).toBe("true");
-      expect(within(bloco("Fixos")).getByText("Conta fixa A")).toBeDefined();
-      expect(within(bloco("Fixos")).getAllByRole("row")).toHaveLength(2);
+      expect(within(bloco("Gastos do Mês")).getByText("Gasto A")).toBeDefined();
+      expect(within(bloco("Gastos do Mês")).getAllByRole("row")).toHaveLength(2);
     });
   });
 
@@ -1403,20 +1485,20 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
     it("cada clique grava as chaves dos blocos recolhidos naquele momento", async () => {
       render(tabela(MES));
 
-      await userEvent.click(botaoDo("Fixos"));
-      expect(cookieDosBlocos()).toBe("FIXOS");
+      await userEvent.click(botaoDo("Gastos do Mês"));
+      expect(cookieDosBlocos()).toBe("AVULSOS");
 
       await userEvent.click(botaoDo("Cartão de Crédito"));
-      expect(cookieDosBlocos()).toBe("FIXOS,CARTAO");
+      expect(cookieDosBlocos()).toBe("AVULSOS,CARTAO");
 
-      await userEvent.click(botaoDo("Fixos"));
+      await userEvent.click(botaoDo("Gastos do Mês"));
       expect(cookieDosBlocos()).toBe("CARTAO");
     });
 
-    it("Entradas e Gastos do Mês gravam as próprias chaves", async () => {
+    it("Entradas avulsas e Gastos do Mês gravam as próprias chaves", async () => {
       render(tabela(MES));
 
-      await userEvent.click(botaoDo("Entradas"));
+      await userEvent.click(botaoDo("Entradas avulsas"));
       await userEvent.click(botaoDo("Gastos do Mês"));
 
       expect(cookieDosBlocos()).toBe("ENTRADAS,AVULSOS");
@@ -1426,56 +1508,56 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
       const escrita = vi.spyOn(Document.prototype, "cookie", "set");
       render(tabela(MES));
 
-      await userEvent.click(botaoDo("Fixos"));
+      await userEvent.click(botaoDo("Cartão de Crédito"));
 
       const gravado = String(escrita.mock.lastCall?.[0]);
       escrita.mockRestore();
-      expect(gravado).toMatch(/^blocos-recolhidos=FIXOS;/);
+      expect(gravado).toMatch(/^blocos-recolhidos=CARTAO;/);
       expect(gravado).toMatch(/; path=\/(;|$)/);
       expect(gravado).toMatch(/; max-age=31536000(;|$)/);
     });
   });
 
   describe("o estado inicial vem do servidor (ACs 4 e 5)", () => {
-    it('recebendo recolhidos={["FIXOS"]}, Fixos vem fechado já no HTML do servidor', () => {
+    it('recebendo recolhidos={["CARTAO"]}, Cartão de Crédito vem fechado já no HTML do servidor', () => {
       const html = renderToStaticMarkup(
-        <ProvedorDeAvisos>{tabela(MES, { recolhidos: ["FIXOS"] })}</ProvedorDeAvisos>,
+        <ProvedorDeAvisos>{tabela(MES, { recolhidos: ["CARTAO"] })}</ProvedorDeAvisos>,
       );
       const pagina = new DOMParser().parseFromString(html, "text/html");
 
-      const fixos = pagina.querySelector("#bloco-fixos button");
       const cartao = pagina.querySelector("#bloco-cartao button");
-      expect(fixos?.getAttribute("aria-expanded")).toBe("false");
-      expect(
-        pagina.getElementById(fixos?.getAttribute("aria-controls") ?? "")?.hasAttribute("hidden"),
-      ).toBe(true);
-      expect(cartao?.getAttribute("aria-expanded")).toBe("true");
+      const gastos = pagina.querySelector("#bloco-avulsos button");
+      expect(cartao?.getAttribute("aria-expanded")).toBe("false");
       expect(
         pagina.getElementById(cartao?.getAttribute("aria-controls") ?? "")?.hasAttribute("hidden"),
+      ).toBe(true);
+      expect(gastos?.getAttribute("aria-expanded")).toBe("true");
+      expect(
+        pagina.getElementById(gastos?.getAttribute("aria-controls") ?? "")?.hasAttribute("hidden"),
       ).toBe(false);
     });
 
-    it('recebendo recolhidos={["FIXOS"]}, Fixos está fechado desde o primeiro render', () => {
-      render(tabela(MES, { recolhidos: ["FIXOS"] }));
+    it('recebendo recolhidos={["CARTAO"]}, Cartão de Crédito está fechado desde o primeiro render', () => {
+      render(tabela(MES, { recolhidos: ["CARTAO"] }));
 
-      expect(botaoDo("Fixos").getAttribute("aria-expanded")).toBe("false");
-      expect(within(bloco("Fixos")).queryByRole("row")).toBeNull();
+      expect(botaoDo("Cartão de Crédito").getAttribute("aria-expanded")).toBe("false");
+      expect(within(bloco("Cartão de Crédito")).queryByRole("row")).toBeNull();
       expect(within(bloco("Gastos do Mês")).getAllByRole("row")).toHaveLength(2);
     });
 
-    it("sem cookie, os quatro blocos abrem", () => {
+    it("sem cookie, os três blocos abrem", () => {
       render(tabela(MES));
 
-      for (const nome of ["Entradas", "Fixos", "Cartão de Crédito", "Gastos do Mês"]) {
+      for (const nome of ["Entradas avulsas", "Cartão de Crédito", "Gastos do Mês"]) {
         expect(botaoDo(nome).getAttribute("aria-expanded")).toBe("true");
       }
     });
 
     it("chave desconhecida no cookie é ignorada, e o resto vale (Edge Case)", () => {
-      render(tabela(MES, { recolhidos: lerBlocosRecolhidos("FIXOS,QUALQUER") }));
+      render(tabela(MES, { recolhidos: lerBlocosRecolhidos("CARTAO,QUALQUER") }));
 
-      expect(botaoDo("Fixos").getAttribute("aria-expanded")).toBe("false");
-      for (const nome of ["Entradas", "Cartão de Crédito", "Gastos do Mês"]) {
+      expect(botaoDo("Cartão de Crédito").getAttribute("aria-expanded")).toBe("false");
+      for (const nome of ["Entradas avulsas", "Gastos do Mês"]) {
         expect(botaoDo(nome).getAttribute("aria-expanded")).toBe("true");
       }
     });
@@ -1490,7 +1572,7 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -1567,45 +1649,23 @@ describe("o valor de cada linha se corrige nela mesma (EDV-02)", () => {
     expect(editarOk).toHaveBeenCalledExactlyOnceWith({ lancamentoId: "p-2", valorCentavos: 1234 });
   });
 
-  it("fixo sem previsto gravado mostra o valor sem oferecer edição (AC 12)", () => {
+  it("o fixo não tem valor para corrigir nem para confirmar aqui: ele não tem linha, com ou sem previsto gravado (FTM-01, AC 1; FTM-04)", () => {
+    montar();
+
+    expect(screen.queryByText("Conta fixa")).toBeNull();
+    expect(screen.queryByRole("button", { name: /o valor de Conta fixa/ })).toBeNull();
+    cleanup();
+
     render(
-      <TabelaLancamentos
-        competenciaCorrente={MARCO}
-        categorias={CATEGORIAS}
-        cartoes={CARTOES}
-        alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
-        editarValor={editarOk}
-        excluir={excluirOk}
-        excluirCompra={excluirCompraOk}
-        opcoesDeCategoria={OPCOES}
-        trocarCategoria={trocarOk}
+      <Tabela
         lancamentos={[
-          item({ id: "f-1", origem: "RECORRENCIA", recorrenciaId: "r1", descricao: "Conta fixa" }),
+          item({ id: "f-2", origem: "RECORRENCIA", recorrenciaId: "r2", descricao: "Conta fixa" }),
         ]}
       />,
     );
 
-    expect(linha("Conta fixa").getByText(/R\$ 10,00/)).toBeDefined();
-    expect(linha("Conta fixa").queryByRole("button", { name: /o valor de/ })).toBeNull();
-  });
-
-  it('o fixo continua com a confirmação própria, e o "⋯" dele só tem "Editar" (AC 12; EDL-03, ACs 1 e 5)', async () => {
-    montar();
-
-    expect(
-      linha("Conta fixa").getByRole("button", { name: /confirmar o valor de Conta fixa/ }),
-    ).toBeDefined();
-    expect(linha("Conta fixa").queryByRole("button", { name: /editar o valor/ })).toBeNull();
-
-    const gatilho = linha("Conta fixa").getByRole("button", { name: /^Mais ações/ });
-    await userEvent.click(gatilho);
-    const menu = document.getElementById(gatilho.getAttribute("aria-controls") ?? "");
-    expect(
-      within(menu as HTMLElement)
-        .getAllByRole("button")
-        .map((acao) => acao.textContent),
-    ).toEqual(["Editar, Conta fixa"]);
+    expect(screen.queryByRole("button", { name: /o valor de Conta fixa/ })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 });
 
@@ -1617,7 +1677,7 @@ describe("em qual cartão está cada compra (ORD-02)", () => {
         categorias={CATEGORIAS}
         cartoes={CARTOES}
         alternarPagamento={alternarOk}
-        confirmarValor={confirmarOk}
+        competencia={MARCO}
         editarValor={editarOk}
         excluir={excluirOk}
         excluirCompra={excluirCompraOk}
@@ -1670,10 +1730,16 @@ describe("em qual cartão está cada compra (ORD-02)", () => {
     expect(within(celulas[1] as HTMLElement).getByText(cartao)).toBeDefined();
   });
 
-  it.each(["Entradas", "Fixos", "Gastos do Mês"])("%s não mostra cartão (AC 4)", (nome) => {
+  it.each(["Entradas avulsas", "Gastos do Mês"])("%s não mostra cartão (AC 4)", (nome) => {
     montar();
 
     expect(bloco(nome).getAllByRole("columnheader")).toHaveLength(5);
     expect(bloco(nome).queryByText(/^Cartão (Roxo|Preto)$/)).toBeNull();
+  });
+
+  it("o resumo de Fixos não diz cartão nenhum, mesmo com o fixo pago no cartão (AC 4)", () => {
+    montar();
+
+    expect(resumoDe("Fixos").textContent).not.toMatch(/Cartão (Roxo|Preto)/);
   });
 });

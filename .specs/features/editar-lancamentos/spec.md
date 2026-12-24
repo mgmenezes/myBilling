@@ -104,6 +104,9 @@ também nome, data e cartão.
 
 ### P1: Editar o fixo pela lista ⭐ MVP — EDL-03
 
+> **Substituído por FTM-01** (`fixos-em-todo-mes`, AD-032), em 2026-12-24: o fixo não tem mais linha em
+> Lançamentos. Edita-se pelo "Editar" do painel, em Todo mês (EDF-01 a 04).
+
 **User Story**: Como quem confere o mês, quero corrigir o fixo de onde o vejo, sem ir a Todo mês.
 
 **Why P1**: O dono escolheu.

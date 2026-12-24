@@ -12,15 +12,17 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { editarLancamento as editarLancamentoAction } from "@/app/actions/lancamentos";
-import type { editarRecorrencia as editarRecorrenciaAction } from "@/app/actions/recorrencias";
 import { BASE } from "./botao-excluir";
 import { Dialogo } from "./dialogo-de-cadastro";
 import { FormLancamentoAvulso, type LancamentoEmEdicao } from "./form-lancamento-avulso";
-import { type FixoEmEdicao, FormRecorrencia } from "./form-recorrencia";
 import { idDoMenuDaLinha, useFecharMenu } from "./menu-da-linha";
 
 /**
- * A janela de edição de Lançamentos (EDL-02, EDL-03).
+ * A janela de edição de Lançamentos (EDL-02).
+ *
+ * Edita o avulso e a parcela. O fixo se edita em Todo mês, pelo painel dele:
+ * Lançamentos deixou de listar as ocorrências de fixo (FTM-01), e com as
+ * linhas saiu a edição do fixo por aqui (EDL-03).
  *
  * **Uma janela para a lista inteira**, e não uma por linha: cada uma levaria
  * seletores de cartão, categoria e pessoa para dentro da tabela. A linha diz só
@@ -32,16 +34,15 @@ import { idDoMenuDaLinha, useFecharMenu } from "./menu-da-linha";
  * que guarda o rascunho; aqui um rascunho velho passaria por dado gravado.
  */
 
-/** O que se edita a partir de uma linha: o lançamento, ou o fixo de que ele é a ocorrência. */
-export type ItemEditavel =
-  | { readonly tipo: "LANCAMENTO"; readonly lancamento: LancamentoEmEdicao }
-  | { readonly tipo: "FIXO"; readonly fixo: FixoEmEdicao };
+/** O que se edita a partir de uma linha: o lançamento dela. */
+export interface ItemEditavel {
+  readonly tipo: "LANCAMENTO";
+  readonly lancamento: LancamentoEmEdicao;
+}
 
 type PropsDoFormulario = ComponentProps<typeof FormLancamentoAvulso>;
 
 export interface ContextoDaEdicao {
-  /** O mês aberto, `'YYYY-MM'`. */
-  readonly competencia: string;
   /** "Março de 2027". */
   readonly rotuloDaCompetencia: string;
   /** Por id do lançamento. O que não está aqui não oferece "Editar". */
@@ -50,7 +51,6 @@ export interface ContextoDaEdicao {
   readonly categorias: PropsDoFormulario["categorias"];
   readonly usuarios: PropsDoFormulario["usuarios"];
   readonly editarLancamento: typeof editarLancamentoAction;
-  readonly editarFixo: typeof editarRecorrenciaAction;
   readonly criarCategoria: PropsDoFormulario["criarCategoria"];
   readonly criarMeioDePagamento: PropsDoFormulario["criarMeioDePagamento"];
 }
@@ -63,10 +63,6 @@ interface Abertura {
 const ContextoDeAbertura = createContext<Abertura | null>(null);
 
 function tituloDe(item: ItemEditavel): string {
-  if (item.tipo === "FIXO") {
-    const { descricao, natureza } = item.fixo;
-    return `${natureza === "RECEITA" ? "Editar entrada fixa" : "Editar gasto fixo"}: ${descricao}`;
-  }
   const { descricao, natureza, parcela } = item.lancamento;
   if (parcela !== null) {
     return `Editar compra: ${descricao}, ${parcela.total} ${parcela.total === 1 ? "parcela" : "parcelas"}`;
@@ -76,9 +72,6 @@ function tituloDe(item: ItemEditavel): string {
 
 /** Até onde a edição vai, dito antes de a pessoa salvar. O avulso é só ele mesmo. */
 function alcanceDe(item: ItemEditavel): string | null {
-  if (item.tipo === "FIXO") {
-    return "As mudanças valem para todos os meses, inclusive os que já passaram. O valor muda a partir do mês que você escolher.";
-  }
   const { parcela } = item.lancamento;
   return parcela === null
     ? null
@@ -99,8 +92,8 @@ export function EdicaoNaLista({
   } | null>(null);
   const { itens } = contexto;
 
-  /* Depois de salvar, a página manda o item novo, e o título e o "Vale a partir
-     de" do fixo passam a falar dele. Se ele saiu do mês, vale o da abertura. */
+  /* Depois de salvar, a página manda o item novo, e o título passa a falar
+     dele. Se ele saiu do mês, vale o da abertura. */
   const item = aberto === null ? null : (itens[aberto.lancamentoId] ?? aberto.aoAbrir);
 
   const abertura = useMemo<Abertura>(
@@ -150,13 +143,7 @@ export function EdicaoNaLista({
         {alcance === null ? null : (
           <p className="rounded-lg bg-surface-soft px-4 py-3 text-[14px] text-ink">{alcance}</p>
         )}
-        {item === null ? null : item.tipo === "FIXO" ? (
-          <FormRecorrencia
-            {...listas}
-            competencia={contexto.competencia}
-            edicao={{ fixo: item.fixo, editar: contexto.editarFixo }}
-          />
-        ) : (
+        {item === null ? null : (
           <FormLancamentoAvulso
             {...listas}
             edicao={{
@@ -171,7 +158,7 @@ export function EdicaoNaLista({
   );
 }
 
-/** "Editar", dentro do "⋯" da linha (EDL-02, ACs 1 e 2; EDL-03, AC 1). */
+/** "Editar", dentro do "⋯" da linha (EDL-02, ACs 1 e 2). */
 export function BotaoEditar({
   lancamentoId,
   descricao,

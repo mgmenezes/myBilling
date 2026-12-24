@@ -94,6 +94,9 @@ total do chip é o mesmo da barra de Assinaturas na Visão geral.
 
 ### P1: Blocos que recolhem ⭐ MVP — LST-02
 
+> **Substituído, para "Fixos", por FTM-01 e FTM-02** (`fixos-em-todo-mes`, AD-032), em 2026-12-24: os
+> fixos viram uma linha de resumo, que não recolhe. A chave `FIXOS` do cookie continua aceita.
+
 **User Story**: Como quem não precisa ver os fixos agora, quero recolher o bloco inteiro e saber o
 resumo dele, para chegar aos outros sem rolar.
 

@@ -113,6 +113,10 @@ para melhorar os filtros e os cartões.
 
 ### P1: Só os blocos com resultado ⭐ MVP — CEL-04
 
+> **AC 2 substituído por FTM-01 e FTM-02** (`fixos-em-todo-mes`, AD-032), em 2026-12-24: sem filtro,
+> Lançamentos mostra "Cartão de Crédito" e "Gastos do Mês", "Entradas avulsas" só com conteúdo, e os
+> fixos em linhas de resumo. A regra do AC 1 vale também para as linhas de resumo.
+
 **User Story**: Como quem procura um lançamento, quero ver só o que achei.
 
 **Why P1**: O dono escolheu.

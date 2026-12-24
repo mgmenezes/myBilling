@@ -102,6 +102,9 @@ e ao recarregar a linha mostra "Categoria Dois".
 
 ### P1: O alcance da troca ⭐ MVP — TRC-03
 
+> **Substituído na tela por FTM-01** (`fixos-em-todo-mes`, AD-032), em 2026-12-24: a categoria do fixo
+> se troca pelo "Editar" do painel, em Todo mês. O caso de uso continua aceitando a ocorrência de fixo.
+
 **User Story**: Como quem corrige uma categoria, quero que a troca de um fixo ou de uma compra
 valha para todos os meses dela, para não corrigir mês a mês.
 
@@ -130,6 +133,9 @@ novembro muda os três meses, e outubro continua pago.
 ---
 
 ### P1: Avisar a troca ⭐ MVP — TRC-04
+
+> **Substituído na tela, para o fixo, por FTM-01** (`fixos-em-todo-mes`, AD-032), em 2026-12-24: não há
+> mais seletor de categoria em linha de fixo.
 
 **User Story**: Como quem trocou uma categoria, quero ser avisado de até onde a troca foi, para não
 mudar um fixo inteiro achando que mexi num mês só.

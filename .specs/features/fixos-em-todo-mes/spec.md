@@ -165,8 +165,8 @@ e R$ 192,40, e o mês seguinte continua com R$ 180,00.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| FTM-01 | P1: Lançamentos sem as linhas de Todo mês | Execute | Pending |
-| FTM-02 | P1: Resumo de Todo mês em Lançamentos | Execute | Pending |
+| FTM-01 | P1: Lançamentos sem as linhas de Todo mês | Execute | Implemented: `separar-todo-mes.test.ts` prova que a ocorrência de fixo e a de entrada fixa saem das linhas; `tabela-lancamentos.test.tsx`, a lista sem elas e sem o bloco "Fixos", "Entradas avulsas" só com conteúdo e antes do Cartão, os dois blocos de gasto mesmo vazios, "a receber" e "Recebido", e o convite do mês sem nada; `itens-editaveis.test.ts` e `edicao-na-lista.test.tsx`, a janela "Editar" sem o fixo |
+| FTM-02 | P1: Resumo de Todo mês em Lançamentos | Execute | Implemented: `separar-todo-mes.test.ts` prova a quantidade, o total e o que falta de cada grupo, e um total por natureza no topo; `tabela-lancamentos.test.tsx`, as linhas "Entradas fixas" e "Fixos" com o texto e o destino em Todo mês, contando só o que corresponde ao filtro e sumindo sem ocorrência; `filtros-de-lancamentos.test.tsx`, "Total" com uma natureza e "Entradas · Gastos · Investimentos" com mais de uma |
 | FTM-03 | P1: Marcar pago em Todo mês | Execute | Implemented: `fixos-do-mes.test.ts` prova o pagamento lido da ocorrência do mês e as contagens "a pagar" e "a receber"; `tabela-de-fixos.test.tsx`, o selo na linha, "Recebido" na receita, a linha sem ocorrência sem selo, o clique que não abre o painel e "Vencido" junto do nome; `todo-mes.test.tsx`, as ações chegando à tabela |
 | FTM-04 | P1: Acertar o valor do mês em Todo mês | Execute | Implemented: `detalhe-do-fixo.test.tsx` prova "Acertar o valor de {mês}" só com ocorrência e previsão, a gravação com o id da ocorrência, o erro com o campo aberto, e Escape e "Cancelar" fechando só o campo; `painel-do-fixo.test.tsx`, a ação chegando ao detalhe |
 
