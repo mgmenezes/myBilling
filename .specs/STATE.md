@@ -501,11 +501,18 @@
 
 - **Feature**: `fixos-em-todo-mes` (AD-032). Branch `feat/fixos-em-todo-mes`, worktree
   `.worktrees/ordenar-lancamentos`, a partir da `main` em `2565f17`, que está em produção com o CI verde.
-- **Completed**: FTM-01 a FTM-04 implementados. Sem migration nova.
+- **Completed**: FTM-01 a FTM-04 verificados (`fixos-em-todo-mes/validation.md`, rodada 2, PASS em
+  `6010242`: 31 de 31 critérios, 98 de 100 falhas injetadas mortas). A rodada 1 reprovou por falta de
+  prova. Depois do PASS entraram três testes pedidos nas observações O1, O3 e O4, sem mexer em código de
+  produção. Sem migration nova.
 - **In-progress**: nada.
 - **Next step**: pedir ao dono autorização para o `git push` na `main` e conferir CI e Vercel.
   Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra pessoa mudou, e fixo
   com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
+- **Observações da verificação**: `detalhe-do-fixo.tsx` confere só a previsão para mostrar o acerto, o
+  que equivale a conferir a ocorrência (O5); a revalidação de Todo mês é provada pela chamada na
+  integração e pelo efeito no e2e, medido só no servidor de desenvolvimento (O2); as actions de
+  `pagamentos.ts` não validam o payload com Zod, e já era assim antes desta fatia.
 - **Lacuna baixa**: no celular, fechar o painel aberto pela barra compacta antes de a lista responder
   perde o foco do teclado se o filtro encurtar a lista (`lancamentos-no-celular/validation.md`, R1).
 - **Em aberto com o dono**: as decisões marcadas "n" na tabela de premissas de
