@@ -187,12 +187,12 @@ test("o total exibido é o da linha que restou, e não o do mês (REDE-01, AC 6)
   await semearTresGastos(page);
 
   /* Sem filtro: os três, somando 60,00. */
-  await expect(filtros(page).getByText(/3 lançamentos\. Total/)).toContainText("R$ 60,00");
+  await expect(filtros(page).getByRole("status")).toHaveText("3 lançamentos. Total R$ 60,00");
 
   await filtros(page).getByLabel("Buscar por descrição").fill("farm");
   await expect(page).toHaveURL(/busca=farm/);
 
-  const resumo = filtros(page).getByText(/lançamento/);
+  const resumo = filtros(page).getByRole("status");
   await expect(resumo).toContainText("1 lançamento com 1 filtro");
   await expect(resumo).toContainText("R$ 20,00");
   await expect(resumo).not.toContainText("R$ 60,00");
@@ -247,7 +247,7 @@ test("recarregar com o filtro na URL preserva o filtro", async ({ page }) => {
   await expect(filtros(page).getByLabel("Buscar por descrição")).toHaveValue("academia");
   await expect(linha(page, "Academia")).toBeVisible();
   await expect(linha(page, "Farmácia")).toHaveCount(0);
-  await expect(filtros(page).getByText(/lançamento/)).toContainText("R$ 30,00");
+  await expect(filtros(page).getByRole("status")).toContainText("R$ 30,00");
 });
 
 test("clicar num indicador do painel abre a lista já filtrada (REDE-02, AC 3)", async ({
@@ -270,7 +270,9 @@ test("clicar num indicador do painel abre a lista já filtrada (REDE-02, AC 3)",
   await expect(page).toHaveURL(new RegExp(`/${MARCO}/lancamentos\\?natureza=DESPESA$`));
   /* O total da lista é o número que estava no indicador, e a receita ficou de
      fora: é a divergência que REDE-02 existe para impedir. */
-  await expect(filtros(page).getByText(/lançamentos com 1 filtro/)).toContainText("R$ 60,00");
+  const resumo = filtros(page).getByRole("status");
+  await expect(resumo).toContainText("lançamentos com 1 filtro");
+  await expect(resumo).toContainText("R$ 60,00");
   await expect(linha(page, "Reembolso")).toHaveCount(0);
   await expect(linha(page, "Farmácia")).toBeVisible();
 });

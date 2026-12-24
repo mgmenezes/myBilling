@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CorDeCategoria } from "@/domain";
 import { formatarBRL } from "@/lib/formatar";
 import { CLASSES_DA_COR } from "./cor-de-categoria";
@@ -19,8 +19,12 @@ import { CLASSES_DA_COR } from "./cor-de-categoria";
  *
  * **"+N categorias" revela, não corta.** Seis chips cabem em uma linha e meia
  * no computador. O resto entra na mesma coleção quando a pessoa pede, e a
- * coleção quebra linha: nenhum chip some atrás de `overflow`, nem encolhe até
- * perder o valor.
+ * coleção quebra linha: nenhum chip encolhe até perder o valor.
+ *
+ * **No celular a coleção é uma faixa que desliza** (CEL-02, ACs 2 e 3), em vez
+ * de quatro linhas de chips na frente da lista. Ela vai de borda a borda da
+ * tela, e o chip cortado na borda é o que diz que há mais. O chip ativo é
+ * trazido à vista, senão o filtro estaria aplicado sem nada que o mostrasse.
  *
  * **O chip inativo tem a cor da categoria** (COR-03, AC 4), a mesma da pill e
  * da barra, com o nome sempre escrito nele. O ativo continua invertido: o
@@ -48,11 +52,14 @@ function pinturaDoChip(categoria: TotalDeCategoria, pressionado: boolean): strin
   return `border-transparent ${CLASSES_DA_COR[categoria.cor].pill} hover:border-line-strong`;
 }
 
+/** O respiro entre o chip ativo e a borda da tela, o mesmo da página. */
+const MARGEM_DA_FAIXA = 16;
+
 /** Quantos chips aparecem antes do "+N". */
 const VISIVEIS = 6;
 
 const CHIP =
-  "inline-flex min-h-11 items-center rounded-pill border px-3.5 py-1.5 text-left text-[14px] " +
+  "inline-flex min-h-11 items-center rounded-pill border px-3.5 py-1.5 text-left text-[14px] max-md:whitespace-nowrap " +
   "transition-colors duration-200";
 
 export function ChipsDeCategoria({
@@ -73,6 +80,22 @@ export function ChipsDeCategoria({
     () => categorias.findIndex((categoria) => categoria.id === ativa) >= VISIVEIS,
   );
 
+  const faixa = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const lista = faixa.current;
+    const chip = lista?.querySelector<HTMLElement>("[aria-pressed='true']")?.parentElement;
+    if (ativa === null || lista === null || !chip) {
+      return;
+    }
+    const daLista = lista.getBoundingClientRect();
+    const doChip = chip.getBoundingClientRect();
+    if (doChip.left < daLista.left + MARGEM_DA_FAIXA) {
+      lista.scrollLeft += doChip.left - daLista.left - MARGEM_DA_FAIXA;
+    } else if (doChip.right > daLista.right - MARGEM_DA_FAIXA) {
+      lista.scrollLeft += doChip.right - daLista.right + MARGEM_DA_FAIXA;
+    }
+  }, [ativa]);
+
   if (categorias.length === 0) {
     return null;
   }
@@ -82,14 +105,21 @@ export function ChipsDeCategoria({
 
   return (
     <div className="flex flex-col gap-1">
-      <span id={`${id}-rotulo`} className="text-[13px] text-ink-muted">
+      <span id={`${id}-rotulo`} className="text-[13px] text-ink-muted max-md:sr-only">
         Categoria
       </span>
-      <ul id={`${id}-lista`} aria-labelledby={`${id}-rotulo`} className="flex flex-wrap gap-2">
+      {/* O `py-1.5` devolvido em margem dá lugar ao anel de foco, que a faixa
+          deslizante cortaria. */}
+      <ul
+        ref={faixa}
+        id={`${id}-lista`}
+        aria-labelledby={`${id}-rotulo`}
+        className="flex flex-wrap gap-2 max-md:-mx-4 max-md:-my-1.5 max-md:flex-nowrap max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-4 max-md:py-1.5 max-md:[scrollbar-width:none] max-md:sm:-mx-6 max-md:sm:px-6"
+      >
         {mostradas.map((categoria) => {
           const pressionado = categoria.id === ativa;
           return (
-            <li key={categoria.id}>
+            <li key={categoria.id} className="max-md:shrink-0">
               <button
                 type="button"
                 aria-pressed={pressionado}
@@ -109,7 +139,7 @@ export function ChipsDeCategoria({
           );
         })}
         {escondidas > 0 ? (
-          <li>
+          <li className="max-md:shrink-0">
             <button
               type="button"
               aria-expanded={abertas}

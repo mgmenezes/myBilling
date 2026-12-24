@@ -32,6 +32,10 @@ import { useEffect, useId, useRef, useState } from "react";
  * que é a tarefa da área. A discreta, sem preenchimento, é a do rodapé do menu
  * lateral: importar é ferramenta de largada, e o azul é escasso (TRES-01).
  *
+ * **Com `rotuloCurto`, o botão mostra só ele abaixo de 640 px,** para caber na
+ * linha do título. O nome acessível continua sendo o texto inteiro, que o
+ * contém (CEL-03, AC 8).
+ *
  * **Com `icone`, o botão mostra só ele abaixo de 640 px.** O texto continua no
  * botão, para leitor de tela, e o nome acessível é o mesmo em toda largura.
  */
@@ -48,6 +52,7 @@ export function DialogoDeCadastro({
   titulo,
   variante = "primario",
   icone,
+  rotuloCurto,
   children,
 }: {
   readonly rotuloDoBotao: string;
@@ -55,6 +60,8 @@ export function DialogoDeCadastro({
   readonly variante?: keyof typeof CLASSE_DO_BOTAO;
   /** Toma o lugar do texto no celular. Decorativo: o nome é o `rotuloDoBotao`. */
   readonly icone?: React.ReactNode;
+  /** Toma o lugar do texto no celular. Precisa ser um trecho do `rotuloDoBotao`. */
+  readonly rotuloCurto?: string;
   readonly children: React.ReactNode;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -72,14 +79,14 @@ export function DialogoDeCadastro({
         onClick={abrir}
         aria-haspopup="dialog"
         aria-expanded={aberto}
-        className={`${CLASSE_DO_BOTAO[variante]} ${icone === undefined ? "" : "shrink-0 max-sm:relative max-sm:size-11 max-sm:justify-center max-sm:px-0"}`}
+        className={`${CLASSE_DO_BOTAO[variante]} ${icone === undefined ? "" : "shrink-0 max-sm:relative max-sm:size-11 max-sm:justify-center max-sm:px-0"} ${rotuloCurto === undefined ? "" : "shrink-0 max-sm:relative max-sm:px-5"}`}
       >
-        {icone === undefined ? (
+        {icone === undefined && rotuloCurto === undefined ? (
           rotuloDoBotao
         ) : (
           <>
             <span aria-hidden="true" className="sm:hidden">
-              {icone}
+              {icone ?? rotuloCurto}
             </span>
             <span className="max-sm:sr-only">{rotuloDoBotao}</span>
           </>
@@ -100,16 +107,29 @@ export function DialogoDeCadastro({
  * "Todo mês", que abria um diálogo só a partir do botão de cada cartão; desde
  * o AD-021 a edição do fixo abre no painel, e o único que o usa é o
  * `DialogoDeCadastro`.
+ *
+ * `folha` é o painel preso embaixo da tela, da altura do conteúdo: escolha
+ * curta que se faz olhando a lista (CEL-02). Sobe ao abrir, e a regra global de
+ * movimento reduzido tira a animação.
  */
+const FORMATO = {
+  janela:
+    "m-auto max-w-[42rem] rounded-none border sm:rounded-xl max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none",
+  folha:
+    "mx-auto mt-auto mb-0 max-w-[42rem] rounded-t-xl border border-b-0 transition-transform duration-200 ease-out starting:translate-y-full max-sm:max-w-none max-sm:border-x-0",
+} as const;
+
 export function Dialogo({
   ref,
   titulo,
   aoFechar,
+  formato = "janela",
   children,
 }: {
   readonly ref: React.RefObject<HTMLDialogElement | null>;
   readonly titulo: string;
   readonly aoFechar: () => void;
+  readonly formato?: keyof typeof FORMATO;
   readonly children: React.ReactNode;
 }) {
   const id = useId();
@@ -146,7 +166,7 @@ export function Dialogo({
             fechar();
           }
         }}
-        className="m-auto w-full max-w-[42rem] rounded-none border border-line bg-canvas p-0 text-ink backdrop:bg-[color-mix(in_oklab,var(--color-ink)_45%,transparent)] sm:rounded-xl max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none"
+        className={`w-full border-line bg-canvas p-0 text-ink backdrop:bg-[color-mix(in_oklab,var(--color-ink)_45%,transparent)] ${FORMATO[formato]}`}
       >
         <div className="flex max-h-[85dvh] flex-col gap-4 overflow-y-auto p-5 max-sm:max-h-dvh sm:p-6">
           <div className="flex items-start justify-between gap-4">

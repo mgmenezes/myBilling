@@ -244,13 +244,13 @@ describe("o total e a contagem exibidos são os recebidos (REDE-01, AC 6)", () =
   it("imprime a quantidade e o total do que restou", () => {
     montar({ quantidadeVisivel: 3, totalVisivel: "R$ 45,67" });
 
-    expect(screen.getByText(/3 lançamentos/).textContent).toContain("R$ 45,67");
+    expect(screen.getByRole("status").textContent).toBe("3 lançamentos. Total R$ 45,67");
   });
 
   it("usa o singular quando restou um só", () => {
     montar({ quantidadeVisivel: 1, totalVisivel: "R$ 10,00" });
 
-    expect(screen.getByText(/^1 lançamento\./).textContent).toContain("R$ 10,00");
+    expect(screen.getByRole("status").textContent).toBe("1 lançamento. Total R$ 10,00");
   });
 
   it("não imprime filtro ativo quando a URL não tem nenhum", () => {
@@ -263,14 +263,14 @@ describe("o total e a contagem exibidos são os recebidos (REDE-01, AC 6)", () =
     estado.parametros = new URLSearchParams(`categoriaId=${CATEGORIA_X}&situacao=PAGO`);
     montar({ quantidadeVisivel: 2 });
 
-    expect(screen.getByText(/2 lançamentos com 2 filtros/)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(/2 lançamentos com 2 filtros/);
   });
 
   it("anuncia o filtro ativo no singular quando só há um", () => {
     estado.parametros = new URLSearchParams("situacao=PAGO");
     montar({ quantidadeVisivel: 2 });
 
-    expect(screen.getByText(/2 lançamentos com 1 filtro\./)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(/2 lançamentos com 1 filtro\./);
   });
 });
 
@@ -319,6 +319,88 @@ describe("limpar filtros devolve a lista inteira do mês", () => {
     montar({ quantidadeVisivel: 0, totalVisivel: "R$ 0,00" });
 
     expect(screen.getByRole("button", { name: "Limpar filtros" })).toBeDefined();
-    expect(screen.getByText(/lançamentos com 1 filtro/)).toBeDefined();
+    expect(screen.getByRole("status").textContent).toMatch(/lançamentos com 1 filtro/);
+  });
+});
+
+/**
+ * O painel do celular (CEL-02). O jsdom não aplica as larguras nem tem
+ * `showModal`: onde cada coisa aparece, o foco e a espera pela lista estão em
+ * `e2e/lancamentos-no-celular.spec.ts`.
+ */
+describe('o painel de "Filtros" (CEL-02)', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+  });
+
+  const botao = () => screen.getByRole("button", { name: /^Filtros/ });
+  const painel = () => screen.getByRole("dialog", { name: "Filtros" });
+
+  it("o botão conta só pessoa, meio e situação, no singular e no plural (AC 8)", () => {
+    estado.parametros = new URLSearchParams(`busca=agua&categoriaId=${CATEGORIA_X}`);
+    montar();
+    expect(botao().textContent).toBe("Filtros");
+    cleanup();
+
+    estado.parametros = new URLSearchParams(`busca=agua&situacao=PAGO`);
+    montar();
+    expect(botao().textContent).toBe("Filtros1 ativo");
+    cleanup();
+
+    estado.parametros = new URLSearchParams(
+      `situacao=PAGO&usuarioId=${PESSOA_A}&meioPagamentoId=${CONTA}`,
+    );
+    montar();
+    expect(botao().textContent).toBe("Filtros3 ativos");
+  });
+
+  it("aberto, tem os quatro seletores, e não sobra uma segunda cópia no cartão (AC 4)", () => {
+    montar();
+    expect(botao().getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(botao());
+
+    expect(botao().getAttribute("aria-expanded")).toBe("true");
+    const nomes = ["Meio de pagamento", "Pessoa", "Situação", "Ordenar por"];
+    for (const nome of nomes) {
+      expect(within(painel()).getByRole("combobox", { name: nome })).toBeDefined();
+    }
+    expect(screen.getAllByRole("combobox")).toHaveLength(4);
+  });
+
+  it('"Ver N lançamentos" segue a contagem, no singular quando é um, e fecha (ACs 5 e 7)', () => {
+    montar({ quantidadeVisivel: 12 });
+    fireEvent.click(botao());
+    fireEvent.click(within(painel()).getByRole("button", { name: "Ver 12 lançamentos" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("combobox")).toHaveLength(4);
+    expect(replace).not.toHaveBeenCalled();
+    cleanup();
+
+    montar({ quantidadeVisivel: 1 });
+    fireEvent.click(botao());
+    expect(within(painel()).getByRole("button", { name: "Ver 1 lançamento" })).toBeDefined();
+  });
+
+  it('"Limpar" tira os três do painel e mantém busca e categoria, com ele aberto (AC 9)', () => {
+    estado.parametros = new URLSearchParams(
+      `busca=agua&categoriaId=${CATEGORIA_X}&situacao=PAGO&usuarioId=${PESSOA_A}&meioPagamentoId=${CONTA}`,
+    );
+    montar();
+    fireEvent.click(botao());
+
+    fireEvent.click(within(painel()).getByRole("button", { name: "Limpar" }));
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith(`?busca=agua&categoriaId=${CATEGORIA_X}`, {
+      scroll: false,
+    });
+    expect(painel()).toBeDefined();
   });
 });

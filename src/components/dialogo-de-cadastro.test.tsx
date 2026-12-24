@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DialogoDeCadastro } from "./dialogo-de-cadastro";
@@ -174,6 +174,21 @@ describe("DialogoDeCadastro — variante do botão (TRES-01, azul escasso)", () 
 
     const botao = screen.getByRole("button", { name: "Importar planilha" });
     expect(botao.contains(screen.getByTestId("icone"))).toBe(true);
+  });
+
+  it("com rótulo curto, mostra os dois textos e o nome é só o inteiro (CEL-03, AC 8)", () => {
+    render(
+      <DialogoDeCadastro
+        rotuloDoBotao="+ Novo lançamento"
+        rotuloCurto="+ Novo"
+        titulo="Novo lançamento"
+      >
+        <p>conteúdo</p>
+      </DialogoDeCadastro>,
+    );
+
+    const botao = screen.getByRole("button", { name: "+ Novo lançamento" });
+    expect(within(botao).getByText("+ Novo").getAttribute("aria-hidden")).toBe("true");
   });
 
   it("a variante discreta não usa o azul de ação", () => {

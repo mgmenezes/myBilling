@@ -75,7 +75,8 @@ sabendo quanto foi para ela, para não descer a lista inteira.
    que filtra por `categoriaId=sem-categoria`
 4. WHEN há mais de 6 categorias THEN o sistema SHALL mostrar as 6 de maior gasto e um botão "+N
    categorias", com `aria-expanded`, que revela as outras na mesma coleção, que quebra linha e não
-   corta nenhum chip
+   corta nenhum chip. **Abaixo de 768 px, substituído por CEL-02 AC 2** (`lancamentos-no-celular`): os
+   chips deslizam numa linha só
 5. WHEN a pessoa toca num chip THEN o sistema SHALL filtrar a lista por aquela categoria, gravando
    `categoriaId` na URL e mantendo os outros filtros
 6. WHEN a pessoa toca no chip da categoria ativa THEN o sistema SHALL tirar o filtro de categoria
@@ -135,7 +136,7 @@ topo.
 4. The system SHALL mostrar cada filtro ativo na barra como um botão com o nome do filtro e "×", com
    nome acessível "Tirar o filtro <nome>", que tira só aquele filtro
 5. WHEN a pessoa aciona "Filtros" THEN o sistema SHALL rolar até o cartão de filtros e focar o
-   primeiro controle dele
+   primeiro controle dele. **Abaixo de 768 px, substituído por CEL-02 AC 10**: abre o painel de filtros
 6. The system SHALL reservar no topo da rolagem (`scroll-padding-top`) a altura da barra, para que
    ela não cubra o elemento com foco
 7. WHILE a largura é de 400 px o sistema SHALL mostrar no máximo 2 filtros ativos na barra e "+N"

@@ -265,6 +265,45 @@ describe('"Filtros" leva ao cartão (LST-03, AC 5)', () => {
   });
 });
 
+describe('"Filtros" abre o painel no celular (CEL-02, AC 10)', () => {
+  function montarComPainel(desenhado: boolean) {
+    const rolar = vi.fn();
+    const abrir = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    render(
+      <>
+        <div id="cartao-teste">
+          <input aria-label="Primeiro campo do cartão" />
+          <button type="button" data-abre-filtros="" onClick={abrir}>
+            Abre o painel
+          </button>
+        </div>
+        <BarraDeFiltrosCompacta alvo="cartao-teste" ativos={ATIVOS} />
+      </>,
+    );
+    /* O jsdom não desenha: quem está à vista tem ao menos um retângulo. */
+    screen.getByRole("button", { name: "Abre o painel" }).getClientRects = () =>
+      (desenhado ? [{}] : []) as unknown as DOMRectList;
+    cartaoNaTela(false);
+    fireEvent.click(within(barra()).getByRole("button", { name: "Filtros" }));
+    return { rolar, abrir };
+  }
+
+  it("com o botão do cartão à vista, abre o painel e não rola", () => {
+    const { rolar, abrir } = montarComPainel(true);
+
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(rolar).not.toHaveBeenCalled();
+  });
+
+  it("no computador, onde ele não aparece, leva ao cartão como antes", () => {
+    const { rolar, abrir } = montarComPainel(false);
+
+    expect(abrir).not.toHaveBeenCalled();
+    expect(rolar).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("o topo da rolagem reserva a altura da barra (LST-03, AC 6)", () => {
   const css = readFileSync(join(import.meta.dirname, "..", "app", "globals.css"), "utf8");
 

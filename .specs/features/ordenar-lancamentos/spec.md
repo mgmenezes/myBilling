@@ -61,7 +61,7 @@ acabando, para ordenar por nome, e para saber em qual cartão cada compra está,
 4. WHEN a ordem é "Nome (A a Z)" THEN o sistema SHALL listar por descrição em ordem alfabética do português, sem distinguir maiúscula nem acento
 5. IF dois lançamentos empatam na ordem escolhida THEN o sistema SHALL mantê-los na ordem de "Data", que é sempre a mesma de uma carga para outra
 6. WHEN a ordem é "Data" THEN o sistema SHALL listar como hoje, da data mais antiga para a mais nova
-7. The sistema SHALL oferecer, no cartão de filtros, o seletor "Ordenar por" com "Data", "Parcelas acabando" e "Nome (A a Z)", nessa ordem
+7. The sistema SHALL oferecer, no cartão de filtros, o seletor "Ordenar por" com "Data", "Parcelas acabando" e "Nome (A a Z)", nessa ordem. **Abaixo de 768 px ele fica no painel "Filtros"** (CEL-02, `lancamentos-no-celular`)
 8. WHEN a pessoa escolhe uma ordem THEN o sistema SHALL reordenar a lista sem mudar filtro, total nem contagem
 9. WHEN a lista é aberta de novo, em qualquer mês, no mesmo aparelho THEN o sistema SHALL usar a última ordem escolhida
 10. IF nenhuma ordem foi escolhida, ou o que está guardado não é uma ordem conhecida, THEN o sistema SHALL usar "Data"

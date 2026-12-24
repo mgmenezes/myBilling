@@ -1,9 +1,10 @@
 "use client";
 
-import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
-import { useId } from "react";
+import { FunnelSimpleIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { OrdemDosLancamentos } from "@/application/mes/ordenar-lancamentos";
 import { ChipsDeCategoria, type TotalDeCategoria } from "./chips-de-categoria";
+import { Dialogo } from "./dialogo-de-cadastro";
 import { useFiltrosNaUrl } from "./filtros-na-url";
 import type { OpcaoDeCadastro } from "./form-compra";
 import { SeletorDeOrdem } from "./seletor-de-ordem";
@@ -29,11 +30,25 @@ import { SeletorDeOrdem } from "./seletor-de-ordem";
  *
  * **A contagem fica numa região `role="status"`**, e só nela: é ela que diz a
  * quem não vê a lista que o filtro mudou o que está na tela (LST-01, AC 8).
+ *
+ * **Abaixo de 768 px os seletores moram num painel** (CEL-02). Ali eles
+ * empurravam a lista para fora da primeira tela. "Filtros" os abre embaixo da
+ * tela, e o número no botão diz quantos dos escondidos estão ligados. Existe
+ * uma cópia só deles na página: abertos no painel, saem do cartão.
  */
+
+/** Os filtros que, no celular, só se veem abrindo o painel. */
+const DO_PAINEL = ["meioPagamentoId", "usuarioId", "situacao"] as const;
 
 const CAMPO =
   "min-h-11 rounded-md border border-line bg-surface px-3.5 py-2 text-[15px] text-ink " +
   "transition-colors duration-200 hover:border-line-strong";
+
+const SITUACOES = [
+  { id: "PENDENTE", nome: "Pendente" },
+  { id: "PAGO", nome: "Pago" },
+  { id: "VENCIDO", nome: "Vencido" },
+];
 
 export function FiltrosDeLancamentos({
   categorias,
@@ -52,16 +67,23 @@ export function FiltrosDeLancamentos({
   readonly totalVisivel: string;
   readonly quantidadeVisivel: number;
 }) {
-  const { parametros, busca, setBusca, navegarCom, limparTudo } = useFiltrosNaUrl();
+  const { parametros, naUrl, busca, setBusca, navegarCom, limparTudo, navegando } =
+    useFiltrosNaUrl();
   const id = useId();
+  const [painelAberto, setPainelAberto] = useState(false);
 
+  /* Os da URL, e não os recém-escolhidos: a frase da contagem fala da lista que
+     está na tela, e é lida em voz alta quando muda. */
   const ativos = ["busca", "categoriaId", "meioPagamentoId", "usuarioId", "situacao", "natureza"]
-    .map((chave) => parametros.get(chave))
+    .map((chave) => naUrl.get(chave))
     .filter((valor) => valor !== null && valor !== "").length;
+
+  const noPainel = DO_PAINEL.filter((chave) => (parametros.get(chave) ?? "") !== "").length;
 
   function seletor(
     chave: string,
     rotulo: string,
+    todos: string,
     opcoes: ReadonlyArray<{ readonly id: string; readonly nome: string }>,
   ) {
     return (
@@ -75,7 +97,7 @@ export function FiltrosDeLancamentos({
           value={parametros.get(chave) ?? ""}
           onChange={(evento) => navegarCom({ [chave]: evento.target.value })}
         >
-          <option value="">Todas</option>
+          <option value="">{todos}</option>
           {opcoes.map((opcao) => (
             <option key={opcao.id} value={opcao.id}>
               {opcao.nome}
@@ -86,29 +108,57 @@ export function FiltrosDeLancamentos({
     );
   }
 
+  const seletores = (
+    <>
+      {seletor("meioPagamentoId", "Meio de pagamento", "Todos", meios)}
+      {seletor("usuarioId", "Pessoa", "Todas", usuarios)}
+      {seletor("situacao", "Situação", "Todas", SITUACOES)}
+      <SeletorDeOrdem ordem={ordem} className={CAMPO} />
+    </>
+  );
+
   return (
     /* A partir de 1.536 px o cartão é a coluna da direita da lista
        (DENS-03): sem moldura, os seletores empilhados e a contagem no alto. */
-    <search className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 sm:p-5 2xl:rounded-none 2xl:border-0 2xl:bg-transparent 2xl:p-6">
+    <search className="flex flex-col gap-3 md:gap-4 md:rounded-xl md:border md:border-line md:bg-surface md:p-5 2xl:rounded-none 2xl:border-0 2xl:bg-transparent 2xl:p-6">
       <div className="flex flex-col gap-1">
-        <label className="text-[13px] text-ink-muted" htmlFor={`${id}-busca`}>
+        <label className="text-[13px] text-ink-muted max-md:sr-only" htmlFor={`${id}-busca`}>
           Buscar por descrição
         </label>
-        <div className="relative">
-          <MagnifyingGlassIcon
-            size={17}
-            weight="bold"
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-muted"
-          />
-          <input
-            id={`${id}-busca`}
-            type="search"
-            value={busca}
-            onChange={(evento) => setBusca(evento.target.value)}
-            placeholder="mercado, gasolina, academia"
-            className={`${CAMPO} w-full pl-10`}
-          />
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <MagnifyingGlassIcon
+              size={17}
+              weight="bold"
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              id={`${id}-busca`}
+              type="search"
+              value={busca}
+              onChange={(evento) => setBusca(evento.target.value)}
+              placeholder="Ex.: mercado"
+              className={`${CAMPO} w-full pl-10`}
+            />
+          </div>
+          <button
+            type="button"
+            data-abre-filtros=""
+            aria-haspopup="dialog"
+            aria-expanded={painelAberto}
+            onClick={() => setPainelAberto(true)}
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line bg-surface px-3.5 text-[15px] text-ink transition-colors duration-200 hover:border-line-strong md:hidden"
+          >
+            <FunnelSimpleIcon size={17} weight="bold" aria-hidden="true" />
+            Filtros
+            {noPainel === 0 ? null : (
+              <span className="tabular inline-flex size-6 items-center justify-center rounded-pill bg-inverso text-[13px] text-on-inverso">
+                {noPainel}
+                <span className="sr-only">{noPainel === 1 ? " ativo" : " ativos"}</span>
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
@@ -118,33 +168,24 @@ export function FiltrosDeLancamentos({
         aoEscolher={(categoriaId) => navegarCom({ categoriaId: categoriaId ?? "" })}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-1">
-        {seletor("meioPagamentoId", "Meio de pagamento", meios)}
-        {seletor("usuarioId", "Pessoa", usuarios)}
-        <div className="flex flex-col gap-1">
-          <label className="text-[13px] text-ink-muted" htmlFor={`${id}-situacao`}>
-            Situação
-          </label>
-          <select
-            id={`${id}-situacao`}
-            className={CAMPO}
-            value={parametros.get("situacao") ?? ""}
-            onChange={(evento) => navegarCom({ situacao: evento.target.value })}
-          >
-            <option value="">Todas</option>
-            <option value="PENDENTE">Pendente</option>
-            <option value="PAGO">Pago</option>
-            <option value="VENCIDO">Vencido</option>
-          </select>
+      {painelAberto ? null : (
+        <div className="hidden gap-3 md:grid md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-1">
+          {seletores}
         </div>
-        <SeletorDeOrdem ordem={ordem} className={CAMPO} />
-      </div>
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 2xl:order-first 2xl:border-t-0 2xl:border-b 2xl:pt-0 2xl:pb-3">
-        <p role="status" className="text-[14px] text-ink-muted">
-          {quantidadeVisivel === 1 ? "1 lançamento" : `${quantidadeVisivel} lançamentos`}
-          {ativos === 0 ? "" : ` com ${ativos === 1 ? "1 filtro" : `${ativos} filtros`}`}
-          {". Total "}
+      <div className="flex flex-wrap items-center justify-between gap-3 md:border-t md:border-line md:pt-3 2xl:order-first 2xl:border-t-0 2xl:border-b 2xl:pt-0 2xl:pb-3">
+        <p
+          role="status"
+          className="text-[14px] text-ink-muted max-md:flex max-md:flex-1 max-md:items-baseline max-md:justify-between max-md:gap-3"
+        >
+          <span>
+            {quantidadeVisivel === 1 ? "1 lançamento" : `${quantidadeVisivel} lançamentos`}
+            <span className="max-md:sr-only">
+              {ativos === 0 ? "" : ` com ${ativos === 1 ? "1 filtro" : `${ativos} filtros`}`}
+              {". Total "}
+            </span>
+          </span>
           <span className="tabular text-ink">{totalVisivel}</span>
         </p>
 
@@ -152,13 +193,76 @@ export function FiltrosDeLancamentos({
           <button
             type="button"
             onClick={limparTudo}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-line px-4 text-[14px] text-ink transition-colors duration-200 hover:border-line-strong hover:bg-canvas"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-line px-4 text-[14px] text-ink transition-colors duration-200 hover:border-line-strong hover:bg-canvas max-md:-my-3 max-md:border-0 max-md:px-0 max-md:text-primary-texto"
           >
-            <XIcon size={15} weight="bold" aria-hidden="true" />
+            <XIcon size={15} weight="bold" aria-hidden="true" className="max-md:hidden" />
             Limpar filtros
           </button>
         )}
       </div>
+
+      {painelAberto ? (
+        <PainelDeFiltros
+          aoFechar={() => setPainelAberto(false)}
+          limpar={() => navegarCom({ meioPagamentoId: "", usuarioId: "", situacao: "" })}
+          resultado={
+            navegando
+              ? "Ver lançamentos"
+              : `Ver ${quantidadeVisivel === 1 ? "1 lançamento" : `${quantidadeVisivel} lançamentos`}`
+          }
+        >
+          {seletores}
+        </PainelDeFiltros>
+      ) : null}
     </search>
+  );
+}
+
+/**
+ * Os seletores embaixo da tela (CEL-02, ACs 4 a 9). Cada escolha já filtra a
+ * lista: "Ver N lançamentos" só fecha, e o número é o do que está filtrado.
+ *
+ * Montado só enquanto aberto. O `<dialog>` devolve o foco a quem o abriu ao
+ * fechar, antes de o evento `close` chegar aqui e tirá-lo da página.
+ */
+function PainelDeFiltros({
+  aoFechar,
+  limpar,
+  resultado,
+  children,
+}: {
+  readonly aoFechar: () => void;
+  readonly limpar: () => void;
+  readonly resultado: string;
+  readonly children: ReactNode;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (dialogo.current?.open === false) {
+      dialogo.current.showModal();
+    }
+  }, []);
+
+  return (
+    <Dialogo ref={dialogo} titulo="Filtros" formato="folha" aoFechar={aoFechar}>
+      <div className="flex flex-col gap-4">{children}</div>
+      <div className="flex gap-3 pt-2">
+        <button
+          type="button"
+          onClick={limpar}
+          className="inline-flex min-h-11 items-center justify-center rounded-pill border border-line px-6 text-[15px] text-ink transition-colors duration-200 hover:border-line-strong"
+        >
+          Limpar
+        </button>
+        <button
+          type="button"
+          onClick={() => dialogo.current?.close()}
+          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-pill bg-primary px-6 text-[15px] font-semibold text-on-primary transition-colors duration-200 hover:bg-primary-ativo"
+        >
+          {resultado}
+        </button>
+      </div>
+    </Dialogo>
   );
 }

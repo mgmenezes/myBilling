@@ -68,6 +68,14 @@ export function BarraDeFiltrosCompacta({
     if (cartao === null) {
       return;
     }
+    /* No celular os seletores moram no painel do cartão: abre-se o painel, sem
+       tirar a pessoa do ponto da lista em que está (CEL-02, AC 10). O botão só
+       existe na tela abaixo de 768 px. */
+    const abrePainel = cartao.querySelector<HTMLElement>("[data-abre-filtros]");
+    if (abrePainel !== null && abrePainel.getClientRects().length > 0) {
+      abrePainel.click();
+      return;
+    }
     cartao.scrollIntoView({ block: "start" });
     /* O foco vai antes de a barra sumir: quando o cartão volta à tela a
        barra sai do DOM, e o foco que estava nela cairia no `body`. */
