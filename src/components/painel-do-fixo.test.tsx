@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
 import type {
   criarRecorrencia,
   editarRecorrencia,
@@ -53,6 +54,9 @@ const FIXO_B: ItemDeFixo = {
   valorDoMes: "R$ 1.234,56",
   previstoDoMes: "R$ 1.234,56",
   confirmado: false,
+  ocorrenciaId: "mov-b",
+  pago: false,
+  vencido: false,
   inicio: "Janeiro de 2026",
   comecaDepois: false,
   fim: "Dezembro de 2026",
@@ -108,6 +112,10 @@ const encerrarOk: typeof encerrarRecorrencia = vi.fn(async () => ({
   ok: true as const,
   data: null,
 }));
+const confirmarOk: typeof confirmarValorDaOcorrencia = vi.fn(async (_id, valorCentavos) => ({
+  ok: true as const,
+  data: { valorCentavos },
+}));
 
 function formulario(acoes: {
   criar?: typeof criarRecorrencia;
@@ -140,6 +148,7 @@ interface Opcoes {
   readonly editar?: typeof editarRecorrencia;
   readonly registrar?: typeof registrarNovaVigencia;
   readonly encerrar?: typeof encerrarRecorrencia;
+  readonly confirmarValor?: typeof confirmarValorDaOcorrencia;
 }
 
 function painel(opcoes: Opcoes) {
@@ -155,6 +164,7 @@ function painel(opcoes: Opcoes) {
       formulario={formulario(opcoes)}
       registrarVigencia={opcoes.registrar ?? registrarOk}
       encerrar={opcoes.encerrar ?? encerrarOk}
+      confirmarValor={opcoes.confirmarValor ?? confirmarOk}
     />
   );
 }
@@ -612,5 +622,43 @@ describe("o foco que o botão desabilitado perderia (FIXCOL-08, AC 3)", () => {
 
     expect(document.activeElement).not.toBe(titulo());
     expect(document.activeElement).toBe(mudarValor);
+  });
+});
+
+describe("o acerto do valor do mês dentro do painel (FTM-04, ACs 2 e 6)", () => {
+  it("confirmar pelo painel grava na ocorrência do fixo aberto, e o painel continua no detalhe", async () => {
+    const confirmarValor = vi.fn<typeof confirmarValorDaOcorrencia>(async (_id, valorCentavos) => ({
+      ok: true as const,
+      data: { valorCentavos },
+    }));
+    const aoFechar = vi.fn();
+    const { usuario } = montar({ confirmarValor, aoFechar });
+
+    await usuario.click(
+      within(oPainel()).getByRole("button", { name: "Acertar o valor de Março" }),
+    );
+    await usuario.keyboard("1300{Enter}");
+
+    expect(confirmarValor).toHaveBeenCalledTimes(1);
+    expect(confirmarValor).toHaveBeenCalledWith("mov-b", 130000);
+    expect(noDetalhe()).toBe(true);
+    expect(aoFechar).not.toHaveBeenCalled();
+  });
+
+  it("`Escape` no campo do acerto não fecha o painel; o segundo `Escape`, já fora do campo, fecha", async () => {
+    const aoFechar = vi.fn();
+    const { usuario } = montar({ aoFechar });
+
+    await usuario.click(
+      within(oPainel()).getByRole("button", { name: "Acertar o valor de Março" }),
+    );
+    await usuario.keyboard("{Escape}");
+
+    expect(aoFechar).not.toHaveBeenCalled();
+    expect(within(oPainel()).queryByRole("textbox", { name: /Valor real de Fixo B/ })).toBeNull();
+
+    await usuario.keyboard("{Escape}");
+
+    expect(aoFechar).toHaveBeenCalledTimes(1);
   });
 });

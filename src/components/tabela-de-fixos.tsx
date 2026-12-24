@@ -1,17 +1,26 @@
 "use client";
 
+import type { alternarPagamento as alternarPagamentoAction } from "@/app/actions/pagamentos";
 import type { CorDeCategoria, Natureza } from "@/domain";
+import { BotaoPago } from "./botao-pago";
 import { Chip } from "./ui";
 
 /**
  * Os fixos do mês aberto, em duas seções: "Entradas fixas" e depois "Saídas
  * fixas", uma linha baixa por fixo (FIXCOL-01).
  *
- * **A linha não tem botão de ação.** "Mudar valor", "Editar" e "Encerrar"
- * moram no painel do fixo aberto; repetidos em cada cartão, eles faziam dez
- * fixos passarem da altura da tela. O único botão da linha é o da descrição,
- * que abre o fixo e é o alvo do teclado. Com o mouse, a linha inteira abre:
- * o clique no botão sobe até ela, e o fixo abre uma vez só.
+ * **A linha tem dois botões: o da descrição e o selo de situação.** "Mudar
+ * valor", "Editar" e "Encerrar" moram no painel do fixo aberto; repetidos em
+ * cada cartão, eles faziam dez fixos passarem da altura da tela. O botão da
+ * descrição abre o fixo e é o alvo do teclado. Com o mouse, a linha inteira
+ * abre: o clique no botão sobe até ela, e o fixo abre uma vez só.
+ *
+ * **O selo paga a ocorrência do mês aberto, aqui e só aqui** (FTM-03). Ele
+ * ficava em Lançamentos, que repetia esta lista linha por linha. O clique nele
+ * não sobe até a linha: pagar não abre o painel. Sem ocorrência no mês, não há
+ * o que pagar, e a célula fica vazia. "Vencido" vem junto do nome, com os
+ * outros avisos da linha, e não ao lado do selo: no cartão do celular a faixa
+ * de baixo já leva a categoria, o dia, o meio e o selo.
  *
  * **O valor é o do mês aberto**, já formatado pela página a partir da
  * ocorrência (FIXCOL-02), e não o da vigência. A tabela não soma nada: os
@@ -40,6 +49,11 @@ export interface ItemDeFixo {
   readonly valorDoMes: string | null;
   readonly previstoDoMes: string | null;
   readonly confirmado: boolean;
+  /** A ocorrência do mês, que é o que o selo paga; `null` sem ocorrência. */
+  readonly ocorrenciaId: string | null;
+  readonly pago: boolean;
+  /** Não paga, e o mês aberto já passou. */
+  readonly vencido: boolean;
   /** "Janeiro de 2026". */
   readonly inicio: string;
   /** O início é posterior ao mês aberto. */
@@ -94,9 +108,12 @@ export function TabelaDeFixos({
   saidas,
   totalEntradas,
   totalSaidas,
+  entradasAReceber,
+  saidasAPagar,
   nomeDoMes,
   abertoId,
   aoAbrir,
+  alternarPagamento,
 }: {
   /** Já ordenados pelo dia e pela descrição, por `fixosDoMes`. */
   readonly entradas: ReadonlyArray<ItemDeFixo>;
@@ -104,10 +121,14 @@ export function TabelaDeFixos({
   /** Formatados: "R$ 185,00". */
   readonly totalEntradas: string;
   readonly totalSaidas: string;
+  /** Quantas ocorrências do mês ainda não foram pagas, por seção (FTM-03, AC 5). */
+  readonly entradasAReceber: number;
+  readonly saidasAPagar: number;
   /** "Março", para o cabeçalho "Valor em Março". */
   readonly nomeDoMes: string;
   readonly abertoId: string | null;
   readonly aoAbrir: (id: string) => void;
+  readonly alternarPagamento: typeof alternarPagamentoAction;
 }) {
   if (entradas.length === 0 && saidas.length === 0) {
     return (
@@ -128,9 +149,11 @@ export function TabelaDeFixos({
         colunaDoMeio="Onde cai"
         itens={entradas}
         total={totalEntradas}
+        emAberto={`${entradasAReceber} a receber`}
         nomeDoMes={nomeDoMes}
         abertoId={abertoId}
         aoAbrir={aoAbrir}
+        alternarPagamento={alternarPagamento}
       />
       <SecaoDeFixos
         id="saidas"
@@ -140,9 +163,11 @@ export function TabelaDeFixos({
         colunaDoMeio="Meio"
         itens={saidas}
         total={totalSaidas}
+        emAberto={`${saidasAPagar} a pagar`}
         nomeDoMes={nomeDoMes}
         abertoId={abertoId}
         aoAbrir={aoAbrir}
+        alternarPagamento={alternarPagamento}
       />
     </div>
   );
@@ -156,9 +181,11 @@ function SecaoDeFixos({
   colunaDoMeio,
   itens,
   total,
+  emAberto,
   nomeDoMes,
   abertoId,
   aoAbrir,
+  alternarPagamento,
 }: {
   /** Identificador sem espaço: `aria-labelledby` é uma lista de ids. */
   readonly id: string;
@@ -168,9 +195,12 @@ function SecaoDeFixos({
   readonly colunaDoMeio: string;
   readonly itens: ReadonlyArray<ItemDeFixo>;
   readonly total: string;
+  /** "3 a pagar" ou "1 a receber". */
+  readonly emAberto: string;
   readonly nomeDoMes: string;
   readonly abertoId: string | null;
   readonly aoAbrir: (id: string) => void;
+  readonly alternarPagamento: typeof alternarPagamentoAction;
 }) {
   return (
     <section aria-labelledby={`secao-${id}`} className="flex flex-col gap-3">
@@ -181,7 +211,7 @@ function SecaoDeFixos({
           {titulo}
         </h2>
         <span className="tabular text-[14px] text-ink-muted">
-          {itens.length} · {total}
+          {itens.length} · {total} · {emAberto}
         </span>
       </div>
 
@@ -207,6 +237,12 @@ function SecaoDeFixos({
               <th scope="col" className={`${CABECALHO} md:text-right`}>
                 Valor em {nomeDoMes}
               </th>
+              {/* A última coluna encosta na borda e fica perto do valor: com a
+                  folga inteira, a linha de "Começa em…" quebrava quando o
+                  painel divide a largura com a lista (FIXCOL-01, AC 10). */}
+              <th scope="col" className={`${CABECALHO} md:pointer-fine:pr-0 md:pointer-fine:pl-2`}>
+                Situação
+              </th>
             </tr>
           </thead>
           <tbody className="block md:table-row-group">
@@ -216,6 +252,7 @@ function SecaoDeFixos({
                 item={item}
                 aberto={item.id === abertoId}
                 aoAbrir={aoAbrir}
+                alternarPagamento={alternarPagamento}
               />
             ))}
           </tbody>
@@ -229,10 +266,12 @@ function LinhaDeFixo({
   item,
   aberto,
   aoAbrir,
+  alternarPagamento,
 }: {
   readonly item: ItemDeFixo;
   readonly aberto: boolean;
   readonly aoAbrir: (id: string) => void;
+  readonly alternarPagamento: typeof alternarPagamentoAction;
 }) {
   return (
     /* A linha inteira é o alvo do mouse; o do teclado é o botão da descrição,
@@ -241,7 +280,8 @@ function LinhaDeFixo({
       onClick={() => aoAbrir(item.id)}
       /*
        * Abaixo de 768 px, uma grade de duas linhas: a descrição e o valor em
-       * cima, a categoria, o dia e o meio embaixo (FIXCOL-01, AC 11). Uma
+       * cima, a categoria, o dia, o meio e o selo embaixo (FIXCOL-01, AC 11;
+       * FTM-03, AC 7). Quem cede largura ao selo é o meio, que é cortado. Uma
        * régua só entre as linhas da tabela, como em Lançamentos. A aberta
        * ganha o fundo de elevação e um filete de 2 px na cor primária, à
        * esquerda (FIXCOL-04, AC 7).
@@ -265,6 +305,7 @@ function LinhaDeFixo({
           className="flex min-h-11 w-fit min-w-11 flex-wrap items-center gap-x-2 gap-y-1 rounded-xs text-left md:pointer-fine:min-h-9"
         >
           {item.descricao}
+          {item.vencido ? <Chip tom="negativo">Vencido</Chip> : null}
           {item.encerrada ? <Chip>Encerrado</Chip> : null}
           {item.comecaDepois ? <Chip>Começa em {item.inicio}</Chip> : null}
         </button>
@@ -282,7 +323,7 @@ function LinhaDeFixo({
         dia {item.diaVencimento}
       </td>
       <td
-        className={`${CELULA} col-span-2 col-start-3 row-start-2 text-[14px] text-ink-muted md:whitespace-nowrap`}
+        className={`${CELULA} col-start-3 row-start-2 text-[14px] text-ink-muted max-md:min-w-0 max-md:truncate md:whitespace-nowrap`}
       >
         {item.meio}
       </td>
@@ -295,13 +336,33 @@ function LinhaDeFixo({
           "—"
         ) : (
           /* "confirmado" à esquerda do valor, na mesma linha: a confirmação
-             não depende de cor (FIXO-04, AC 3). */
-          <span className="inline-flex items-baseline justify-end gap-2">
+             não depende de cor (FIXO-04, AC 3). No cartão do celular fica
+             embaixo do valor: ao lado, alargava a coluna que o valor divide
+             com o selo, e a categoria e o dia quebravam (FTM-03, AC 7). */
+          <span className="inline-flex items-baseline justify-end gap-2 max-md:flex-col-reverse max-md:items-end max-md:gap-0">
             {item.confirmado ? (
               <span className="text-[13px] text-ink-muted">confirmado</span>
             ) : null}
             {item.valorDoMes}
           </span>
+        )}
+      </td>
+      {/* A última célula, e não ao lado do valor como em Lançamentos: no
+          cartão do celular ela fica embaixo do valor, na faixa da categoria.
+          O clique para aqui: pagar não abre o painel (FTM-03, AC 2). */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: a célula não é controle; ela só impede que o clique do selo de dentro chegue à linha. O teclado age no selo, que é botão. */}
+      <td
+        className={`${CELULA} col-start-4 row-start-2 max-md:justify-self-end md:whitespace-nowrap md:pointer-fine:pr-0 md:pointer-fine:pl-1`}
+        onClick={(evento) => evento.stopPropagation()}
+      >
+        {item.ocorrenciaId === null ? null : (
+          <BotaoPago
+            lancamentoId={item.ocorrenciaId}
+            descricao={item.descricao}
+            pago={item.pago}
+            rotuloDoPago={item.natureza === "RECEITA" ? "Recebido" : "Pago"}
+            alternar={alternarPagamento}
+          />
         )}
       </td>
     </tr>

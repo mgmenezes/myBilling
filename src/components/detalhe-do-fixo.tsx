@@ -1,4 +1,6 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { confirmarValorDaOcorrencia as confirmarValorAction } from "@/app/actions/pagamentos";
+import { CampoDeValor } from "./campo-de-valor";
 import { CategoriaDoFixo, type ItemDeFixo } from "./tabela-de-fixos";
 import { Chip } from "./ui";
 
@@ -9,6 +11,15 @@ import { Chip } from "./ui";
  * lado quando a conta chegou diferente. A previsão de cada época fica em
  * "Valor ao longo dos meses": as vigências que a página já lia e jogava fora
  * depois de achar a do mês.
+ *
+ * **"Acertar o valor de Março" muda só a ocorrência do mês aberto** (FTM-04):
+ * a conta que veio diferente. Fica logo abaixo do valor, e não entre as ações
+ * do pé, porque é dele que fala; "Mudar valor", lá embaixo, é outra coisa, a
+ * previsão daqui para a frente. Morava na linha de Lançamentos (FIXO-04), que
+ * deixou de listar os fixos. Só existe quando o mês tem a ocorrência com a
+ * previsão gravada: sem ela não há valor para acertar. O `Escape` e o
+ * "Cancelar" fecham o campo, e o painel continua aberto: a tecla não sobe até
+ * ele. Fechado o campo, o foco volta ao botão que o abriu.
  *
  * **"Encerrar" fica no pé, separado e em vermelho**, longe de "Mudar valor" e
  * "Editar", que são as ações de todo dia. O encerrado só oferece "Editar": é
@@ -25,6 +36,7 @@ export function DetalheDoFixo({
   item,
   rotuloDaCompetencia,
   nomeDoMes,
+  confirmarValor,
   aoMudarValor,
   aoEditar,
   aoEncerrar,
@@ -34,12 +46,31 @@ export function DetalheDoFixo({
   readonly rotuloDaCompetencia: string;
   /** "Março", para o selo "vale em Março". */
   readonly nomeDoMes: string;
+  readonly confirmarValor: typeof confirmarValorAction;
   readonly aoMudarValor: () => void;
   readonly aoEditar: () => void;
   readonly aoEncerrar: () => void;
 }) {
   const idDoHistorico = useId();
+  const idDoAcerto = useId();
   const ehSaida = item.natureza === "DESPESA";
+  const { ocorrenciaId, previstoDoMes } = item;
+  const [acertando, setAcertando] = useState(false);
+  const botaoDoAcerto = useRef<HTMLButtonElement>(null);
+  /* Só o fechamento do campo devolve o foco: a montagem do detalhe não o pede. */
+  const fechouOCampo = useRef(false);
+
+  useEffect(() => {
+    if (!acertando && fechouOCampo.current) {
+      fechouOCampo.current = false;
+      botaoDoAcerto.current?.focus();
+    }
+  }, [acertando]);
+
+  function fecharOCampo(): void {
+    fechouOCampo.current = true;
+    setAcertando(false);
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -53,6 +84,39 @@ export function DetalheDoFixo({
         {item.confirmado ? (
           <p className="text-[13px] text-ink-muted">confirmado · previa {item.previstoDoMes}</p>
         ) : null}
+        {ocorrenciaId === null || previstoDoMes === null ? null : acertando ? (
+          /* O `Escape` é do campo: sem parar aqui, ele fecharia o painel
+             inteiro (FTM-04, AC 6). */
+          // biome-ignore lint/a11y/noStaticElementInteractions: o `div` não é controle; ele só impede que o `Escape` do campo de dentro chegue ao painel.
+          <div
+            className="pt-2"
+            onKeyDown={(evento) => {
+              if (evento.key === "Escape") {
+                evento.stopPropagation();
+              }
+            }}
+          >
+            <CampoDeValor
+              id={idDoAcerto}
+              rotulo={`Valor real de ${item.descricao} em ${nomeDoMes}`}
+              marcador={previstoDoMes}
+              acao="Confirmar"
+              apoio={`Muda só ${nomeDoMes}. Os outros meses continuam com a previsão.`}
+              aEsquerda
+              gravar={(centavos) => confirmarValor(ocorrenciaId, centavos)}
+              fechar={fecharOCampo}
+            />
+          </div>
+        ) : (
+          <button
+            ref={botaoDoAcerto}
+            type="button"
+            onClick={() => setAcertando(true)}
+            className="-ml-2 min-h-11 w-fit rounded-pill px-2 text-left text-[14px] font-semibold text-primary-texto transition-colors duration-200 hover:bg-surface-strong md:pointer-fine:min-h-9"
+          >
+            Acertar o valor de {nomeDoMes}
+          </button>
+        )}
       </div>
 
       {item.encerrada ? (

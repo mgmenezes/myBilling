@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { alternarPagamento, confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
 import type {
   criarRecorrencia,
   editarRecorrencia,
@@ -50,6 +51,9 @@ const FIXO_A: ItemDeFixo = {
   valorDoMes: "R$ 105,00",
   previstoDoMes: "R$ 100,00",
   confirmado: true,
+  ocorrenciaId: "mov-a",
+  pago: false,
+  vencido: false,
   inicio: "Janeiro de 2026",
   comecaDepois: false,
   fim: null,
@@ -70,6 +74,7 @@ const FIXO_B: ItemDeFixo = {
   valorDoMes: "R$ 50,00",
   previstoDoMes: "R$ 50,00",
   confirmado: false,
+  ocorrenciaId: "mov-b",
 };
 const ENTRADA_A: ItemDeFixo = {
   ...FIXO_A,
@@ -81,6 +86,7 @@ const ENTRADA_A: ItemDeFixo = {
   valorDoMes: "R$ 1.000,00",
   previstoDoMes: "R$ 1.000,00",
   confirmado: false,
+  ocorrenciaId: "mov-e",
 };
 
 const FORMULARIO: ContextoDoFormulario = {
@@ -105,12 +111,24 @@ afterEach(() => {
   refresh.mockReset();
   navegar.mockReset();
   empurrar.mockReset();
+  alternar.mockClear();
+  confirmar.mockClear();
 });
 
 interface Opcoes {
   readonly saidas?: ReadonlyArray<ItemDeFixo>;
   readonly fixoInicial?: string | null;
+  readonly saidasAPagar?: number;
 }
+
+const alternar = vi.fn<typeof alternarPagamento>(async (lancamentoId, pago) => ({
+  ok: true as const,
+  data: { lancamentoId, pagoEm: pago ? "2026-03-05" : null },
+}));
+const confirmar = vi.fn<typeof confirmarValorDaOcorrencia>(async (_id, valorCentavos) => ({
+  ok: true as const,
+  data: { valorCentavos },
+}));
 
 function tela(opcoes: Opcoes) {
   return (
@@ -122,10 +140,14 @@ function tela(opcoes: Opcoes) {
       saidas={opcoes.saidas ?? [FIXO_A, FIXO_B]}
       totalEntradas="R$ 1.000,00"
       totalSaidas="R$ 155,00"
+      entradasAReceber={1}
+      saidasAPagar={opcoes.saidasAPagar ?? 2}
       fixoInicial={opcoes.fixoInicial ?? null}
       formulario={FORMULARIO}
       registrarVigencia={vi.fn() as unknown as typeof registrarNovaVigencia}
       encerrar={vi.fn() as unknown as typeof encerrarRecorrencia}
+      alternarPagamento={alternar}
+      confirmarValor={confirmar}
     />
   );
 }
@@ -443,5 +465,73 @@ describe("o endereço com a navegação pendente (FIXCOL-09, ACs 1 e 4)", () => 
     await usuario.click(botaoNovo());
 
     expect(navegar).toHaveBeenLastCalledWith("?outro=1", { scroll: false });
+  });
+});
+
+describe("pagar e acertar o valor sem sair da tela (FTM-03, ACs 2 e 5; FTM-04, AC 2)", () => {
+  function selo(descricao: string): HTMLElement {
+    return screen.getByRole("button", { name: `Previsto, ${descricao}` });
+  }
+
+  it("o selo da linha grava o pagamento da ocorrência, não abre o painel e não mexe no endereço", async () => {
+    const { usuario } = montar();
+
+    await usuario.click(selo("Fixo B"));
+
+    expect(alternar).toHaveBeenCalledTimes(1);
+    expect(alternar).toHaveBeenCalledWith("mov-b", true);
+    expect(nadaAberto()).toBe(true);
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it("com um fixo aberto, pagar outro não troca o fixo aberto", async () => {
+    const { usuario } = montar({ fixoInicial: "rec-a" });
+
+    await usuario.click(selo("Fixo B"));
+
+    expect(alternar).toHaveBeenCalledWith("mov-b", true);
+    expect(tituloDoPainel().textContent).toBe("Fixo A");
+  });
+
+  it('cada seção diz quantas faltam: "2 · R$ 155,00 · 2 a pagar" e "1 · R$ 1.000,00 · 1 a receber"', () => {
+    montar();
+
+    expect(
+      within(screen.getByRole("region", { name: "Saídas fixas" })).getByText(
+        "2 · R$ 155,00 · 2 a pagar",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: "Entradas fixas" })).getByText(
+        "1 · R$ 1.000,00 · 1 a receber",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("quando a página relê com uma a menos, a seção passa a dizer 1 a pagar", () => {
+    const { mudar } = montar();
+
+    mudar({ saidas: [FIXO_A, { ...FIXO_B, pago: true }], saidasAPagar: 1 });
+
+    expect(
+      within(screen.getByRole("region", { name: "Saídas fixas" })).getByText(
+        "2 · R$ 155,00 · 1 a pagar",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pago, Fixo B" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("o acerto do valor, no painel do fixo aberto, grava na ocorrência dele", async () => {
+    const { usuario } = montar();
+
+    await usuario.click(botaoDaLinha("Fixo B"));
+    await usuario.click(screen.getByRole("button", { name: "Acertar o valor de Março" }));
+    await usuario.keyboard("61,50{Enter}");
+
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmar).toHaveBeenCalledWith("mov-b", 6150);
+    expect(tituloDoPainel().textContent).toBe("Fixo B");
   });
 });

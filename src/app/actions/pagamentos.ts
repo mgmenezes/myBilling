@@ -57,8 +57,12 @@ export async function alternarPagamento(
      * painel, que é outra página. Revalidar só a lista deixaria o indicador
      * mentindo até o próximo carregamento — a divergência entre painel e lista
      * é exatamente o que o DASH-04 existe para impedir.
+     *
+     * E uma terceira: o fixo se paga em Todo mês (FTM-03), que também mostra
+     * quantos faltam.
      */
     revalidatePath("/[competencia]/lancamentos", "page");
+    revalidatePath("/[competencia]/fixos", "page");
     revalidatePath("/[competencia]", "page");
 
     return { ok: true, data: { lancamentoId, pagoEm: resultado.value.pagoEm } };
@@ -99,6 +103,7 @@ export async function confirmarValorDaOcorrencia(
     }
 
     revalidatePath("/[competencia]/lancamentos", "page");
+    revalidatePath("/[competencia]/fixos", "page");
     revalidatePath("/[competencia]", "page");
 
     return { ok: true, data: { valorCentavos: resultado.value.valor } };

@@ -400,6 +400,70 @@ describe("fixosDoMes — os totais saem das ocorrências (FIXCOL-03, ACs 2 a 5)"
       saidas: [],
       totalEntradas: 0,
       totalSaidas: 0,
+      entradasAReceber: 0,
+      saidasAPagar: 0,
     });
+  });
+});
+
+describe("fixosDoMes — o pagamento é o da ocorrência do mês (FTM-03, ACs 1, 3 e 5)", () => {
+  it("a linha leva o id da ocorrência do mês aberto, e não o de outro mês", () => {
+    const resultado = fixosDoMes(
+      [fixo("a")],
+      [ocorrencia("a", 10000), ocorrencia("a", 10000, { competencia: ABRIL })],
+      MARCO,
+    );
+
+    expect(resultado.saidas[0]?.ocorrenciaId).toBe(`mov-a-${MARCO}`);
+  });
+
+  it("ocorrência com data de pagamento é paga; sem data, não", () => {
+    const resultado = fixosDoMes(
+      [fixo("a", { diaVencimento: 1 }), fixo("b", { diaVencimento: 2 })],
+      [ocorrencia("a", 10000, { pagoEm: "2026-03-05" }), ocorrencia("b", 10000)],
+      MARCO,
+    );
+
+    expect(resultado.saidas.map((f) => f.pago)).toEqual([true, false]);
+  });
+
+  it("sem ocorrência no mês não há o que pagar: id nulo e não paga", () => {
+    const resultado = fixosDoMes([fixo("d", { competenciaInicio: c("2026-06") })], [], MARCO);
+
+    expect(resultado.saidas[0]?.ocorrenciaId).toBeNull();
+    expect(resultado.saidas[0]?.pago).toBe(false);
+  });
+
+  it("de três saídas, uma paga e uma sem ocorrência: falta pagar uma", () => {
+    const resultado = fixosDoMes(
+      [fixo("a"), fixo("b"), fixo("d", { competenciaInicio: c("2026-06") })],
+      [ocorrencia("a", 10000, { pagoEm: "2026-03-05" }), ocorrencia("b", 10000)],
+      MARCO,
+    );
+
+    expect(resultado.saidas).toHaveLength(3);
+    expect(resultado.saidasAPagar).toBe(1);
+    expect(resultado.entradasAReceber).toBe(0);
+  });
+
+  it("as entradas contam à parte: duas a receber, e as saídas pagas não entram", () => {
+    const resultado = fixosDoMes(
+      [
+        fixo("a"),
+        fixo("r1", { natureza: "RECEITA" }),
+        fixo("r2", { natureza: "RECEITA" }),
+        fixo("r3", { natureza: "INVESTIMENTO" }),
+      ],
+      [
+        ocorrencia("a", 10000, { pagoEm: "2026-03-05" }),
+        ocorrencia("r1", 100000, { natureza: "RECEITA" }),
+        ocorrencia("r2", 2500, { natureza: "RECEITA", pagoEm: "2026-03-05" }),
+        ocorrencia("r3", 4000, { natureza: "INVESTIMENTO" }),
+      ],
+      MARCO,
+    );
+
+    expect(resultado.entradasAReceber).toBe(2);
+    expect(resultado.saidasAPagar).toBe(0);
   });
 });

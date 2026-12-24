@@ -93,6 +93,10 @@ aproveita mal o espaço e esconde o que ele procura:
 
 ### P1: Uma linha por fixo, em duas seções ⭐ MVP — FIXCOL-01
 
+> **Substituído em parte por FTM-03** (`fixos-em-todo-mes`, AD-032), em 2026-12-24: a linha ganha a
+> coluna "Situação", com o selo de pago ou recebido. "Mudar valor", "Editar" e "Encerrar" continuam só
+> no painel, que ganha "Acertar o valor de {mês}" (FTM-04).
+
 **User Story**: Como quem confere o que se repete todo mês, quero cada fixo numa linha baixa,
 separada entre o que entra e o que sai, para ver todos de uma vez.
 

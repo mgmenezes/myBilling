@@ -42,12 +42,15 @@ export function BotaoPago({
   lancamentoId,
   descricao,
   pago,
+  rotuloDoPago = "Pago",
   alternar,
 }: {
   readonly lancamentoId: string;
   /** Só para o nome acessível: o texto visível continua sendo Pago ┊ Previsto. */
   readonly descricao: string;
   readonly pago: boolean;
+  /** A receita paga foi recebida, e não paga (FTM-01, AC 7). */
+  readonly rotuloDoPago?: "Pago" | "Recebido";
   readonly alternar: typeof alternarPagamentoAction;
 }) {
   const [pendente, iniciar] = useTransition();
@@ -80,7 +83,7 @@ export function BotaoPago({
             : "border border-line text-ink-muted group-hover:border-line-strong group-hover:text-ink"
         }`}
       >
-        {otimista ? "Pago" : "Previsto"}
+        {otimista ? rotuloDoPago : "Previsto"}
       </span>
       {/* O que distingue este botão dos outros treze da tabela. */}
       <span className="sr-only">, {descricao}</span>

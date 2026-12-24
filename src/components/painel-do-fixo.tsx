@@ -4,6 +4,7 @@ import { XIcon } from "@phosphor-icons/react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { criarCategoria as criarCategoriaAction } from "@/app/actions/categorias";
 import type { criarMeioDePagamento as criarMeioAction } from "@/app/actions/meios-de-pagamento";
+import type { confirmarValorDaOcorrencia as confirmarValorAction } from "@/app/actions/pagamentos";
 import type {
   criarRecorrencia as criarRecorrenciaAction,
   editarRecorrencia as editarRecorrenciaAction,
@@ -81,6 +82,7 @@ export function PainelDoFixo({
   formulario,
   registrarVigencia,
   encerrar,
+  confirmarValor,
 }: {
   readonly aberto: Aberto;
   /** Os fixos da lista do mês, entradas e saídas. */
@@ -97,6 +99,7 @@ export function PainelDoFixo({
   readonly formulario: ContextoDoFormulario;
   readonly registrarVigencia: typeof registrarVigenciaAction;
   readonly encerrar: typeof encerrarAction;
+  readonly confirmarValor: typeof confirmarValorAction;
 }) {
   const titulo = useRef<HTMLHeadingElement>(null);
 
@@ -199,6 +202,7 @@ export function PainelDoFixo({
           formulario={formulario}
           registrarVigencia={registrarVigencia}
           encerrar={encerrar}
+          confirmarValor={confirmarValor}
         />
       )}
     </aside>
@@ -216,6 +220,7 @@ function ConteudoDoFixo({
   formulario,
   registrarVigencia,
   encerrar,
+  confirmarValor,
 }: {
   readonly item: ItemDeFixo;
   /** A volta ao detalhe leva o foco ao título do painel, que é o nome do fixo. */
@@ -226,6 +231,7 @@ function ConteudoDoFixo({
   readonly formulario: ContextoDoFormulario;
   readonly registrarVigencia: typeof registrarVigenciaAction;
   readonly encerrar: typeof encerrarAction;
+  readonly confirmarValor: typeof confirmarValorAction;
 }) {
   const [modo, setModo] = useState<SubModo>("detalhe");
   const idDaEdicao = useId();
@@ -257,6 +263,7 @@ function ConteudoDoFixo({
         item={item}
         rotuloDaCompetencia={rotuloDaCompetencia}
         nomeDoMes={nomeDoMes}
+        confirmarValor={confirmarValor}
         aoMudarValor={() => trocar("valor")}
         aoEditar={() => trocar("editar")}
         aoEncerrar={() => trocar("encerrar")}

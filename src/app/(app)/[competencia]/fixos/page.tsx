@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { criarCategoria } from "@/app/actions/categorias";
 import { criarMeioDePagamento } from "@/app/actions/meios-de-pagamento";
+import { alternarPagamento, confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
 import {
   criarRecorrencia,
   editarRecorrencia,
@@ -22,6 +23,7 @@ import { criarRepositorios } from "@/infrastructure/container";
 import { db } from "@/infrastructure/db/client";
 import { RecorrenciaRepositoryDrizzle } from "@/infrastructure/db/repositories/recorrencia.repository";
 import { formatarBRL, formatarCompetencia, nomeDoMes } from "@/lib/formatar";
+import { hojeEm } from "@/lib/relogio";
 import { sessaoDaUI } from "../../sessao";
 
 /**
@@ -68,6 +70,10 @@ export default async function PaginaDeFixos({
   }
   const mes = resultado.value;
   const { fixo } = await searchParams;
+  /* "Vencido" é não pago de mês anterior ao de hoje, como em Lançamentos
+     (VENC-01): o mês de hoje sai do relógio no fuso da casa, e a comparação é
+     textual, entre `'YYYY-MM'` (AD-002). */
+  const mesCorrente = hojeEm().slice(0, 7);
 
   const repositorios = criarRepositorios();
   const [todoMes, meios, categorias, usuarios] = await Promise.all([
@@ -118,6 +124,8 @@ export default async function PaginaDeFixos({
     valorDoMes,
     previstoDoMes,
     confirmado,
+    ocorrenciaId,
+    pago,
   }: FixoDoMes): ItemDeFixo {
     const vigente = versaoVigente(versoes, mes);
     return {
@@ -131,6 +139,9 @@ export default async function PaginaDeFixos({
       valorDoMes: valorDoMes === null ? null : formatarBRL(valorDoMes),
       previstoDoMes: previstoDoMes === null ? null : formatarBRL(previstoDoMes),
       confirmado,
+      ocorrenciaId,
+      pago,
+      vencido: ocorrenciaId !== null && !pago && mes < mesCorrente,
       inicio: formatarCompetencia(recorrencia.competenciaInicio),
       comecaDepois: compararCompetencias(recorrencia.competenciaInicio, mes) > 0,
       fim:
@@ -165,6 +176,8 @@ export default async function PaginaDeFixos({
       saidas={todoMes.saidas.map(paraItem)}
       totalEntradas={formatarBRL(todoMes.totalEntradas)}
       totalSaidas={formatarBRL(todoMes.totalSaidas)}
+      entradasAReceber={todoMes.entradasAReceber}
+      saidasAPagar={todoMes.saidasAPagar}
       fixoInicial={typeof fixo === "string" ? fixo : null}
       formulario={{
         meios: opcoesDeMeio,
@@ -177,6 +190,8 @@ export default async function PaginaDeFixos({
       }}
       registrarVigencia={registrarNovaVigencia}
       encerrar={encerrarRecorrencia}
+      alternarPagamento={alternarPagamento}
+      confirmarValor={confirmarValorDaOcorrencia}
     />
   );
 }

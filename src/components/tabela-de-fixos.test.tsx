@@ -1,12 +1,13 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { alternarPagamento } from "@/app/actions/pagamentos";
 import { type ItemDeFixo, TabelaDeFixos } from "./tabela-de-fixos";
 
 /**
- * Derivado de FIXCOL-01 (ACs 1, 4 a 9, 12 e 13), FIXCOL-02 (AC 2) e FIXCOL-04
- * (ACs 1 e 7). Herda os testes das linhas de `lista-de-fixos.test.tsx`
- * (`design.md`, "Para onde vai cada teste").
+ * Derivado de FIXCOL-01 (ACs 1, 4 a 9, 12 e 13), FIXCOL-02 (AC 2), FIXCOL-04
+ * (ACs 1 e 7) e FTM-03 (ACs 1 a 5). Herda os testes das linhas de
+ * `lista-de-fixos.test.tsx` (`design.md`, "Para onde vai cada teste").
  *
  * Toda consulta que situa um elemento fica presa à região da seção ou à linha
  * do fixo (L-018). Os valores são os do e2e do design: em março, as saídas
@@ -27,6 +28,9 @@ const BASE: ItemDeFixo = {
   valorDoMes: "R$ 105,00",
   previstoDoMes: "R$ 100,00",
   confirmado: true,
+  ocorrenciaId: "mov-a",
+  pago: false,
+  vencido: false,
   inicio: "Janeiro de 2026",
   comecaDepois: false,
   fim: null,
@@ -48,6 +52,7 @@ const FIXO_D: ItemDeFixo = {
   valorDoMes: null,
   previstoDoMes: null,
   confirmado: false,
+  ocorrenciaId: null,
   inicio: "Junho de 2026",
   comecaDepois: true,
   competenciaInicio: "2026-06",
@@ -64,6 +69,7 @@ const FIXO_B: ItemDeFixo = {
   valorDoMes: "R$ 50,00",
   previstoDoMes: "R$ 50,00",
   confirmado: false,
+  ocorrenciaId: "mov-b",
 };
 const FIXO_C: ItemDeFixo = {
   ...BASE,
@@ -75,6 +81,7 @@ const FIXO_C: ItemDeFixo = {
   valorDoMes: "R$ 30,00",
   previstoDoMes: "R$ 30,00",
   confirmado: false,
+  ocorrenciaId: "mov-c",
   fim: "Fevereiro de 2026",
   encerrada: true,
   competenciaFim: "2026-02",
@@ -90,6 +97,7 @@ const ENTRADA_A: ItemDeFixo = {
   valorDoMes: "R$ 1.000,00",
   previstoDoMes: "R$ 1.000,00",
   confirmado: false,
+  ocorrenciaId: "mov-e",
 };
 
 function montar({
@@ -97,15 +105,24 @@ function montar({
   saidas = [FIXO_D, FIXO_A, FIXO_B, FIXO_C],
   totalEntradas = "R$ 1.000,00",
   totalSaidas = "R$ 185,00",
+  entradasAReceber = 1,
+  saidasAPagar = 3,
   abertoId = null,
   aoAbrir = vi.fn(),
+  alternar = vi.fn<typeof alternarPagamento>(async (lancamentoId, pago) => ({
+    ok: true as const,
+    data: { lancamentoId, pagoEm: pago ? "2026-03-05" : null },
+  })),
 }: {
   entradas?: ReadonlyArray<ItemDeFixo>;
   saidas?: ReadonlyArray<ItemDeFixo>;
   totalEntradas?: string;
   totalSaidas?: string;
+  entradasAReceber?: number;
+  saidasAPagar?: number;
   abertoId?: string | null;
   aoAbrir?: (id: string) => void;
+  alternar?: typeof alternarPagamento;
 } = {}) {
   render(
     <TabelaDeFixos
@@ -113,12 +130,15 @@ function montar({
       saidas={saidas}
       totalEntradas={totalEntradas}
       totalSaidas={totalSaidas}
+      entradasAReceber={entradasAReceber}
+      saidasAPagar={saidasAPagar}
       nomeDoMes="Março"
       abertoId={abertoId}
       aoAbrir={aoAbrir}
+      alternarPagamento={alternar}
     />,
   );
-  return { usuario: userEvent.setup(), aoAbrir };
+  return { usuario: userEvent.setup(), aoAbrir, alternar };
 }
 
 function secao(nome: string): HTMLElement {
@@ -134,13 +154,29 @@ function linhaDe(descricao: string): HTMLElement {
   return linha;
 }
 
-/** A última célula da linha é a do valor do mês. */
+/** A quinta célula da linha é a do valor do mês; a sexta, a da situação. */
 function celulaDoValor(descricao: string): HTMLElement {
-  const celula = within(linhaDe(descricao)).getAllByRole("cell").at(-1);
+  const celula = within(linhaDe(descricao)).getAllByRole("cell")[4];
   if (celula === undefined) {
-    throw new Error(`a linha de "${descricao}" não tem células`);
+    throw new Error(`a linha de "${descricao}" não tem a célula do valor`);
   }
   return celula;
+}
+
+/** O botão que abre o fixo: o da descrição, que começa pelo nome dele. */
+function botaoDaDescricao(descricao: string): HTMLElement {
+  return within(linhaDe(descricao)).getByRole("button", { name: new RegExp(`^${descricao}`) });
+}
+
+/** O selo de situação da linha: o único botão dela que liga e desliga. */
+function seloDe(descricao: string): HTMLElement {
+  const selo = within(linhaDe(descricao))
+    .getAllByRole("button")
+    .find((botao) => botao.hasAttribute("aria-pressed"));
+  if (selo === undefined) {
+    throw new Error(`a linha de "${descricao}" não tem selo de situação`);
+  }
+  return selo;
 }
 
 function classesDe(elemento: HTMLElement): string[] {
@@ -157,32 +193,39 @@ describe("as duas seções (FIXCOL-01, ACs 1 e 4)", () => {
     ]);
   });
 
-  it("as saídas têm as colunas Descrição, Categoria, Vence, Meio e Valor em Março", () => {
+  it("as saídas têm as colunas Descrição, Categoria, Vence, Meio, Valor em Março e Situação", () => {
     montar();
 
     expect(
       within(secao("Saídas fixas"))
         .getAllByRole("columnheader")
         .map((c) => c.textContent),
-    ).toEqual(["Descrição", "Categoria", "Vence", "Meio", "Valor em Março"]);
+    ).toEqual(["Descrição", "Categoria", "Vence", "Meio", "Valor em Março", "Situação"]);
   });
 
-  it("as entradas têm as colunas Descrição, Categoria, Cai, Onde cai e Valor em Março", () => {
+  it("as entradas têm as colunas Descrição, Categoria, Cai, Onde cai, Valor em Março e Situação", () => {
     montar();
 
     expect(
       within(secao("Entradas fixas"))
         .getAllByRole("columnheader")
         .map((c) => c.textContent),
-    ).toEqual(["Descrição", "Categoria", "Cai", "Onde cai", "Valor em Março"]);
+    ).toEqual(["Descrição", "Categoria", "Cai", "Onde cai", "Valor em Março", "Situação"]);
   });
 
-  it('o título de cada seção diz quantas linhas e o total dela: "4 · R$ 185,00"', () => {
+  it('o título de cada seção diz quantas linhas, o total e quantas faltam: "4 · R$ 185,00 · 3 a pagar" (FTM-03, AC 5)', () => {
     montar();
 
-    expect(within(secao("Saídas fixas")).getByText("4 · R$ 185,00")).toBeTruthy();
-    expect(within(secao("Entradas fixas")).getByText("1 · R$ 1.000,00")).toBeTruthy();
-    expect(within(secao("Entradas fixas")).queryByText("4 · R$ 185,00")).toBeNull();
+    expect(within(secao("Saídas fixas")).getByText("4 · R$ 185,00 · 3 a pagar")).toBeTruthy();
+    expect(within(secao("Entradas fixas")).getByText("1 · R$ 1.000,00 · 1 a receber")).toBeTruthy();
+    expect(within(secao("Entradas fixas")).queryByText(/a pagar/)).toBeNull();
+  });
+
+  it("o que falta em cada seção é o número recebido, e não uma conta sobre as linhas", () => {
+    montar({ saidasAPagar: 0, entradasAReceber: 7 });
+
+    expect(within(secao("Saídas fixas")).getByText("4 · R$ 185,00 · 0 a pagar")).toBeTruthy();
+    expect(within(secao("Entradas fixas")).getByText("1 · R$ 1.000,00 · 7 a receber")).toBeTruthy();
   });
 
   it("cada fixo fica na seção que recebeu, na ordem em que veio", () => {
@@ -232,7 +275,7 @@ describe("o que a linha mostra (FIXCOL-01, ACs 5 a 9; FIXCOL-02, AC 2)", () => {
   it('o encerrado tem o selo "Encerrado" ao lado da descrição', () => {
     montar();
 
-    const botao = within(linhaDe("Fixo C")).getByRole("button");
+    const botao = botaoDaDescricao("Fixo C");
     expect(within(botao).getByText("Encerrado")).toBeTruthy();
     expect(within(linhaDe("Fixo B")).queryByText("Encerrado")).toBeNull();
   });
@@ -246,14 +289,108 @@ describe("o que a linha mostra (FIXCOL-01, ACs 5 a 9; FIXCOL-02, AC 2)", () => {
     }
   });
 
-  it("o único botão da linha é o da descrição", () => {
+  it("os botões da linha são o da descrição e o selo de situação, nessa ordem, e mais nenhum", () => {
     montar();
 
-    for (const descricao of ["Fixo D", "Fixo A", "Fixo B", "Fixo C", "Entrada A"]) {
+    for (const descricao of ["Fixo A", "Fixo B", "Fixo C", "Entrada A"]) {
       const botoes = within(linhaDe(descricao)).getAllByRole("button");
-      expect(botoes).toHaveLength(1);
+      expect(botoes).toHaveLength(2);
       expect(botoes[0]?.textContent).toMatch(new RegExp(`^${descricao}`));
+      expect(botoes[1]).toBe(seloDe(descricao));
     }
+  });
+});
+
+describe("o selo de situação na linha (FTM-03, ACs 1 a 4)", () => {
+  it('a saída não paga diz "Previsto", sem estar pressionada, e leva o nome do fixo', () => {
+    montar();
+
+    const selo = seloDe("Fixo B");
+    expect(selo.getAttribute("aria-pressed")).toBe("false");
+    expect(selo.textContent).toBe("Previsto, Fixo B");
+  });
+
+  it('a saída paga diz "Pago"; a receita paga diz "Recebido"', () => {
+    montar({
+      saidas: [{ ...FIXO_B, pago: true }],
+      entradas: [{ ...ENTRADA_A, pago: true }],
+    });
+
+    expect(seloDe("Fixo B").getAttribute("aria-pressed")).toBe("true");
+    expect(seloDe("Fixo B").textContent).toBe("Pago, Fixo B");
+    expect(seloDe("Entrada A").textContent).toBe("Recebido, Entrada A");
+  });
+
+  it('o investimento pago diz "Pago", e não "Recebido"', () => {
+    montar({ entradas: [{ ...ENTRADA_A, natureza: "INVESTIMENTO", pago: true }] });
+
+    expect(seloDe("Entrada A").textContent).toBe("Pago, Entrada A");
+  });
+
+  it("a célula da situação é a sexta da linha, depois do valor", () => {
+    montar();
+
+    const celulas = within(linhaDe("Fixo B")).getAllByRole("cell");
+    expect(celulas).toHaveLength(6);
+    expect(celulas[5]?.contains(seloDe("Fixo B"))).toBe(true);
+  });
+
+  it("acionar o selo de quem não pagou grava o pagamento da ocorrência do mês, e não abre o fixo", async () => {
+    const { usuario, alternar, aoAbrir } = montar();
+
+    await usuario.click(seloDe("Fixo B"));
+
+    expect(alternar).toHaveBeenCalledTimes(1);
+    expect(alternar).toHaveBeenCalledWith("mov-b", true);
+    expect(aoAbrir).not.toHaveBeenCalled();
+  });
+
+  it("acionar o selo de quem já pagou desfaz o pagamento", async () => {
+    const { usuario, alternar, aoAbrir } = montar({ saidas: [{ ...FIXO_B, pago: true }] });
+
+    await usuario.click(seloDe("Fixo B"));
+
+    expect(alternar).toHaveBeenCalledWith("mov-b", false);
+    expect(aoAbrir).not.toHaveBeenCalled();
+  });
+
+  it("pelo teclado o selo também paga sem abrir o fixo", async () => {
+    const { usuario, alternar, aoAbrir } = montar();
+
+    seloDe("Entrada A").focus();
+    await usuario.keyboard("{Enter}");
+
+    expect(alternar).toHaveBeenCalledWith("mov-e", true);
+    expect(aoAbrir).not.toHaveBeenCalled();
+  });
+
+  it("um clique na célula da situação, fora do selo, também não abre o fixo", async () => {
+    const { usuario, aoAbrir, alternar } = montar();
+
+    const celula = within(linhaDe("Fixo B")).getAllByRole("cell")[5];
+    if (celula === undefined) {
+      throw new Error("a linha não tem a célula da situação");
+    }
+    await usuario.click(celula);
+
+    expect(aoAbrir).not.toHaveBeenCalled();
+    expect(alternar).not.toHaveBeenCalled();
+  });
+
+  it("sem ocorrência no mês a linha não tem selo, e a célula da situação fica vazia", () => {
+    montar();
+
+    const botoes = within(linhaDe("Fixo D")).getAllByRole("button");
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0]).toBe(botaoDaDescricao("Fixo D"));
+    expect(within(linhaDe("Fixo D")).getAllByRole("cell")[5]?.textContent).toBe("");
+  });
+
+  it('"Vencido" aparece só na linha vencida, junto do nome, em texto', () => {
+    montar({ saidas: [{ ...FIXO_A, vencido: true }, FIXO_B] });
+
+    expect(within(botaoDaDescricao("Fixo A")).getByText("Vencido")).toBeTruthy();
+    expect(within(linhaDe("Fixo B")).queryByText("Vencido")).toBeNull();
   });
 });
 
@@ -361,7 +498,7 @@ describe("abrir o fixo pela linha (FIXCOL-04, ACs 1 e 7)", () => {
   it("acionar o botão da descrição pelo teclado abre o fixo, uma vez só", async () => {
     const { usuario, aoAbrir } = montar();
 
-    within(linhaDe("Fixo C")).getByRole("button").focus();
+    botaoDaDescricao("Fixo C").focus();
     await usuario.keyboard("{Enter}");
 
     expect(aoAbrir).toHaveBeenCalledTimes(1);
@@ -371,7 +508,7 @@ describe("abrir o fixo pela linha (FIXCOL-04, ACs 1 e 7)", () => {
   it("o espaço no botão da descrição também abre", async () => {
     const { usuario, aoAbrir } = montar();
 
-    within(linhaDe("Entrada A")).getByRole("button").focus();
+    botaoDaDescricao("Entrada A").focus();
     await usuario.keyboard(" ");
 
     expect(aoAbrir).toHaveBeenCalledWith("rec-e");
@@ -381,7 +518,7 @@ describe("abrir o fixo pela linha (FIXCOL-04, ACs 1 e 7)", () => {
     montar({ abertoId: "rec-b" });
 
     for (const descricao of ["Fixo D", "Fixo A", "Fixo B", "Fixo C", "Entrada A"]) {
-      const botao = within(linhaDe(descricao)).getByRole("button");
+      const botao = botaoDaDescricao(descricao);
       expect(botao.getAttribute("aria-expanded")).toBe(descricao === "Fixo B" ? "true" : "false");
       expect(botao.getAttribute("aria-controls")).toBe("painel-do-fixo");
     }
@@ -399,6 +536,6 @@ describe("abrir o fixo pela linha (FIXCOL-04, ACs 1 e 7)", () => {
   it("o botão da linha tem o id que o painel usa para devolver o foco", () => {
     montar();
 
-    expect(within(linhaDe("Fixo B")).getByRole("button").id).toBe("abrir-fixo-rec-b");
+    expect(botaoDaDescricao("Fixo B").id).toBe("abrir-fixo-rec-b");
   });
 });

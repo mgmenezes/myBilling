@@ -3,6 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type {
+  alternarPagamento as alternarPagamentoAction,
+  confirmarValorDaOcorrencia as confirmarValorAction,
+} from "@/app/actions/pagamentos";
+import type {
   encerrarRecorrencia as encerrarAction,
   registrarNovaVigencia as registrarVigenciaAction,
 } from "@/app/actions/recorrencias";
@@ -55,10 +59,14 @@ export function TodoMes({
   saidas,
   totalEntradas,
   totalSaidas,
+  entradasAReceber,
+  saidasAPagar,
   fixoInicial,
   formulario,
   registrarVigencia,
   encerrar,
+  alternarPagamento,
+  confirmarValor,
 }: {
   /** O mês aberto, `'YYYY-MM'`. */
   readonly competencia: string;
@@ -71,11 +79,18 @@ export function TodoMes({
   /** Formatados: "R$ 185,00". */
   readonly totalEntradas: string;
   readonly totalSaidas: string;
+  /** Quantas ocorrências do mês ainda não foram pagas, por seção (FTM-03, AC 5). */
+  readonly entradasAReceber: number;
+  readonly saidasAPagar: number;
   /** O `?fixo=` com que a página foi carregada, lido no servidor. */
   readonly fixoInicial: string | null;
   readonly formulario: ContextoDoFormulario;
   readonly registrarVigencia: typeof registrarVigenciaAction;
   readonly encerrar: typeof encerrarAction;
+  /** O selo da linha paga a ocorrência do mês (FTM-03). */
+  readonly alternarPagamento: typeof alternarPagamentoAction;
+  /** O acerto do valor do mês, no painel do fixo aberto (FTM-04). */
+  readonly confirmarValor: typeof confirmarValorAction;
 }) {
   const itens = [...entradas, ...saidas];
   const [aberto, setAberto] = useState<Aberto>(() => {
@@ -191,6 +206,7 @@ export function TodoMes({
           formulario={formulario}
           registrarVigencia={registrarVigencia}
           encerrar={encerrar}
+          confirmarValor={confirmarValor}
         />
       </div>
 
@@ -200,9 +216,12 @@ export function TodoMes({
           saidas={saidas}
           totalEntradas={totalEntradas}
           totalSaidas={totalSaidas}
+          entradasAReceber={entradasAReceber}
+          saidasAPagar={saidasAPagar}
           nomeDoMes={nomeDoMes}
           abertoId={aberto.tipo === "fixo" ? aberto.id : null}
           aoAbrir={abrirFixo}
+          alternarPagamento={alternarPagamento}
         />
       </div>
     </div>

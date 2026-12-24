@@ -5,8 +5,9 @@ import { type Cents, parseBRL } from "@/domain";
 import type { ResultadoAction } from "@/lib/erros";
 
 /**
- * O campo que abre na célula do valor, em Lançamentos: o da confirmação do
- * fixo (FIXO-04) e o da correção de avulso e parcela (EDV-02).
+ * O campo que abre no lugar do valor: em Lançamentos, o da correção de avulso
+ * e parcela (EDV-02); no painel de Todo mês, o do valor real do fixo no mês
+ * (FIXO-04, FTM-04).
  *
  * Enter grava e Escape desiste. A recusa, daqui ou do servidor, aparece embaixo
  * e o campo continua aberto com o que foi digitado. Quem o monta decide o que
@@ -22,6 +23,7 @@ export function CampoDeValor({
   marcador,
   acao,
   apoio,
+  aEsquerda = false,
   gravar,
   fechar,
 }: {
@@ -34,6 +36,8 @@ export function CampoDeValor({
   readonly acao: string;
   /** Uma linha embaixo do campo, ligada a ele por `aria-describedby`. */
   readonly apoio?: string;
+  /** Fora da célula de valor, que alinha à direita: no painel do fixo (FTM-04). */
+  readonly aEsquerda?: boolean;
   readonly gravar: (valor: Cents) => Promise<ResultadoAction<unknown>>;
   readonly fechar: () => void;
 }) {
@@ -64,7 +68,11 @@ export function CampoDeValor({
   return (
     /* No celular, campo e botões numa linha, na altura do dedo; a explicação e
        o erro ficam embaixo (CEL-03, AC 6). */
-    <span className="flex flex-col items-start gap-1 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-x-4 md:items-end">
+    <span
+      className={`flex flex-col items-start gap-1 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-x-4 ${
+        aEsquerda ? "" : "md:items-end"
+      }`}
+    >
       <label className="sr-only" htmlFor={id}>
         {rotulo}
       </label>

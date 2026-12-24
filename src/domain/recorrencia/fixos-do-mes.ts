@@ -17,8 +17,12 @@ export interface FixoDoMes {
   readonly valorDoMes: Cents | null;
   /** Previsto gravado na ocorrência; `null` sem ocorrência. */
   readonly previstoDoMes: Cents | null;
-  /** Confirmado diferente do previsto, pelo mesmo critério da linha de Lançamentos. */
+  /** Confirmado diferente do previsto: a conta chegou com outro valor (FIXO-04). */
   readonly confirmado: boolean;
+  /** O id da ocorrência do mês, que é o que se marca como pago; `null` sem ocorrência. */
+  readonly ocorrenciaId: string | null;
+  /** A ocorrência do mês está paga. Sem ocorrência, `false`. */
+  readonly pago: boolean;
 }
 
 export interface FixosDoMes {
@@ -26,6 +30,9 @@ export interface FixosDoMes {
   readonly saidas: readonly FixoDoMes[];
   readonly totalEntradas: Cents;
   readonly totalSaidas: Cents;
+  /** Quantas ocorrências de cada seção ainda não foram pagas (FTM-03, AC 5). */
+  readonly entradasAReceber: number;
+  readonly saidasAPagar: number;
 }
 
 function total(lancamentos: readonly Lancamento[]): Cents {
@@ -45,21 +52,35 @@ function compararFixos(a: FixoDoMes, b: FixoDoMes): number {
 }
 
 /**
- * O valor da linha é o da ocorrência. `confirmado` repete o critério da linha
- * de fixo em Lançamentos: a materialização grava valor e previsto iguais, então
- * valor diferente do previsto é conta que chegou diferente (FIXO-04).
+ * O valor da linha é o da ocorrência. A materialização grava valor e previsto
+ * iguais, então valor diferente do previsto é conta que chegou diferente
+ * (FIXO-04). O pagamento também é o da ocorrência: é ela que se paga, e não o
+ * fixo (FTM-03).
  */
-function valoresDaOcorrencia(
+function dadosDaOcorrencia(
   ocorrencia: Lancamento | undefined,
-): Pick<FixoDoMes, "valorDoMes" | "previstoDoMes" | "confirmado"> {
+): Pick<FixoDoMes, "valorDoMes" | "previstoDoMes" | "confirmado" | "ocorrenciaId" | "pago"> {
   if (ocorrencia === undefined) {
-    return { valorDoMes: null, previstoDoMes: null, confirmado: false };
+    return {
+      valorDoMes: null,
+      previstoDoMes: null,
+      confirmado: false,
+      ocorrenciaId: null,
+      pago: false,
+    };
   }
   return {
     valorDoMes: ocorrencia.valor,
     previstoDoMes: ocorrencia.valorPrevisto,
     confirmado: ocorrencia.valorPrevisto !== null && ocorrencia.valor !== ocorrencia.valorPrevisto,
+    ocorrenciaId: ocorrencia.id,
+    pago: ocorrencia.pagoEm !== null,
   };
+}
+
+/** Quantas linhas têm ocorrência no mês e ainda não foram pagas. */
+function emAberto(fixos: readonly FixoDoMes[]): number {
+  return fixos.filter((f) => f.ocorrenciaId !== null && !f.pago).length;
 }
 
 /**
@@ -104,13 +125,18 @@ export function fixosDoMes(
     .map(({ recorrencia, versoes }) => ({
       recorrencia,
       versoes,
-      ...valoresDaOcorrencia(ocorrenciaPorFixo.get(recorrencia.id)),
+      ...dadosDaOcorrencia(ocorrenciaPorFixo.get(recorrencia.id)),
     }))
     .sort(compararFixos);
 
+  const entradas = fixos.filter((f) => f.recorrencia.natureza !== "DESPESA");
+  const saidas = fixos.filter((f) => f.recorrencia.natureza === "DESPESA");
+
   return {
-    entradas: fixos.filter((f) => f.recorrencia.natureza !== "DESPESA"),
-    saidas: fixos.filter((f) => f.recorrencia.natureza === "DESPESA"),
+    entradas,
+    saidas,
+    entradasAReceber: emAberto(entradas),
+    saidasAPagar: emAberto(saidas),
     totalEntradas: total(ocorrencias.filter((l) => l.natureza !== "DESPESA")),
     totalSaidas: total(
       despesasDaCompetencia(lancamentos, competencia).filter((l) => l.origem === "RECORRENCIA"),
