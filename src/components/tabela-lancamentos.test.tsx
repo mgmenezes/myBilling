@@ -351,6 +351,31 @@ describe("o que a lista mostra linha por linha (FTM-01)", () => {
     expect(within(cartao).getByText("0 · R$ 0,00 · 0 a pagar")).toBeDefined();
   });
 
+  it('o investimento avulso fica em "Entradas avulsas", com "a receber", e fora dos blocos de gasto (premissa "Investimento")', () => {
+    render(
+      <Tabela
+        lancamentos={[
+          item({
+            id: "i1",
+            natureza: "INVESTIMENTO",
+            descricao: "Investimento avulso A",
+            valor: 1000 as Cents,
+          }),
+          item({ id: "a", descricao: "Lançamento avulso A", valor: 1 as Cents }),
+        ]}
+      />,
+    );
+
+    const entradas = screen.getByRole("region", { name: "Entradas avulsas" });
+    expect(within(entradas).getByText("Investimento avulso A")).toBeDefined();
+    expect(within(entradas).getByText("1 · R$ 10,00 · 1 a receber")).toBeDefined();
+    const gastos = screen.getByRole("region", { name: "Gastos do Mês" });
+    expect(within(gastos).queryByText("Investimento avulso A")).toBeNull();
+    expect(within(gastos).getByText("1 · R$ 0,01 · 1 a pagar")).toBeDefined();
+    const cartao = screen.getByRole("region", { name: "Cartão de Crédito" });
+    expect(within(cartao).queryByText("Investimento avulso A")).toBeNull();
+  });
+
   it('a receita paga diz "Recebido"; o gasto e o investimento pagos, "Pago"; o não pago, "Previsto" (AC 7)', () => {
     render(
       <Tabela
@@ -469,6 +494,7 @@ describe("o resumo do que mora em Todo mês (FTM-02)", () => {
     );
 
     expect(within(resumoDe("Fixos")).getByText("3 · R$ 39,00 · 2 a pagar")).toBeDefined();
+    expect(resumoDe("Fixos").getAttribute("href")).toBe("/2027-01/fixos#secao-saidas");
     expect(
       within(resumoDe("Entradas fixas")).getByText("1 · R$ 900,00 · 1 a receber"),
     ).toBeDefined();

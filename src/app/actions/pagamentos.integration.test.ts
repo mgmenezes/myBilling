@@ -177,6 +177,14 @@ describe("confirmarValorDaOcorrencia (FTM-04, ACs 2 a 4)", () => {
     expect(revalidadas).toEqual([]);
   });
 
+  it("um id que não é de lançamento nenhum é recusado, sem gravar nem revalidar", async () => {
+    const resultado = await confirmarValorDaOcorrencia("", 10550);
+
+    expect(resultado.ok).toBe(false);
+    expect(await gravado()).toEqual({ pago: false, valor: 10000, previsto: 10000 });
+    expect(revalidadas).toEqual([]);
+  });
+
   it("sem sessão, nada é gravado nem revalidado", async () => {
     sessaoAtual = null;
 
