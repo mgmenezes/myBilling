@@ -66,7 +66,7 @@ const CAMPO =
   "rounded-md border border-line bg-surface px-4 py-2.5 text-[15px] text-ink " +
   "transition-colors duration-200 hover:border-line-strong " +
   /* `!` porque o espaço do chevron, em globals.css, fica fora das camadas. */
-  "max-sm:min-h-11 max-sm:border-transparent max-sm:ps-2.5 max-sm:pe-7! max-sm:bg-position-[right_0.5rem_center]!";
+  "max-sm:min-h-11 max-sm:border-transparent max-sm:ps-2 max-sm:pe-6.5! max-sm:bg-position-[right_0.5rem_center]!";
 
 const ATALHO =
   "inline-flex min-h-11 shrink-0 items-center rounded-pill border border-line px-4 text-[14px] " +

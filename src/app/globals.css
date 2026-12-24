@@ -425,6 +425,24 @@ select:not([multiple], [size]) {
 }
 
 /*
+ * O iPhone aproxima a página quando a pessoa toca num campo com texto menor
+ * que 16 px, e ela fica cortada e fora do lugar depois disso (CEL-01). Aqui
+ * todo campo chega a 16 px no toque e na tela estreita. Travar o zoom no
+ * `viewport` também resolveria, e tiraria de quem enxerga mal o gesto de
+ * ampliar.
+ *
+ * Sem camada, de propósito: precisa vencer o `text-[15px]` e o `text-[13px]`
+ * de cada campo.
+ */
+@media (pointer: coarse), (width < 48rem) {
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+}
+
+/*
  * A barra compacta de filtros da lista de Lançamentos (LST-03) fica fixa no
  * topo quando o cartão de filtros sai da tela. A altura dela é este token, e
  * o `html` a reserva no topo da rolagem: o elemento que recebe foco por
