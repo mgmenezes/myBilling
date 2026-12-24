@@ -241,7 +241,8 @@ ver o bloco de entradas mesmo quando ele está vazio.
 1. The system SHALL nomear "Todo mês" a área que administra recorrências, na navegação e no título
    da página
 2. The system SHALL exibir o bloco "Entradas" na lista do mês sempre, inclusive quando ele não tem
-   nenhum lançamento, como já faz com os blocos de despesa
+   nenhum lançamento, como já faz com os blocos de despesa. **Com busca ou filtro, substituído por
+   CEL-04** (`lancamentos-no-celular`): só aparecem os blocos com resultado
 3. The system SHALL exibir o bloco "Entradas" antes de todos os blocos de despesa
 4. WHEN o bloco "Entradas" está vazio THEN o sistema SHALL exibir texto indicando a ausência, e
    SHALL não exibir tabela vazia

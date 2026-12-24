@@ -63,7 +63,7 @@ export function ValorEditavel({
     <button
       type="button"
       onClick={() => setEstado("ABERTO")}
-      className="rounded-xs underline decoration-line underline-offset-4 transition-colors duration-200 hover:decoration-ink"
+      className="rounded-xs underline decoration-line underline-offset-4 transition-colors duration-200 hover:decoration-ink max-md:relative max-md:after:absolute max-md:after:-inset-3 max-md:after:content-['']"
       // biome-ignore lint/a11y/noAutofocus: só depois de fechar o campo, que tirou da tela o elemento focado; na carga da página nada recebe foco.
       autoFocus={estado === "FECHADO"}
     >

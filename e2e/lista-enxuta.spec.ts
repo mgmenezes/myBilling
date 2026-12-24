@@ -351,6 +351,9 @@ test("recolher Fixos e recarregar mantém Fixos recolhido, com o resumo, já no 
 test("rolar até o fim mostra a barra com o filtro ativo, o × tira o filtro e voltar ao topo esconde a barra (LST-03, ACs 1, 2 e 4)", async ({
   page,
 }) => {
+  /* Janela baixa: filtrada, a lista só mostra Fixos (CEL-04), e em 720 px a
+     página inteira caberia sem o cartão sair da tela. */
+  await page.setViewportSize({ width: 1280, height: 500 });
   await page.goto(`/${MARCO}/lancamentos`);
   await chip(page, "Categoria Um · R$ 200,00").click();
   await expect(page).toHaveURL(/categoriaId=/);

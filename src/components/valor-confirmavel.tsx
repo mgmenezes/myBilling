@@ -4,6 +4,11 @@ import { useState } from "react";
 import type { confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
 import { CampoDeValor } from "./campo-de-valor";
 
+/* No celular a nota fica à direita da data, e não embaixo do valor: ali ela
+   abriria uma linha a mais, ou espremeria o nome comprido (CEL-03, AC 6). Presa
+   à linha da tabela, logo acima da linha da categoria, que mede 48 px. */
+const NOTA = "text-[12px] max-md:absolute max-md:right-0 max-md:bottom-12";
+
 /**
  * O valor de uma ocorrência de gasto fixo, que pode ser confirmado.
  *
@@ -46,22 +51,20 @@ export function ValorConfirmavel({
          tela é invertida. De 768 a 1.279 px, fica embaixo do valor, alinhada à
          direita, como antes: na mesma linha, ela alargava a tabela para fora
          da coluna em 1.024 px (LST-05, AC 3). */
-      <span className="flex flex-col items-start gap-0.5 md:items-end xl:flex-row-reverse xl:items-baseline xl:justify-start xl:gap-2">
+      <span className="flex flex-col items-end gap-0.5 xl:flex-row-reverse xl:items-baseline xl:justify-start xl:gap-2">
         <button
           type="button"
           onClick={() => setAberto(true)}
-          className="rounded-xs underline decoration-line underline-offset-4 transition-colors duration-200 hover:decoration-ink"
+          className="rounded-xs underline decoration-line underline-offset-4 transition-colors duration-200 hover:decoration-ink max-md:relative max-md:after:absolute max-md:after:-inset-3 max-md:after:content-['']"
         >
           <span aria-hidden="true">{sinal}</span>
           {valorFormatado}
           <span className="sr-only">, confirmar o valor de {descricao}</span>
         </button>
         {confirmado ? (
-          <span className="text-[12px] text-ink-muted">
-            confirmado · previa {previstoFormatado}
-          </span>
+          <span className={`${NOTA} text-ink-muted`}>confirmado · previa {previstoFormatado}</span>
         ) : (
-          <span className="text-[12px] text-ink-soft">previsto</span>
+          <span className={`${NOTA} text-ink-soft`}>previsto</span>
         )}
       </span>
     );

@@ -41,6 +41,9 @@ import { CLASSES_DA_COR } from "./cor-de-categoria";
  * categoria de nome comprido passava a lista da tela em 400 px (UI-03).
  * Com `w-full` a medida vem de fora, e a opção longa termina em reticências.
  *
+ * Ali a pílula parece ter 32 px e o alvo tem 44: a borda transparente de 6 px
+ * em cima e embaixo recebe o toque e não pinta (CEL-03, AC 5).
+ *
  * **Na cor da categoria escolhida** (COR-03, ACs 2 e 3). O fundo e o texto
  * seguem a escolha otimista, então pintam na hora e voltam sozinhos à cor
  * anterior quando a gravação é recusada. "Sem categoria" e a gravada fora da
@@ -100,7 +103,7 @@ export function SeletorDeCategoria({
   /* Fora das opções não há cor: "Sem categoria" e a arquivada ficam neutras. */
   const pintura =
     opcaoEscolhida === undefined
-      ? "border-line bg-surface text-ink"
+      ? "border-line bg-surface text-ink max-md:border-transparent max-md:shadow-[inset_0_0_0_1px_var(--line)]"
       : `border-transparent ${CLASSES_DA_COR[opcaoEscolhida.cor].pill}`;
 
   function escolher(valor: string) {
@@ -130,7 +133,7 @@ export function SeletorDeCategoria({
         disabled={pendente}
         title={nomeEscolhido}
         onChange={(evento) => escolher(evento.target.value)}
-        className={`min-h-11 w-full max-w-full truncate rounded-pill border px-3.5 text-[13px] transition-[border-color,opacity] duration-200 hover:border-line-strong disabled:cursor-progress disabled:opacity-60 md:w-44 pointer-fine:min-h-9 ${pintura}`}
+        className={`min-h-11 w-full max-w-full truncate rounded-pill border px-3.5 text-[13px] transition-[border-color,opacity] duration-200 hover:border-line-strong disabled:cursor-progress disabled:opacity-60 max-md:border-y-6 max-md:bg-clip-padding md:w-44 pointer-fine:min-h-9 max-md:pointer-fine:min-h-11 ${pintura}`}
       >
         <option value={SEM_CATEGORIA}>Sem categoria</option>
         {categorias.map((categoria) => (

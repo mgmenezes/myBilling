@@ -464,16 +464,29 @@
 - **Scope**: `src/domain/mes/edicao-do-lancamento.ts`, `src/application/mes/editar-lancamento/`,
   `src/components/edicao-na-lista.tsx`, `src/components/form-lancamento-avulso.tsx`.
 
+### AD-031
+- **Decision**: Abaixo de 768 px, Lançamentos tem layout próprio: busca e "Filtros" numa linha,
+  categorias numa faixa que desliza, os outros seletores num painel que sobe de baixo, e cada lançamento
+  em três linhas sem caixa. Com busca ou filtro, em qualquer largura, só aparecem os blocos com
+  resultado. Todo campo do app tem texto de 16 px no toque e abaixo de 768 px.
+- **Rationale**: pedido e respostas do dono em 2026-12-24, com capturas do iPhone. O campo com texto menor
+  que 16 px faz o iPhone aproximar a página, que fica cortada.
+- **Alternatives**: cartões mais bem alinhados, ainda com caixa (cabem menos por tela); travar o zoom no
+  `viewport` (tira o gesto de ampliar de quem precisa).
+- **Trade-offs**: Pessoa, Meio, Situação e a ordem ficam a um toque a mais no celular. O painel monta os
+  mesmos seletores que saem do cartão, para não haver duas cópias na página.
+- **Scope**: `src/app/globals.css`, `src/components/filtros-de-lancamentos.tsx`,
+  `src/components/tabela-lancamentos.tsx`, `src/components/dialogo-de-cadastro.tsx` (`formato="folha"`).
+
 ## Handoff
 
-- **Feature**: `editar-lancamentos` (AD-030). Branch `feat/editar-lancamento`, worktree
-  `.worktrees/ordenar-lancamentos`, a partir da `main` em `6154463`, que está em produção com o CI verde.
-- **Completed**: EDL-01, EDL-02 e EDL-03 verificados (PASS na rodada 2 do `validation.md`). Sem migration
-  nova.
-- **In-progress**: nada.
-- **Next step**: `git push` na `main`, autorizado pelo dono em 2026-12-23 com a suíte completa verde, e
-  conferir CI e Vercel. Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra
-  pessoa mudou, e fixo com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
+- **Feature**: `lancamentos-no-celular` (AD-031). Branch `feat/lancamentos-no-celular`, worktree
+  `.worktrees/ordenar-lancamentos`, a partir da `main` em `66bad39`, que está em produção com o CI verde.
+- **Completed**: CEL-01 a CEL-04 implementados. Sem migration nova.
+- **In-progress**: verificação independente.
+- **Next step**: com o PASS, pedir ao dono autorização para o `git push` na `main` e conferir CI e Vercel.
+  Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra pessoa mudou, e fixo
+  com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
 - **Em aberto com o dono**: se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
   1.640 px (`ordenar-lancamentos/validation.md`, R2).
 - **Blockers**: nenhum.

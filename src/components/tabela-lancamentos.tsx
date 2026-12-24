@@ -36,9 +36,11 @@ import { ValorEditavel } from "./valor-editavel";
 
 /**
  * Os lançamentos do mês, segmentados em quatro blocos: Entradas, Fixos, Cartão
- * de Crédito e Gastos do Mês (UI-01 AC 5, ENTR-02). Os quatro aparecem sempre,
- * mesmo vazios, porque é assim que a aba do mês se parece e é o que permite
- * ler a ausência de um bloco como ausência, não como esquecimento.
+ * de Crédito e Gastos do Mês (UI-01 AC 5, ENTR-02). Sem filtro os quatro
+ * aparecem, mesmo vazios, porque é assim que a aba do mês se parece e é o que
+ * permite ler a ausência de um bloco como ausência, não como esquecimento. Com
+ * busca ou filtro, só os que têm resultado: quem procura quer o que achou
+ * (CEL-04).
  *
  * **Entradas vem primeiro, e passou a aparecer sempre.** Antes ela só existia
  * quando tinha conteúdo, enquanto os três blocos de despesa apareciam vazios —
@@ -56,6 +58,11 @@ import { ValorEditavel } from "./valor-editavel";
  * empilhados por CSS (`block` abaixo de `md`, `table-*` a partir dele), em vez
  * de duas listas renderizadas em paralelo com uma escondida. Conteúdo
  * duplicado no DOM quebra leitor de tela e busca de página.
+ *
+ * **No celular, três linhas por lançamento, sem caixa em volta** (CEL-03):
+ * descrição e valor; data e cartão; categoria, situação e "⋯". A linha da
+ * tabela vira um `flex` que quebra, as células trocam de lugar por `order`, e
+ * os dois pseudo-elementos de largura inteira marcam onde cada linha termina.
  *
  * Em 400 pixels nada força largura: sem `min-width`, sem coluna fixa, e
  * **sem `overflow-x: hidden`**, porque esconder a barra faria a medição do e2e
@@ -127,6 +134,11 @@ const BLOCOS_DE_DESPESA: ReadonlyArray<BlocoDeDespesa> = [
    toque, 44 px de alvo e o respiro de antes (TOQUE-01). */
 const CELULA =
   "block md:table-cell md:px-4 md:py-3.5 md:align-top md:pointer-fine:px-3 md:pointer-fine:py-1 md:pointer-fine:align-middle";
+/* Onde uma linha do lançamento termina e a outra começa, no celular (CEL-03). */
+const LINHA_NO_CELULAR =
+  "max-md:relative max-md:flex max-md:flex-wrap max-md:items-baseline max-md:gap-x-2 max-md:border-b max-md:border-line max-md:pt-2.5 max-md:pb-1 " +
+  "max-md:before:order-3 max-md:before:basis-full max-md:before:content-[''] " +
+  "max-md:after:order-6 max-md:after:basis-full max-md:after:content-['']";
 const CABECALHO = "md:px-4 md:pb-2 text-left text-[13px] font-medium text-ink-muted";
 
 export function TabelaLancamentos({
@@ -142,6 +154,7 @@ export function TabelaLancamentos({
   opcoesDeCategoria,
   trocarCategoria,
   recolhidos = [],
+  comFiltro = false,
 }: {
   readonly lancamentos: ReadonlyArray<LancamentoDoMes>;
   /**
@@ -175,6 +188,8 @@ export function TabelaLancamentos({
   readonly trocarCategoria: typeof trocarCategoriaAction;
   /** Os blocos que o cookie diz estarem recolhidos. Sem cookie, nenhum. */
   readonly recolhidos?: ReadonlyArray<ChaveDeBloco>;
+  /** Com busca ou filtro, o bloco sem resultado não aparece (CEL-04). */
+  readonly comFiltro?: boolean;
 }) {
   if (lancamentos.length === 0) {
     return (
@@ -190,27 +205,33 @@ export function TabelaLancamentos({
 
   const despesas = lancamentos.filter((item) => item.lancamento.natureza === "DESPESA");
   const entradas = lancamentos.filter((item) => item.lancamento.natureza !== "DESPESA");
+  const blocosDeDespesa = BLOCOS_DE_DESPESA.map((bloco) => ({
+    ...bloco,
+    itens: despesas.filter((item) => item.bloco === bloco.bloco),
+  })).filter(({ itens }) => !comFiltro || itens.length > 0);
 
   return (
-    <div className="flex flex-col gap-7">
-      <BlocoDeLancamentos
-        id="entradas"
-        chave="ENTRADAS"
-        recolhido={recolhidos.includes("ENTRADAS")}
-        titulo="Entradas"
-        categorias={categorias}
-        cartoes={cartoes}
-        competenciaCorrente={competenciaCorrente}
-        alternarPagamento={alternarPagamento}
-        confirmarValor={confirmarValor}
-        editarValor={editarValor}
-        excluir={excluir}
-        excluirCompra={excluirCompra}
-        opcoesDeCategoria={opcoesDeCategoria}
-        trocarCategoria={trocarCategoria}
-        itens={entradas}
-      />
-      {BLOCOS_DE_DESPESA.map((bloco) => (
+    <div className="flex flex-col gap-7 max-md:gap-4">
+      {comFiltro && entradas.length === 0 ? null : (
+        <BlocoDeLancamentos
+          id="entradas"
+          chave="ENTRADAS"
+          recolhido={recolhidos.includes("ENTRADAS")}
+          titulo="Entradas"
+          categorias={categorias}
+          cartoes={cartoes}
+          competenciaCorrente={competenciaCorrente}
+          alternarPagamento={alternarPagamento}
+          confirmarValor={confirmarValor}
+          editarValor={editarValor}
+          excluir={excluir}
+          excluirCompra={excluirCompra}
+          opcoesDeCategoria={opcoesDeCategoria}
+          trocarCategoria={trocarCategoria}
+          itens={entradas}
+        />
+      )}
+      {blocosDeDespesa.map((bloco) => (
         <BlocoDeLancamentos
           key={bloco.bloco}
           id={bloco.id}
@@ -227,7 +248,7 @@ export function TabelaLancamentos({
           excluirCompra={excluirCompra}
           opcoesDeCategoria={opcoesDeCategoria}
           trocarCategoria={trocarCategoria}
-          itens={despesas.filter((item) => item.bloco === bloco.bloco)}
+          itens={bloco.itens}
         />
       ))}
     </div>
@@ -296,7 +317,9 @@ function BlocoDeLancamentos({
       recolhidoNoInicio={recolhido}
     >
       {itens.length === 0 ? (
-        <p className="text-[15px] text-ink-muted">Nenhum lançamento neste bloco.</p>
+        <p className="text-[15px] text-ink-muted max-md:pl-[22px]">
+          Nenhum lançamento neste bloco.
+        </p>
       ) : (
         <table className="w-full border-collapse text-[15px]">
           <caption className="sr-only">{titulo}</caption>
@@ -327,7 +350,7 @@ function BlocoDeLancamentos({
               </th>
             </tr>
           </thead>
-          <tbody className="block md:table-row-group">
+          <tbody className="block max-md:border-t max-md:border-line md:table-row-group">
             {itens.map((item) => {
               const { lancamento, parcela } = item;
               const cartao = mostraCartao ? cartoes.get(lancamento.meioPagamentoId) : undefined;
@@ -339,9 +362,11 @@ function BlocoDeLancamentos({
                    * uma. Régua dupla em toda linha é o que faz uma tabela
                    * parecer exportação de planilha.
                    */
-                  className="mb-3 block rounded-xl border border-line bg-surface p-4 md:mb-0 md:table-row md:rounded-none md:border-0 md:bg-transparent md:p-0 md:[&:not(:last-child)>td]:border-b md:[&:not(:last-child)>td]:border-line"
+                  className={`${LINHA_NO_CELULAR} md:table-row md:[&:not(:last-child)>td]:border-b md:[&:not(:last-child)>td]:border-line`}
                 >
-                  <td className={`${CELULA} font-medium`}>
+                  <td
+                    className={`${CELULA} font-medium max-md:order-1 max-md:min-w-0 max-md:flex-1 max-md:wrap-anywhere`}
+                  >
                     {lancamento.descricao}
                     {/* A parcela na mesma linha, curta e apagada (DENS-01, AC 2):
                         a segunda linha de antes dobrava a altura da linha. O
@@ -360,7 +385,9 @@ function BlocoDeLancamentos({
                   {/* Com a coluna Cartão, quem cede largura é o seletor, e não a
                       descrição: senão a parcela vencida quebra em duas linhas
                       (DENS-01, AC 1; ORD-02, AC 7). */}
-                  <td className={mostraCartao ? `${CELULA} xl:[&_select]:w-36` : CELULA}>
+                  <td
+                    className={`${CELULA} max-md:order-7 max-md:min-w-0 max-md:flex-1 max-md:self-center ${mostraCartao ? "xl:[&_select]:w-36" : ""}`}
+                  >
                     {lancamento.natureza === "RECEITA" ? (
                       <Chip tom="positivo">Receita</Chip>
                     ) : (
@@ -385,12 +412,14 @@ function BlocoDeLancamentos({
                       </span>
                     )}
                   </td>
-                  {/* No celular a célula é uma linha do cartão do lançamento. No
+                  {/* No celular o cartão fica ao lado da data. No
                       computador o nome comprido é cortado, e não quebra: a linha
                       continua baixa (DENS-01, AC 1). `w-0 min-w-full` tira o
                       nome da conta da largura, que é a do título da coluna. */}
                   {mostraCartao ? (
-                    <td className={`${CELULA} text-ink-muted md:max-xl:hidden!`}>
+                    <td
+                      className={`${CELULA} text-ink-muted max-md:order-5 max-md:min-w-0 max-md:flex-1 max-md:text-[13px] md:max-xl:hidden!`}
+                    >
                       <span
                         title={cartao}
                         className="block truncate xl:w-0 xl:min-w-full xl:text-[13px]"
@@ -399,10 +428,12 @@ function BlocoDeLancamentos({
                       </span>
                     </td>
                   ) : null}
-                  <td className={`${CELULA} tabular text-ink-muted`}>
+                  <td
+                    className={`${CELULA} tabular text-ink-muted max-md:order-4 max-md:text-[13px]`}
+                  >
                     {formatarData(lancamento.dataEvento)}
                   </td>
-                  <td className={CELULA}>
+                  <td className={`${CELULA} max-md:order-8 max-md:self-center`}>
                     {/*
                     O menu "⋯" mora ao lado do selo, e não numa coluna
                     própria, que empurraria descrição e valor para as pontas da
@@ -412,7 +443,7 @@ function BlocoDeLancamentos({
                         "⋯" numa linha só: quem cede espaço é a descrição (DENS-01,
                         AC 1). Abaixo disso eles quebram, para a tabela caber na
                         coluna estreita (LST-05, AC 3). */}
-                    <span className="flex flex-wrap items-center gap-2 xl:pointer-fine:flex-nowrap">
+                    <span className="flex flex-wrap items-center gap-2 max-md:-mr-3 max-md:flex-nowrap max-md:gap-1.5 xl:pointer-fine:flex-nowrap">
                       <BotaoPago
                         lancamentoId={lancamento.id}
                         descricao={lancamento.descricao}
@@ -452,7 +483,7 @@ function BlocoDeLancamentos({
                     </span>
                   </td>
                   <td
-                    className={`${CELULA} tabular whitespace-nowrap md:text-right ${corDaNatureza(lancamento.natureza)}`}
+                    className={`${CELULA} tabular text-right whitespace-nowrap max-md:order-2 max-md:has-[input]:basis-full max-md:has-[input]:text-left ${corDaNatureza(lancamento.natureza)}`}
                   >
                     {/*
                     Ocorrência de gasto fixo tem valor confirmável; o de parcela

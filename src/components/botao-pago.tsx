@@ -28,10 +28,15 @@ import type { alternarPagamento as alternarPagamentoAction } from "@/app/actions
 
 /* 44 px no toque (TOQUE-01); com ponteiro fino, o selo compacto de 32 px da
    lista densa (DENS-01, AC 3). */
-const BASE =
-  "inline-flex min-h-11 min-w-11 w-fit items-center justify-center rounded-pill px-2.5 py-0.5 text-[13px] md:pointer-fine:min-h-8 " +
-  "transition-[background-color,border-color,opacity] duration-200 " +
-  "disabled:cursor-progress disabled:opacity-60";
+const ALVO =
+  "group inline-flex min-h-11 min-w-11 w-fit items-center justify-center rounded-pill md:pointer-fine:min-h-8 " +
+  "transition-opacity duration-200 disabled:cursor-progress disabled:opacity-60";
+
+/* O que se vê. No celular o selo tem 32 px dentro do alvo de 44 px: é o que
+   deixa a linha leve sem encolher onde o dedo toca (CEL-03, AC 5). */
+const SELO =
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill px-2.5 py-0.5 text-[13px] max-md:min-h-8 md:pointer-fine:min-h-8 " +
+  "transition-[background-color,border-color] duration-200";
 
 export function BotaoPago({
   lancamentoId,
@@ -66,13 +71,17 @@ export function BotaoPago({
       aria-pressed={otimista}
       disabled={pendente}
       onClick={alternarPago}
-      className={`${BASE} ${
-        otimista
-          ? "bg-surface-strong font-semibold text-ink hover:bg-line"
-          : "border border-line text-ink-muted hover:border-line-strong hover:text-ink"
-      }`}
+      className={ALVO}
     >
-      {otimista ? "Pago" : "Previsto"}
+      <span
+        className={`${SELO} ${
+          otimista
+            ? "bg-surface-strong font-semibold text-ink group-hover:bg-line"
+            : "border border-line text-ink-muted group-hover:border-line-strong group-hover:text-ink"
+        }`}
+      >
+        {otimista ? "Pago" : "Previsto"}
+      </span>
       {/* O que distingue este botão dos outros treze da tabela. */}
       <span className="sr-only">, {descricao}</span>
     </button>

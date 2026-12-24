@@ -284,6 +284,36 @@ describe("os quatro blocos do mês (UI-01 AC 5, ENTR-02)", () => {
     expect(within(cartao).getByText("Nenhum lançamento neste bloco.")).toBeDefined();
   });
 
+  it("com busca ou filtro, só aparecem os blocos com resultado (CEL-04, AC 1)", () => {
+    const blocos = (lancamentos: Parameters<typeof TabelaLancamentos>[0]["lancamentos"]) => {
+      render(
+        <TabelaLancamentos
+          comFiltro
+          competenciaCorrente={MARCO}
+          lancamentos={lancamentos}
+          categorias={CATEGORIAS}
+          cartoes={CARTOES}
+          alternarPagamento={alternarOk}
+          confirmarValor={confirmarOk}
+          editarValor={editarOk}
+          excluir={excluirOk}
+          excluirCompra={excluirCompraOk}
+          opcoesDeCategoria={OPCOES}
+          trocarCategoria={trocarOk}
+        />,
+      );
+      const nomes = screen.getAllByRole("region").map((bloco) => {
+        const titulo = within(bloco).getByRole("heading", { level: 3 });
+        return titulo.textContent;
+      });
+      cleanup();
+      return nomes;
+    };
+
+    expect(blocos([item({ id: "3", origem: "AVULSO" })])).toEqual(["Gastos do Mês"]);
+    expect(blocos([item({ id: "4", natureza: "RECEITA" })])).toEqual(["Entradas"]);
+  });
+
   it("põe a receita no bloco Entradas, e não em bloco de despesa nenhum", () => {
     render(
       <TabelaLancamentos

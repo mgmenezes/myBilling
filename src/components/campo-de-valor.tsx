@@ -62,13 +62,15 @@ export function CampoDeValor({
   }
 
   return (
-    <span className="flex flex-col items-start gap-1 md:items-end">
+    /* No celular, campo e botões numa linha, na altura do dedo; a explicação e
+       o erro ficam embaixo (CEL-03, AC 6). */
+    <span className="flex flex-col items-start gap-1 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-x-4 md:items-end">
       <label className="sr-only" htmlFor={id}>
         {rotulo}
       </label>
       <input
         id={id}
-        className="w-32 rounded-md border border-line bg-surface px-2 py-1 text-[15px] text-ink"
+        className="w-32 rounded-md border border-line bg-surface px-2 py-1 text-[15px] text-ink max-md:min-h-11"
         inputMode="decimal"
         value={valor}
         aria-describedby={apoio === undefined ? undefined : `${id}-apoio`}
@@ -88,16 +90,19 @@ export function CampoDeValor({
         autoFocus
       />
       {apoio === undefined ? null : (
-        <span id={`${id}-apoio`} className="text-[12px] text-ink-muted">
+        <span
+          id={`${id}-apoio`}
+          className="text-[12px] text-ink-muted max-md:order-last max-md:basis-full"
+        >
           {apoio}
         </span>
       )}
-      <span className="flex gap-2">
+      <span className="flex gap-2 max-md:gap-4">
         <button
           type="button"
           onClick={submeter}
           disabled={pendente}
-          className="text-[13px] font-semibold text-primary-texto hover:underline disabled:opacity-60"
+          className="text-[13px] font-semibold text-primary-texto hover:underline disabled:opacity-60 max-md:min-h-11"
         >
           {pendente ? "Gravando…" : acao}
         </button>
@@ -105,13 +110,16 @@ export function CampoDeValor({
           type="button"
           onClick={fechar}
           disabled={pendente}
-          className="text-[13px] font-semibold text-ink-muted hover:text-ink disabled:opacity-60"
+          className="text-[13px] font-semibold text-ink-muted hover:text-ink disabled:opacity-60 max-md:min-h-11"
         >
           Cancelar
         </button>
       </span>
       {erro === "" ? null : (
-        <span role="alert" className="text-[12px] font-medium text-negativo">
+        <span
+          role="alert"
+          className="text-[12px] font-medium text-negativo max-md:order-last max-md:basis-full max-md:whitespace-normal"
+        >
           {erro}
         </span>
       )}

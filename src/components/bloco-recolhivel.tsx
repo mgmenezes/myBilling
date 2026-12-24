@@ -72,12 +72,12 @@ export function BlocoRecolhivel({
   }
 
   return (
-    <section aria-labelledby={`bloco-${id}`} className="flex flex-col gap-3">
+    <section aria-labelledby={`bloco-${id}`} className="flex flex-col gap-3 max-md:gap-1.5">
       {/* A partir de 1.536 px o título fica preso no alto enquanto as linhas do
           bloco passam (DENS-04). Abaixo disso a barra compacta ocupa o alto da
           tela. A `section` limita o quanto ele acompanha; a `div` das linhas
           não ganha nada, porque o HTML dela é lido como está (LST-02). */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 2xl:sticky 2xl:top-0 2xl:z-10 2xl:bg-canvas">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-md:flex-col max-md:items-start max-md:gap-0 2xl:sticky 2xl:top-0 2xl:z-10 2xl:bg-canvas">
         <h3 id={`bloco-${id}`} className="text-[17px] font-medium tracking-[-0.01em]">
           <button
             type="button"
@@ -95,7 +95,9 @@ export function BlocoRecolhivel({
             {titulo}
           </button>
         </h3>
-        <span className="text-[14px] text-ink-muted">{resumo}</span>
+        {/* No celular, embaixo do título e alinhado com o texto dele: 22 px são
+            a seta e o vão (CEL-03, AC 7). */}
+        <span className="text-[14px] text-ink-muted max-md:-mt-2 max-md:pl-[22px]">{resumo}</span>
       </div>
 
       <div id={`linhas-${id}`} hidden={recolhido}>

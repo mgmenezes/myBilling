@@ -226,10 +226,14 @@ export default async function PaginaDeLancamentos({
    * 1.280 px deixaria 656 px para a lista, menos que os 736 px de antes.
    */
   return (
-    <div className="mx-auto grid w-full max-w-conteudo gap-6 px-4 py-8 sm:px-6 sm:py-10 2xl:max-w-none 2xl:grid-cols-[minmax(0,1fr)_18rem] 2xl:gap-0 2xl:p-0">
+    <div className="mx-auto grid w-full max-w-conteudo gap-6 px-4 py-8 max-md:grid-cols-1 max-md:gap-4 max-md:pt-4 max-md:pb-8 sm:px-6 sm:py-10 2xl:max-w-none 2xl:grid-cols-[minmax(0,1fr)_18rem] 2xl:gap-0 2xl:p-0">
       <div className="flex flex-wrap items-center justify-between gap-4 2xl:col-start-1 2xl:row-start-1 2xl:mx-auto 2xl:w-full 2xl:max-w-[1100px] 2xl:px-6 2xl:pt-10 2xl:pb-6">
         <h1 className="text-[28px] leading-[1.1] sm:text-[34px]">Lançamentos</h1>
-        <DialogoDeCadastro rotuloDoBotao="+ Novo lançamento" titulo="Novo lançamento">
+        <DialogoDeCadastro
+          rotuloDoBotao="+ Novo lançamento"
+          rotuloCurto="+ Novo"
+          titulo="Novo lançamento"
+        >
           <CadastroDeLancamento
             competencia={resultado.value}
             dataPadrao={dataPadrao}
@@ -307,6 +311,7 @@ export default async function PaginaDeLancamentos({
               excluirCompra={excluirCompraDestaParcela}
               trocarCategoria={trocarCategoria}
               recolhidos={recolhidos}
+              comFiltro={temFiltro}
             />
           )}
         </EdicaoNaLista>
