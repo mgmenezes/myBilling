@@ -754,6 +754,7 @@ test("mudar o valor de B para R$ 60,00 a partir de abril põe a vigência no his
   await painel(page).getByRole("button", { name: "Mudar valor" }).click();
   /* O foco vai ao título do controle: o botão que o abriu sumiu (nota da T8). */
   await expect(painel(page).getByRole("heading", { name: "Mudar o valor" })).toBeFocused();
+  await painel(page).getByRole("radio", { name: "Daqui em diante" }).check();
   await expect(painel(page).getByLabel("Vale a partir de")).toHaveValue(MARCO);
   await painel(page).getByLabel("Novo valor (R$)").fill("60,00");
   await painel(page).getByLabel("Vale a partir de").fill("2026-04");
@@ -1585,6 +1586,7 @@ test.describe("em 400 × 800", () => {
     await botaoDaLinha(page, "Fixo B").click();
     await painel(page).getByRole("button", { name: "Mudar valor" }).click();
     await painel(page).getByLabel("Novo valor (R$)").fill("60,00");
+    await painel(page).getByRole("radio", { name: "Daqui em diante" }).check();
     /* Sem o mês, a action recusa. */
     await painel(page).getByLabel("Vale a partir de").fill("");
 

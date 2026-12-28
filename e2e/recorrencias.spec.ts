@@ -181,6 +181,7 @@ test("mudar o valor a partir de um mês não reescreve os anteriores (FIXO-03)",
   await abrirFixo(page, "Conta de luz");
   await page.getByRole("button", { name: "Mudar valor" }).click();
   await page.getByLabel("Novo valor (R$)").fill("240,00");
+  await page.getByRole("radio", { name: "Daqui em diante" }).check();
   await page.getByLabel("Vale a partir de").fill("2026-05");
   await page.getByRole("button", { name: "Registrar" }).click();
   await expect(page.getByLabel("Novo valor (R$)")).toHaveCount(0);
@@ -204,6 +205,7 @@ test("a área Todo mês mostra o valor vigente no mês aberto, não o mais recen
   await abrirFixo(page, "Conta de luz");
   await page.getByRole("button", { name: "Mudar valor" }).click();
   await page.getByLabel("Novo valor (R$)").fill("240,00");
+  await page.getByRole("radio", { name: "Daqui em diante" }).check();
   await page.getByLabel("Vale a partir de").fill("2026-05");
   await page.getByRole("button", { name: "Registrar" }).click();
   await expect(page.getByLabel("Novo valor (R$)")).toHaveCount(0);

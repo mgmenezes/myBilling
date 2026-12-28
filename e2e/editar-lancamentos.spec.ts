@@ -317,6 +317,7 @@ test('o fixo não tem linha nem "⋯" em Lançamentos: o resumo leva a Todo mês
   const form = painel.getByRole("form", { name: "Gasto fixo ou entrada" });
   await form.getByLabel("Descrição").fill("Fixo B");
   await form.getByLabel(/De quanto costuma ser/).fill("60,00");
+  await form.getByRole("radio", { name: "Daqui em diante" }).check();
   await form.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(form.getByRole("status")).toHaveText("Alterações salvas.");
 

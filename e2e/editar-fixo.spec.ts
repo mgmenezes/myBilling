@@ -197,7 +197,9 @@ test("mudar o valor a partir de novembro mantém outubro com o valor antigo (EDF
   await expect(form.getByRole("status")).toHaveText("Nada mudou: já estava tudo assim.");
   await expect(form.getByLabel("Vale a partir de")).toHaveCount(0);
   await form.getByLabel(/De quanto costuma ser/).fill("110,00");
-  /* Aparece com o valor diferente, preenchido com o mês que se está vendo. */
+  /* A pergunta aparece com o valor diferente (AVF-02), e "daqui em diante" traz
+     o mês, preenchido com o que se está vendo. */
+  await form.getByRole("radio", { name: "Daqui em diante" }).check();
   await expect(form.getByLabel("Vale a partir de")).toHaveValue("2026-11");
   await salvar(form);
 

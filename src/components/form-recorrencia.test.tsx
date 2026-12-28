@@ -3,7 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { criarCategoria } from "@/app/actions/categorias";
 import type { criarMeioDePagamento } from "@/app/actions/meios-de-pagamento";
+import type { confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
 import type { criarRecorrencia, editarRecorrencia } from "@/app/actions/recorrencias";
+import type { OcorrenciaDoMes } from "./alcance-do-valor";
 import { type FixoEmEdicao, FormRecorrencia } from "./form-recorrencia";
 
 /**
@@ -348,7 +350,17 @@ describe("FormRecorrencia — em edição", () => {
     data: { mudou: true },
   }));
 
-  function montarEdicao(fixo: FixoEmEdicao = FIXO, editar: typeof editarRecorrencia = salvou) {
+  const confirmou: typeof confirmarValorDaOcorrencia = vi.fn(async (_id, valorCentavos) => ({
+    ok: true as const,
+    data: { valorCentavos },
+  }));
+
+  function montarEdicao(
+    fixo: FixoEmEdicao = FIXO,
+    editar: typeof editarRecorrencia = salvou,
+    ocorrencia: OcorrenciaDoMes | null = null,
+    confirmarValor: typeof confirmarValorDaOcorrencia = confirmou,
+  ) {
     render(
       <FormRecorrencia
         competencia="2026-09"
@@ -362,7 +374,7 @@ describe("FormRecorrencia — em edição", () => {
           { id: UUID_U, nome: "Pessoa A" },
           { id: UUID_U2, nome: "Pessoa B" },
         ]}
-        edicao={{ fixo, editar }}
+        edicao={{ fixo, editar, ocorrencia, confirmarValor }}
         criarCategoria={categoriaOk}
         criarMeioDePagamento={meioOk}
       />,
@@ -493,6 +505,124 @@ describe("FormRecorrencia — em edição", () => {
         valorCentavos: 130000,
         vigenteDesde: "2026-11",
       });
+    });
+  });
+
+  describe("com ocorrência no mês, o valor novo pergunta o alcance (AVF-02)", () => {
+    const LIVRE: OcorrenciaDoMes = { id: "oc-1", protegida: false };
+    const PROTEGIDA: OcorrenciaDoMes = { id: "oc-1", protegida: true };
+    const soNoMes = () => screen.getByRole("radio", { name: "Só em Setembro de 2026" });
+    const emDiante = () => screen.getByRole("radio", { name: "Daqui em diante" });
+
+    function comOcorrencia(ocorrencia: OcorrenciaDoMes) {
+      const editar = vi.fn(async (_payload: unknown) => ({
+        ok: true as const,
+        data: { mudou: true },
+      }));
+      const confirmar = vi.fn(async (_id: string, valorCentavos: number) => ({
+        ok: true as const,
+        data: { valorCentavos },
+      }));
+      const usuario = montarEdicao(FIXO, editar, ocorrencia, confirmar);
+      const digitar = async () => {
+        await usuario.clear(screen.getByLabelText(/De quanto costuma ser/));
+        await usuario.type(screen.getByLabelText(/De quanto costuma ser/), "1.300,00");
+      };
+      const salvar = () => usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+      return { usuario, editar, confirmar, digitar, salvar };
+    }
+
+    it("só pergunta depois que o valor muda, sem opção marcada (AC 1)", async () => {
+      const { digitar } = comOcorrencia(LIVRE);
+      expect(screen.queryByRole("group", { name: "Esse valor vale para quando?" })).toBeNull();
+
+      await digitar();
+
+      expect(screen.getByRole("group", { name: "Esse valor vale para quando?" })).toBeTruthy();
+      expect((soNoMes() as HTMLInputElement).checked).toBe(false);
+      expect((emDiante() as HTMLInputElement).checked).toBe(false);
+      expect(screen.queryByLabelText("Vale a partir de")).toBeNull();
+    });
+
+    it("sem responder, nada é gravado, e o alerta pede a escolha (AC 2)", async () => {
+      const { editar, confirmar, digitar, salvar } = comOcorrencia(LIVRE);
+
+      await digitar();
+      await salvar();
+
+      expect(await screen.findByRole("alert")).toHaveProperty(
+        "textContent",
+        "Escolha se o valor vale só em Setembro de 2026 ou daqui em diante.",
+      );
+      expect(editar).not.toHaveBeenCalled();
+      expect(confirmar).not.toHaveBeenCalled();
+    });
+
+    it("só neste mês mantém o valor do fixo, grava no mês e diz isso (AC 3)", async () => {
+      const { usuario, editar, confirmar, digitar, salvar } = comOcorrencia(LIVRE);
+
+      await digitar();
+      await usuario.click(soNoMes());
+      await salvar();
+
+      const estado = await screen.findByRole("status");
+      expect(estado.textContent?.replaceAll("\u00a0", " ")).toBe(
+        "Alterações salvas. Só Setembro de 2026 ficou com R$ 1.300,00.",
+      );
+      expect(editar.mock.calls).toEqual([[PAYLOAD_SEM_MUDANCA]]);
+      expect(confirmar.mock.calls).toEqual([["oc-1", 130000]]);
+      expect(valorDe(/De quanto costuma ser/)).toBe("1.234,56");
+    });
+
+    it("daqui em diante registra o valor a partir do mês, sem gravar à parte no mês (AC 4)", async () => {
+      const { usuario, editar, confirmar, digitar, salvar } = comOcorrencia(LIVRE);
+
+      await digitar();
+      await usuario.click(emDiante());
+      expect(valorDe("Vale a partir de")).toBe("2026-09");
+      await salvar();
+
+      expect(await screen.findByRole("status")).toHaveProperty("textContent", "Alterações salvas.");
+      expect(editar.mock.calls).toEqual([[{ ...PAYLOAD_SEM_MUDANCA, valorCentavos: 130000 }]]);
+      expect(confirmar).not.toHaveBeenCalled();
+    });
+
+    it("daqui em diante, com o mês pago ou acertado, grava também no mês (AC 5)", async () => {
+      const { usuario, editar, confirmar, digitar, salvar } = comOcorrencia(PROTEGIDA);
+
+      await digitar();
+      await usuario.click(emDiante());
+      await salvar();
+
+      expect(await screen.findByRole("status")).toHaveProperty("textContent", "Alterações salvas.");
+      expect(editar).toHaveBeenCalledTimes(1);
+      expect(confirmar.mock.calls).toEqual([["oc-1", 130000]]);
+    });
+
+    it("sem mudar o valor, salvar não pergunta nem mexe no mês (AC 6)", async () => {
+      const { editar, confirmar, salvar } = comOcorrencia(PROTEGIDA);
+
+      await salvar();
+
+      await waitFor(() => expect(editar).toHaveBeenCalledWith(PAYLOAD_SEM_MUDANCA));
+      expect(confirmar).not.toHaveBeenCalled();
+    });
+
+    it("a edição recusada não grava o valor no mês", async () => {
+      const confirmar = vi.fn();
+      const editar = vi.fn(async () => ({
+        ok: false as const,
+        erro: { code: "CATEGORIA_NAO_ENCONTRADA", mensagem: "Escolha uma categoria válida." },
+      }));
+      const usuario = montarEdicao(FIXO, editar as never, LIVRE, confirmar);
+
+      await usuario.clear(screen.getByLabelText(/De quanto costuma ser/));
+      await usuario.type(screen.getByLabelText(/De quanto costuma ser/), "1.300,00");
+      await usuario.click(soNoMes());
+      await usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+      expect((await screen.findByRole("alert")).textContent).toContain("categoria válida");
+      expect(confirmar).not.toHaveBeenCalled();
     });
   });
 

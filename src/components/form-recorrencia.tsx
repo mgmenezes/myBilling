@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { criarCategoria as criarCategoriaAction } from "@/app/actions/categorias";
 import type { criarMeioDePagamento as criarMeioAction } from "@/app/actions/meios-de-pagamento";
+import type { confirmarValorDaOcorrencia as confirmarValorAction } from "@/app/actions/pagamentos";
 import type {
   criarRecorrencia as criarRecorrenciaAction,
   editarRecorrencia as editarRecorrenciaAction,
@@ -20,7 +21,14 @@ import {
   entradaRecorrenciaSchema,
 } from "@/application/schemas/recorrencia.schema";
 import { parseBRL } from "@/domain";
-import { formatarCompetencia, formatarValorParaCampo } from "@/lib/formatar";
+import { formatarBRL, formatarCompetencia, formatarValorParaCampo } from "@/lib/formatar";
+import {
+  type Alcance,
+  AlcanceDoValor,
+  gravaNoMes,
+  mensagemSemAlcance,
+  type OcorrenciaDoMes,
+} from "./alcance-do-valor";
 import { CadastroInline } from "./cadastro-inline";
 
 /**
@@ -38,7 +46,8 @@ import { CadastroInline } from "./cadastro-inline";
  * **Editar é este mesmo formulário, aberto com o que está gravado** (EDF-01).
  * Os campos, as validações e os textos são os do cadastro; mudam o botão, os
  * dois campos travados e o "Vale a partir de", que só aparece quando o valor
- * deixa de ser o vigente no mês exibido (EDF-03 AC 1).
+ * deixa de ser o vigente no mês exibido (EDF-03 AC 1). Com ocorrência no mês, a
+ * edição pergunta antes se o valor é só dele ou daqui em diante (AVF-02).
  */
 
 interface Opcao {
@@ -80,7 +89,10 @@ type Modo =
   | {
       readonly edicao: {
         readonly fixo: FixoEmEdicao;
+        /** A do mês exibido; `null` quando não há o que acertar nele. */
+        readonly ocorrencia: OcorrenciaDoMes | null;
         readonly editar: typeof editarRecorrenciaAction;
+        readonly confirmarValor: typeof confirmarValorAction;
       };
       readonly criar?: undefined;
     };
@@ -160,6 +172,10 @@ export function FormRecorrencia({
     fixo?.meioPagamentoId ?? meios[0]?.id ?? "",
   );
   const [vigenteDesde, setVigenteDesde] = useState(competencia);
+  /* Só neste mês ou daqui em diante: a edição também pergunta (AVF-02). */
+  const [escolha, setEscolha] = useState<Alcance | null>(null);
+  const ocorrencia = modo.edicao?.ocorrencia ?? null;
+  const alcance = ocorrencia === null ? "EM_DIANTE" : escolha;
 
   /*
    * O valor mudou quando o campo deixa de valer o vigente no mês exibido. A
@@ -301,7 +317,7 @@ export function FormRecorrencia({
     };
 
     if (modo.edicao !== undefined) {
-      const { fixo: gravado, editar } = modo.edicao;
+      const { fixo: gravado, editar, confirmarValor } = modo.edicao;
       /* Natureza e início ficam fora: o schema da edição os recusa (EDF-05 AC 2).
          `vigenteDesde` vai sempre e só conta quando o valor muda. */
       const payload = {
@@ -313,10 +329,41 @@ export function FormRecorrencia({
       if (!aprovado(entradaEdicaoRecorrenciaSchema.safeParse(payload))) {
         return;
       }
+      if (valorMudou && alcance === null) {
+        setCampos({ alcance: mensagemSemAlcance(formatarCompetencia(competencia)) });
+        return;
+      }
+      /* Só neste mês: a série é salva com o valor que já tinha, e o novo vai
+         para a ocorrência. */
+      const soNoMes = valorMudou && alcance === "MES" && gravado.valorCentavos !== null;
+      const enviado = soNoMes ? { ...payload, valorCentavos: gravado.valorCentavos } : payload;
       iniciar(async () => {
-        const resposta = await editar(payload);
+        const resposta = await editar(enviado);
         if (!resposta.ok) {
           mostrarRecusa(resposta.erro);
+          return;
+        }
+        if (
+          valorMudou &&
+          alcance !== null &&
+          ocorrencia !== null &&
+          gravaNoMes(ocorrencia, alcance, vigenteDesde, competencia)
+        ) {
+          const acerto = await confirmarValor(ocorrencia.id, payload.valorCentavos);
+          if (!acerto.ok) {
+            mostrarRecusa(acerto.erro);
+            return;
+          }
+        }
+        if (soNoMes && gravado.valorCentavos !== null) {
+          /* O campo volta ao valor do fixo, que não mudou: com o do mês nele,
+             salvar de novo perguntaria outra vez. */
+          setValor(formatarValorParaCampo(gravado.valorCentavos));
+          setEscolha(null);
+          setConfirmacao(
+            `Alterações salvas. Só ${formatarCompetencia(competencia)} ficou com ${formatarBRL(payload.valorCentavos)}.`,
+          );
+          router.refresh();
           return;
         }
         /* Os campos ficam como estão: agora são o que está gravado. */
@@ -452,7 +499,18 @@ export function FormRecorrencia({
         </div>
       </div>
 
-      {valorMudou ? (
+      {valorMudou && ocorrencia !== null ? (
+        <div className="flex flex-col gap-1">
+          <AlcanceDoValor
+            alcance={escolha}
+            aoEscolher={setEscolha}
+            rotuloDaCompetencia={formatarCompetencia(competencia)}
+          />
+          {erroDe("alcance").no}
+        </div>
+      ) : null}
+
+      {valorMudou && alcance === "EM_DIANTE" ? (
         <div className="flex w-full flex-col gap-1 @md:w-1/2 @md:pr-2">
           <label className={ROTULO} htmlFor={`${id}-vigencia`}>
             Vale a partir de

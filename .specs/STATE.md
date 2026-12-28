@@ -521,14 +521,28 @@
   `src/application/mes/maiores-categorias.ts`, `src/application/mes/grupos-do-cartao.ts`,
   `src/components/tabela-lancamentos.tsx`.
 
+### AD-034
+- **Decision**: Mudar o valor de um fixo, por "Mudar valor" ou por "Editar", pergunta se ele vale só no
+  mês aberto ou daqui em diante, sem opção marcada. "Só em {mês}" grava na ocorrência; "Daqui em diante"
+  registra a vigência e, quando ela começa no mês aberto, grava também na ocorrência paga ou já acertada.
+- **Rationale**: pedido do dono em 2026-12-28. "Mudar valor" valia sempre dali em diante, e o acerto de
+  um mês só ficava noutro botão.
+- **Alternatives**: deixar "Só em {mês}" marcado (o reajuste sumiria no mês seguinte sem aviso); perguntar
+  numa janela depois de "Registrar" (um passo a mais, longe do valor digitado).
+- **Trade-offs**: um toque a mais em toda mudança de valor. "Daqui em diante" num mês protegido são duas
+  gravações, sem transação entre elas; repetir o registro completa a que faltou. Substitui em parte
+  FIXCOL-05 AC 1 e EDF-03 AC 1: "Vale a partir de" só aparece com "Daqui em diante".
+- **Scope**: `src/components/alcance-do-valor.tsx`, `ciclo-do-fixo.tsx`, `form-recorrencia.tsx`,
+  `painel-do-fixo.tsx`.
+
 ## Handoff
 
-- **Feature**: `categorias-e-cartao` (AD-033). Branch `feat/categorias-e-cartao`, worktree
-  `.worktrees/ordenar-lancamentos`, a partir da `main` em `d3ec0de`, que está em produção com o CI verde
-  e tem a fatia `fixos-em-todo-mes` (AD-032) verificada.
-- **Completed**: CCG-01 e CCG-02 implementados. Sem migration nova.
+- **Feature**: `alcance-do-valor-fixo` (AD-034). Branch `feat/alcance-do-valor-fixo`, worktree
+  `.worktrees/alcance-do-valor-fixo`, a partir da `main` em `d326457`, que tem a fatia
+  `categorias-e-cartao` (AD-033).
+- **Completed**: AVF-01 e AVF-02 implementados. Sem migration nova. O dono autorizou o push desta fatia.
 - **In-progress**: nada.
-- **Next step**: pedir ao dono autorização para o `git push` na `main` e conferir CI e Vercel.
+- **Next step**: verificação independente desta fatia; conferir CI e Vercel depois do push.
   Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra pessoa mudou, e fixo
   com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
 - **Observações de verificações anteriores**: as actions de `pagamentos.ts` não validam o payload com
@@ -536,7 +550,7 @@
 - **Lacuna baixa**: no celular, fechar o painel aberto pela barra compacta antes de a lista responder
   perde o foco do teclado se o filtro encurtar a lista (`lancamentos-no-celular/validation.md`, R1).
 - **Em aberto com o dono**: as decisões marcadas "n" nas tabelas de premissas de
-  `categorias-e-cartao/spec.md` e de `fixos-em-todo-mes/spec.md` (entre elas, a previsão depois do
+  `alcance-do-valor-fixo/spec.md`, `categorias-e-cartao/spec.md` e `fixos-em-todo-mes/spec.md` (entre elas, a previsão depois do
   acerto só no painel, e a contagem de "Saídas fixas" que pode diferir em um do resumo de Lançamentos);
   se um bloco recolhido deve abrir quando a busca acha algo nele (hoje continua recolhido); se os nomes
   dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e 1.640 px

@@ -135,7 +135,9 @@ partir de um mês, para não reescrever o que já foi pago.
 **Acceptance Criteria**
 
 1. WHEN o valor no formulário difere do valor vigente no mês exibido THEN o sistema SHALL mostrar o
-   campo "Vale a partir de", preenchido com o mês exibido
+   campo "Vale a partir de", preenchido com o mês exibido (substituído em parte por AVF-02, ACs 1 e 4,
+   em `alcance-do-valor-fixo`, AD-034, 2026-12-28: com ocorrência no mês, o campo só aparece depois de
+   "Daqui em diante")
 2. WHEN a edição é salva com valor diferente THEN o sistema SHALL registrar uma vigência nova a
    partir do mês escolhido, com o mesmo efeito de "Mudar valor" (`registrar-versao`)
 3. WHEN a edição é salva com o valor igual ao vigente THEN o sistema SHALL não registrar vigência

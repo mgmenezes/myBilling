@@ -235,7 +235,8 @@ lista, para ver o resultado sem fechar nada.
 
 1. WHEN "Mudar valor" é acionado THEN o sistema SHALL mostrar no painel "Novo valor (R$)" e "Vale a
    partir de", preenchido com o mês aberto, com "Registrar" e "Cancelar", e as regras e mensagens de
-   hoje (FIXO-03)
+   hoje (FIXO-03) (substituído em parte por AVF-01, ACs 1 e 4, em `alcance-do-valor-fixo`, AD-034,
+   2026-12-28: com ocorrência no mês, "Vale a partir de" só aparece depois de "Daqui em diante")
 2. WHEN o valor novo é registrado THEN o sistema SHALL voltar ao detalhe do fixo, com a vigência
    nova em "Valor ao longo dos meses"
 3. WHEN "Encerrar" é acionado THEN o sistema SHALL mostrar no painel o aviso de hoje, "Encerrar a

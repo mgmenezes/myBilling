@@ -291,6 +291,7 @@ describe("mudar o valor e encerrar no painel (FIXCOL-05, ACs 1 a 3 e 6)", () => 
     await usuario.click(within(oPainel()).getByRole("button", { name: "Mudar valor" }));
 
     expect(within(oPainel()).getByRole("heading", { name: "Mudar o valor" })).toBeTruthy();
+    await usuario.click(within(oPainel()).getByRole("radio", { name: "Daqui em diante" }));
     expect((within(oPainel()).getByLabelText("Vale a partir de") as HTMLInputElement).value).toBe(
       "2026-03",
     );
@@ -315,6 +316,7 @@ describe("mudar o valor e encerrar no painel (FIXCOL-05, ACs 1 a 3 e 6)", () => 
 
     await usuario.click(within(oPainel()).getByRole("button", { name: "Mudar valor" }));
     await usuario.type(within(oPainel()).getByLabelText("Novo valor (R$)"), "60,00");
+    await usuario.click(within(oPainel()).getByRole("radio", { name: "Daqui em diante" }));
     await usuario.click(within(oPainel()).getByRole("button", { name: "Registrar" }));
 
     await waitFor(() => expect(noDetalhe()).toBe(true));
@@ -323,6 +325,34 @@ describe("mudar o valor e encerrar no painel (FIXCOL-05, ACs 1 a 3 e 6)", () => 
       vigenteDesde: "2026-03",
       valorCentavos: 6000,
     });
+  });
+
+  it("com o mês já acertado, daqui em diante registra a vigência e grava no mês; sem ocorrência, não pergunta (AVF-01, ACs 5 e 6)", async () => {
+    const registrar = vi.fn(async () => ({ ok: true as const, data: null }));
+    const confirmarValor = vi.fn(async (_id: string, valorCentavos: number) => ({
+      ok: true as const,
+      data: { valorCentavos },
+    }));
+    const { usuario, mudar } = montar({
+      aberto: { tipo: "fixo", id: UUID_A, descricao: "Fixo A" },
+      registrar: registrar as never,
+      confirmarValor,
+    });
+    await usuario.click(within(oPainel()).getByRole("button", { name: "Mudar valor" }));
+    await usuario.type(within(oPainel()).getByLabelText("Novo valor (R$)"), "120,00");
+    await usuario.click(within(oPainel()).getByRole("radio", { name: "Daqui em diante" }));
+    await usuario.click(within(oPainel()).getByRole("button", { name: "Registrar" }));
+
+    await waitFor(() => expect(noDetalhe()).toBe(true));
+    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(confirmarValor.mock.calls).toEqual([[FIXO_A.ocorrenciaId, 12000]]);
+
+    mudar({
+      itens: [{ ...FIXO_A, ocorrenciaId: null, previstoDoMes: null, valorDoMes: null }],
+    });
+    await usuario.click(within(oPainel()).getByRole("button", { name: "Mudar valor" }));
+    expect(within(oPainel()).queryByRole("radio")).toBeNull();
+    expect(within(oPainel()).getByLabelText("Vale a partir de")).toBeTruthy();
   });
 
   it('"Cancelar" em "Mudar o valor" volta ao detalhe', async () => {
@@ -568,6 +598,7 @@ describe("o foco ao trocar de modo (FIXCOL-08)", () => {
     const { usuario } = montar();
     await usuario.click(within(oPainel()).getByRole("button", { name: "Mudar valor" }));
     await usuario.type(within(oPainel()).getByLabelText("Novo valor (R$)"), "60,00");
+    await usuario.click(within(oPainel()).getByRole("radio", { name: "Daqui em diante" }));
 
     await usuario.click(within(oPainel()).getByRole("button", { name: "Registrar" }));
 

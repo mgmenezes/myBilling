@@ -2,8 +2,16 @@
 
 import { WarningCircleIcon } from "@phosphor-icons/react";
 import { type Ref, useId, useState, useTransition } from "react";
+import type { confirmarValorDaOcorrencia } from "@/app/actions/pagamentos";
 import type { encerrarRecorrencia, registrarNovaVigencia } from "@/app/actions/recorrencias";
 import { parseBRL } from "@/domain";
+import {
+  type Alcance,
+  AlcanceDoValor,
+  gravaNoMes,
+  mensagemSemAlcance,
+  type OcorrenciaDoMes,
+} from "./alcance-do-valor";
 
 /**
  * "Mudar o valor" e "Encerrar" de um fixo, no painel (FIXCOL-05, ACs 1, 3, 6
@@ -14,6 +22,11 @@ import { parseBRL } from "@/domain";
  * "cancelei" não significam nada sem o mês a partir do qual valem. Um botão
  * que assumisse "a partir de agora" acertaria na maioria das vezes e erraria
  * em silêncio justamente quando a pessoa está registrando algo do passado.
+ *
+ * **"Mudar o valor" pergunta o alcance** quando o fixo tem ocorrência no mês
+ * aberto (AVF-01): só neste mês, que grava na ocorrência, ou daqui em diante,
+ * que registra a vigência e mostra o "Vale a partir de". Sem ocorrência não há
+ * mês para acertar, e o controle pede só a competência.
  *
  * O campo de competência vem pré-preenchido com o mês aberto, que é o palpite
  * certo quase sempre, e continua editável. Gravar com sucesso chama
@@ -34,7 +47,9 @@ export function CicloDoFixo({
   recorrenciaId,
   competencia,
   rotuloDaCompetencia,
+  ocorrencia,
   registrarVigencia,
+  confirmarValor,
   encerrar,
   aoConcluir,
   aoCancelar,
@@ -46,7 +61,10 @@ export function CicloDoFixo({
   readonly competencia: string;
   /** "Março de 2026". */
   readonly rotuloDaCompetencia: string;
+  /** A do mês aberto; `null` quando não há o que acertar nele. */
+  readonly ocorrencia: OcorrenciaDoMes | null;
   readonly registrarVigencia: typeof registrarNovaVigencia;
+  readonly confirmarValor: typeof confirmarValorDaOcorrencia;
   readonly encerrar: typeof encerrarRecorrencia;
   readonly aoConcluir: () => void;
   readonly aoCancelar: () => void;
@@ -56,9 +74,11 @@ export function CicloDoFixo({
   const id = useId();
   const [valor, setValor] = useState("");
   const [vigencia, setVigencia] = useState(competencia);
+  const [escolha, setEscolha] = useState<Alcance | null>(null);
   const [erro, setErro] = useState("");
   const [pendente, iniciar] = useTransition();
   const ehValor = modo === "valor";
+  const alcance = ocorrencia === null ? "EM_DIANTE" : escolha;
 
   function submeterValor() {
     const centavos = parseBRL(valor);
@@ -66,16 +86,29 @@ export function CicloDoFixo({
       setErro("Informe um valor maior que zero.");
       return;
     }
+    if (alcance === null) {
+      setErro(mensagemSemAlcance(rotuloDaCompetencia));
+      return;
+    }
     setErro("");
     iniciar(async () => {
-      const resposta = await registrarVigencia({
-        recorrenciaId,
-        vigenteDesde: vigencia,
-        valorCentavos: centavos.value,
-      });
-      if (!resposta.ok) {
-        setErro(resposta.erro.mensagem);
-        return;
+      if (alcance === "EM_DIANTE") {
+        const resposta = await registrarVigencia({
+          recorrenciaId,
+          vigenteDesde: vigencia,
+          valorCentavos: centavos.value,
+        });
+        if (!resposta.ok) {
+          setErro(resposta.erro.mensagem);
+          return;
+        }
+      }
+      if (ocorrencia !== null && gravaNoMes(ocorrencia, alcance, vigencia, competencia)) {
+        const resposta = await confirmarValor(ocorrencia.id, centavos.value);
+        if (!resposta.ok) {
+          setErro(resposta.erro.mensagem);
+          return;
+        }
       }
       aoConcluir();
     });
@@ -122,21 +155,31 @@ export function CicloDoFixo({
         </p>
       )}
 
-      <div className="flex flex-col gap-1">
-        <label className={ROTULO} htmlFor={`${id}-vigencia`}>
-          {ehValor ? "Vale a partir de" : "Encerrar a partir de"}
-        </label>
-        <input
-          id={`${id}-vigencia`}
-          className={`${CAMPO} tabular`}
-          type="month"
-          value={vigencia}
-          onChange={(e) => setVigencia(e.target.value)}
+      {ehValor && ocorrencia !== null ? (
+        <AlcanceDoValor
+          alcance={escolha}
+          aoEscolher={setEscolha}
+          rotuloDaCompetencia={rotuloDaCompetencia}
         />
-        <p className="text-[13px] text-ink-muted">
-          Vem preenchido com {rotuloDaCompetencia}, o mês que você está vendo.
-        </p>
-      </div>
+      ) : null}
+
+      {ehValor && alcance !== "EM_DIANTE" ? null : (
+        <div className="flex flex-col gap-1">
+          <label className={ROTULO} htmlFor={`${id}-vigencia`}>
+            {ehValor ? "Vale a partir de" : "Encerrar a partir de"}
+          </label>
+          <input
+            id={`${id}-vigencia`}
+            className={`${CAMPO} tabular`}
+            type="month"
+            value={vigencia}
+            onChange={(e) => setVigencia(e.target.value)}
+          />
+          <p className="text-[13px] text-ink-muted">
+            Vem preenchido com {rotuloDaCompetencia}, o mês que você está vendo.
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <button

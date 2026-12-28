@@ -11,6 +11,7 @@ import type {
   encerrarRecorrencia as encerrarAction,
   registrarNovaVigencia as registrarVigenciaAction,
 } from "@/app/actions/recorrencias";
+import type { OcorrenciaDoMes } from "./alcance-do-valor";
 import { CicloDoFixo } from "./ciclo-do-fixo";
 import { DetalheDoFixo } from "./detalhe-do-fixo";
 import { FormRecorrencia } from "./form-recorrencia";
@@ -209,6 +210,13 @@ export function PainelDoFixo({
   );
 }
 
+/** Onde o valor de um mês só é gravado; `null` sem ocorrência no mês (AVF-01). */
+function ocorrenciaDoMes(item: ItemDeFixo): OcorrenciaDoMes | null {
+  return item.ocorrenciaId === null || item.previstoDoMes === null
+    ? null
+    : { id: item.ocorrenciaId, protegida: item.pago || item.confirmado };
+}
+
 type SubModo = "detalhe" | "valor" | "encerrar" | "editar";
 
 function ConteudoDoFixo({
@@ -310,7 +318,9 @@ function ConteudoDoFixo({
               categoriaId: item.categoriaId,
               usuarioId: item.usuarioId,
             },
+            ocorrencia: ocorrenciaDoMes(item),
             editar: formulario.editar,
+            confirmarValor,
           }}
         />
       </section>
@@ -323,7 +333,9 @@ function ConteudoDoFixo({
       recorrenciaId={item.id}
       competencia={competencia}
       rotuloDaCompetencia={rotuloDaCompetencia}
+      ocorrencia={ocorrenciaDoMes(item)}
       registrarVigencia={registrarVigencia}
+      confirmarValor={confirmarValor}
       encerrar={encerrar}
       aoConcluir={() => trocar("detalhe")}
       aoCancelar={() => trocar("detalhe")}
