@@ -378,7 +378,11 @@ export function FormRecorrencia({
         /* A próxima mudança de valor pergunta de novo, sem opção marcada. */
         setFaltaNoMes(null);
         setEscolha(null);
-        setVigenteDesde(competencia);
+        if (ocorrencia !== null) {
+          /* Sem ocorrência o fixo ainda não começou, e o mês exibido seria
+             recusado como vigência: lá o mês escolhido fica. */
+          setVigenteDesde(competencia);
+        }
         if (soNoMes && gravado.valorCentavos !== null) {
           /* O campo volta ao valor do fixo, que não mudou: com o do mês nele,
              salvar de novo perguntaria outra vez. */

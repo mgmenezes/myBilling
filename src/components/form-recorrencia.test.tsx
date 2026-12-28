@@ -748,6 +748,77 @@ describe("FormRecorrencia — em edição", () => {
       },
     );
 
+    it("depois da recusa do mês, digitar outro valor pergunta de novo (AC 1)", async () => {
+      const editar = vi.fn(async () => ({ ok: true as const, data: { mudou: true } }));
+      const confirmar = vi.fn(async () => ({
+        ok: false as const,
+        erro: { code: "ERRO_INESPERADO", mensagem: "Falhou." },
+      }));
+      const { rerender } = render(telaDaEdicao(FIXO, editar, PROTEGIDA, confirmar as never));
+      const usuario = userEvent.setup();
+      const campo = () => screen.getByLabelText(/De quanto costuma ser/);
+      await usuario.clear(campo());
+      await usuario.type(campo(), "1.300,00");
+      await usuario.click(emDiante());
+      await usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+      await screen.findByText("Falhou.");
+      rerender(
+        telaDaEdicao({ ...FIXO, valorCentavos: 130000 }, editar, PROTEGIDA, confirmar as never),
+      );
+
+      await usuario.clear(campo());
+      await usuario.type(campo(), "1.400,00");
+      expect((emDiante() as HTMLInputElement).checked).toBe(false);
+      await usuario.click(await screen.findByRole("button", { name: "Salvar alterações" }));
+
+      expect((await screen.findByRole("alert")).textContent).toContain("Escolha se o valor vale");
+      expect(editar).toHaveBeenCalledTimes(1);
+      expect(confirmar).toHaveBeenCalledTimes(1);
+    });
+
+    it('na mudança seguinte, "Vale a partir de" volta preenchido com o mês aberto (AC 4)', async () => {
+      const { usuario, digitar, salvar } = comOcorrencia(LIVRE);
+      await digitar();
+      await usuario.click(emDiante());
+      await usuario.clear(screen.getByLabelText("Vale a partir de"));
+      await usuario.type(screen.getByLabelText("Vale a partir de"), "2026-11");
+      await salvar();
+      await screen.findByRole("status");
+
+      await digitar();
+      await usuario.click(emDiante());
+
+      expect(valorDe("Vale a partir de")).toBe("2026-09");
+    });
+
+    it("no fixo que ainda não começou, salvar de novo mantém o mês escolhido (AVF-01, AC 6)", async () => {
+      const editar = vi.fn(async (_payload: unknown) => ({
+        ok: true as const,
+        data: { mudou: true },
+      }));
+      const usuario = montarEdicao({ ...FIXO, competenciaInicio: "2026-12" }, editar, null);
+      const salvar = async () =>
+        usuario.click(await screen.findByRole("button", { name: "Salvar alterações" }));
+      await usuario.clear(screen.getByLabelText(/De quanto costuma ser/));
+      await usuario.type(screen.getByLabelText(/De quanto costuma ser/), "1.300,00");
+      await usuario.clear(screen.getByLabelText("Vale a partir de"));
+      await usuario.type(screen.getByLabelText("Vale a partir de"), "2027-01");
+      await salvar();
+      await screen.findByRole("status");
+
+      await usuario.clear(screen.getByLabelText("Descrição"));
+      await usuario.type(screen.getByLabelText("Descrição"), "Conta de energia");
+      await salvar();
+
+      await waitFor(() => expect(editar).toHaveBeenCalledTimes(2));
+      expect(editar).toHaveBeenLastCalledWith({
+        ...PAYLOAD_SEM_MUDANCA,
+        descricao: "Conta de energia",
+        valorCentavos: 130000,
+        vigenteDesde: "2027-01",
+      });
+    });
+
     it("a edição recusada não grava o valor no mês", async () => {
       const confirmar = vi.fn();
       const editar = vi.fn(async () => ({

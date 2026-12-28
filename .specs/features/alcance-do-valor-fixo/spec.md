@@ -86,6 +86,7 @@ não mudar o ano inteiro sem querer.
 - IF a gravação no mês é recusada THEN the sistema SHALL mostrar a recusa em alerta, manter o que foi digitado e, na nova tentativa, gravar o mês que faltou
 - WHEN a pessoa muda o valor outra vez no mesmo formulário de "Editar" THEN the sistema SHALL perguntar de novo, sem opção marcada
 - WHEN "Editar" salva "Daqui em diante" a partir de um mês depois do aberto THEN the sistema SHALL dizer "Alterações salvas. {valor} vale a partir de {mês}." e voltar o campo ao valor do mês aberto
+- WHILE o fixo não tem ocorrência no mês aberto, WHEN a pessoa salva "Editar" mais de uma vez the sistema SHALL manter o mês escolhido em "Vale a partir de"
 - IF a pessoa esvazia "Vale a partir de" e troca para "Só em {mês}" THEN the sistema SHALL salvar sem exigir o campo que saiu da tela
 - IF a edição do fixo é recusada THEN the sistema SHALL não gravar o valor no mês
 
