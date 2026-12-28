@@ -540,9 +540,10 @@
 - **Feature**: `alcance-do-valor-fixo` (AD-034). Branch `feat/alcance-do-valor-fixo`, worktree
   `.worktrees/alcance-do-valor-fixo`, a partir da `main` em `d326457`, que tem a fatia
   `categorias-e-cartao` (AD-033).
-- **Completed**: AVF-01 e AVF-02 implementados. Sem migration nova. O dono autorizou o push desta fatia.
+- **Completed**: AVF-01 e AVF-02 verificados (`validation.md`, rodada 3). Sem migration nova. `39fc1d1`
+  está em produção; o CI dele falhou num teste de navegador não identificado.
 - **In-progress**: nada.
-- **Next step**: verificação independente desta fatia; conferir CI e Vercel depois do push.
+- **Next step**: push da correção de "Editar", com autorização do dono, e conferir CI e Vercel.
   Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra pessoa mudou, e fixo
   com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
 - **Observações de verificações anteriores**: as actions de `pagamentos.ts` não validam o payload com

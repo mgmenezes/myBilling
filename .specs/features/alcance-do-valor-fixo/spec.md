@@ -96,10 +96,10 @@ não mudar o ano inteiro sem querer.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| AVF-01 | P1: "Mudar valor" pergunta o alcance | Execute | Implemented: `ciclo-do-fixo.test.tsx` prova a pergunta sem opção marcada, AC 1, o alerta sem gravar, AC 2, a gravação só na ocorrência, AC 3, só na vigência, AC 4, nas duas com o mês protegido e só na vigência a partir de outro mês, AC 5, e a recusa em alerta; `painel-do-fixo.test.tsx`, o fixo já acertado, AC 5, e o sem ocorrência, AC 6; de ponta a ponta, `alcance-do-valor.spec.ts` prova os meses antes e depois nos ACs 2 a 5, com o mês acertado e com o pago, e a pergunta em 360 px, AC 7 |
-| AVF-02 | P1: "Editar" faz a mesma pergunta | Execute | Implemented: `form-recorrencia.test.tsx` prova os ACs 1 a 6, as outras mudanças salvas junto com "Só em", o foco na pergunta, a segunda mudança que pergunta de novo, a vigência a partir de outro mês, a recusa do mês com a nova tentativa que completa, o "Vale a partir de" esvaziado e a edição recusada que não grava no mês; de ponta a ponta, `alcance-do-valor.spec.ts` prova os ACs 1 a 4, com a segunda mudança e com a pergunta à vista em 360 px, e `editar-fixo.spec.ts`, o AC 4 |
+| AVF-01 | P1: "Mudar valor" pergunta o alcance | Execute | Verified: `ciclo-do-fixo.test.tsx` prova a pergunta sem opção marcada, AC 1, o alerta sem gravar, AC 2, a gravação só na ocorrência, AC 3, só na vigência, AC 4, nas duas com o mês protegido e só na vigência a partir de outro mês, AC 5, e a recusa em alerta; `painel-do-fixo.test.tsx`, o fixo já acertado, AC 5, e o sem ocorrência, AC 6; de ponta a ponta, `alcance-do-valor.spec.ts` prova os meses antes e depois nos ACs 2 a 5, com o mês acertado e com o pago, e a pergunta em 360 px, AC 7 |
+| AVF-02 | P1: "Editar" faz a mesma pergunta | Execute | Verified: `form-recorrencia.test.tsx` prova os ACs 1 a 6, as outras mudanças salvas junto com "Só em", o foco na pergunta, a segunda mudança que pergunta de novo, a vigência a partir de outro mês, a recusa do mês com a nova tentativa que completa, o "Vale a partir de" esvaziado e a edição recusada que não grava no mês; de ponta a ponta, `alcance-do-valor.spec.ts` prova os ACs 1 a 4, com a segunda mudança e com a pergunta à vista em 360 px, e `editar-fixo.spec.ts`, o AC 4 |
 
-**Coverage:** 2 total, 2 implemented, 0 unmapped
+**Coverage:** 2 total, 2 verified, 0 unmapped
 
 ---
 
