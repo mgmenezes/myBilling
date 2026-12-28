@@ -263,6 +263,7 @@ ligar a linha da lista à barra do gráfico. Quem identifica continua sendo o no
 | Chip de filtro **inativo** | Fundo e texto da cor, sem borda |
 | Chip de filtro **ativo** | Continua invertido (`bg-inverso`), como antes |
 | Barra de "Gastos por categoria" | O tom médio da cor; o trilho continua neutro |
+| Faixa de "Gastos por categoria", no celular | Um segmento por categoria, no tom médio; a placa ao lado do nome, na linha de baixo, repete o tom. O que passa das cinco maiores, junto, fica em `grafico-passo-3` |
 | "Sem categoria" e "Categoria removida" | A neutra de antes (`surface-strong`, `grafico-barra`) |
 
 A cor de cada categoria é a escolhida na tela de Categorias, ou uma **automática** derivada do
@@ -347,6 +348,9 @@ passagem, só de ponteiro, e o valor e a porcentagem estão impressos na própri
 
 - **Nome sempre ao lado.** Nenhuma cor de categoria aparece sem o nome dela escrito no mesmo
   elemento. Cor nunca carrega informação sozinha.
+  A faixa do celular é a única exceção de forma, e não de regra: o segmento não tem texto, mas a
+  linha de cada categoria fica logo abaixo, com a placa da mesma cor, o nome, o valor e a
+  porcentagem. A faixa fica fora do leitor de tela, como a barra de composição.
 - **Nome acessível sem a cor.** O leitor de tela continua ouvindo "Categoria Um R$ 300,00 75,00%",
   e não o nome do matiz.
 - **Chip ativo invertido.** O estado pressionado é a inversão, como antes. Tingir o ativo faria

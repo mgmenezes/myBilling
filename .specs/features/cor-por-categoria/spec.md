@@ -109,6 +109,10 @@ pill e da barra do gráfico nos temas claro e escuro.
 
 ### P1: A cor aparece onde a categoria aparece ⭐ MVP — COR-03
 
+> **Mudado, abaixo de 768 px, por CCG-01** (`categorias-e-cartao`, AD-033), em 2026-12-28: no celular a
+> barra de cada categoria (AC 5) sai, e a cor dela vai para o segmento da faixa única e para a placa ao
+> lado do nome. A partir de 768 px o AC 5 vale como está.
+
 **User Story**: Como quem confere o mês, quero ver a cor da categoria na pill, no seletor, no chip
 e na barra, para ligar a lista ao gráfico sem ler.
 

@@ -1,7 +1,9 @@
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
+import { MAIORES_NO_CELULAR, maioresCategorias } from "@/application/mes/maiores-categorias";
 import type { Competencia, CorDeCategoria } from "@/domain";
 import { formatarBRL, formatarPercentual } from "@/lib/formatar";
+import { CategoriasQueAbrem } from "./categorias-que-abrem";
 import { CLASSES_DA_COR } from "./cor-de-categoria";
 
 /**
@@ -32,7 +34,21 @@ import { CLASSES_DA_COR } from "./cor-de-categoria";
  * (nome, valor e porcentagem) é o nome acessível, então o leitor de tela diz
  * aonde ele leva. O texto continua na cor de texto: o azul de ação em cada
  * categoria gastaria a única cor que significa "aja aqui".
+ *
+ * **No celular a seção é curta** (CCG-01). Abaixo de 768 px a barra de cada
+ * linha sai, e uma faixa única no alto mostra a composição: um segmento por
+ * categoria entre as maiores, na cor dela, e um neutro para a soma das demais.
+ * Cada linha cabe numa só, com uma placa na cor do segmento, e só as maiores
+ * aparecem até a pessoa pedir as outras. A faixa e as placas ficam fora do
+ * leitor de tela: os números continuam todos no texto das linhas. A lista é
+ * uma só nas duas larguras, e é a classe que esconde barra, placa e linha.
  */
+
+/** O `id` da lista, para o botão que a abre no celular. */
+const ID_DA_LISTA = "lista-de-categorias";
+
+const corDaBarra = (cor: CorDeCategoria | null) =>
+  cor === null ? "bg-grafico-barra" : CLASSES_DA_COR[cor].barra;
 
 export interface FatiaDeCategoria {
   readonly id: string;
@@ -67,23 +83,82 @@ export function GraficoCategorias({
 
   const ordenadas = [...fatias].sort((a, b) => b.valor - a.valor);
   const maior = ordenadas[0]?.valor ?? 0;
+  const { maiores, outras } = maioresCategorias(ordenadas);
 
   return (
-    <div>
-      <ol aria-label={titulo} className="flex flex-col gap-3">
-        {ordenadas.map((fatia) => {
+    <CategoriasQueAbrem
+      idDaLista={ID_DA_LISTA}
+      quantasMaiores={MAIORES_NO_CELULAR}
+      outras={
+        outras === null
+          ? null
+          : {
+              quantidade: outras.quantidade,
+              valor: formatarBRL(outras.valor),
+              percentual: formatarPercentual(outras.percentual),
+            }
+      }
+    >
+      {/* A composição do mês numa faixa só. Cada segmento cresce na medida da
+          porcentagem que a linha de baixo imprime, e juntos enchem a faixa,
+          já descontados os vãos. O mês sem gasto não tem o que dividir. */}
+      {maior <= 0 ? null : (
+        <div
+          aria-hidden="true"
+          data-faixa="categorias"
+          className="mb-3 flex h-3 gap-0.5 overflow-hidden rounded-pill md:hidden"
+        >
+          {/* Fechada, o que passa das maiores é um segmento neutro só, o da
+              placa do botão. Aberta, cada uma tem o segmento dela, como tem
+              a linha. */}
+          {ordenadas.map((fatia, posicao) => (
+            <span
+              key={fatia.id}
+              data-segmento={fatia.id}
+              className={`min-w-1 basis-0 ${corDaBarra(fatia.cor)} ${
+                posicao < maiores.length ? "" : "group-data-[aberta=false]/categorias:hidden"
+              }`}
+              style={{ flexGrow: fatia.percentual }}
+            />
+          ))}
+          {outras === null ? null : (
+            <span
+              data-segmento="outras"
+              className="min-w-1 basis-0 bg-grafico-passo-3 group-data-[aberta=true]/categorias:hidden"
+              style={{ flexGrow: outras.percentual }}
+            />
+          )}
+        </div>
+      )}
+
+      <ol id={ID_DA_LISTA} aria-label={titulo} className="flex flex-col md:gap-3">
+        {ordenadas.map((fatia, posicao) => {
           const largura = maior === 0 ? 0 : Math.max((fatia.valor / maior) * 100, 1.5);
           const estourou =
             fatia.limite !== undefined && fatia.limite !== null && fatia.valor > fatia.limite;
 
           return (
-            <li key={fatia.id}>
+            <li
+              key={fatia.id}
+              className={
+                posicao < maiores.length
+                  ? undefined
+                  : "max-md:group-data-[aberta=false]/categorias:hidden"
+              }
+            >
               <Link
                 href={`/${competencia}/lancamentos?categoriaId=${encodeURIComponent(fatia.id)}`}
-                className="-mx-2 flex flex-col gap-1.5 rounded-lg px-2 py-1.5 transition-colors duration-200 hover:bg-surface-soft"
+                className="-mx-2 flex flex-col gap-1.5 rounded-lg px-2 py-1.5 transition-colors duration-200 hover:bg-surface-soft max-md:min-h-11 max-md:justify-center"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                   <span className="flex items-center gap-1.5 text-[15px]">
+                    {/* A placa repete o tom do segmento da faixa; quem
+                        identifica a categoria é o nome ao lado dela. */}
+                    <span
+                      aria-hidden="true"
+                      data-placa={fatia.id}
+                      className={`size-2.5 shrink-0 rounded-xs md:hidden ${corDaBarra(fatia.cor)}`}
+                    />
                     {fatia.nome}
                     {estourou ? (
                       <span className="flex items-center gap-1 text-[13px] font-semibold text-negativo">
@@ -109,12 +184,12 @@ export function GraficoCategorias({
                 negativa do sistema é cor de texto, nunca preenchimento. Quem
                 sinaliza o estouro é o par ícone mais texto acima, que também
                 funciona sem enxergar matiz.
+
+                No celular quem mostra a proporção é a faixa do alto (CCG-01).
               */}
-                <div className="h-2.5 w-full overflow-hidden rounded-pill bg-grafico-trilho">
+                <div className="h-2.5 w-full overflow-hidden rounded-pill bg-grafico-trilho max-md:hidden">
                   <div
-                    className={`h-full rounded-pill ${
-                      fatia.cor === null ? "bg-grafico-barra" : CLASSES_DA_COR[fatia.cor].barra
-                    }`}
+                    className={`h-full rounded-pill ${corDaBarra(fatia.cor)}`}
                     style={{ width: `${largura}%` }}
                   />
                 </div>
@@ -123,6 +198,6 @@ export function GraficoCategorias({
           );
         })}
       </ol>
-    </div>
+    </CategoriasQueAbrem>
   );
 }
