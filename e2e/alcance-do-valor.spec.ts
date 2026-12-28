@@ -243,8 +243,43 @@ test.describe("com a conta de R$ 100,00 já aberta em três meses", () => {
     ]);
   });
 
+  test("em Editar, a segunda mudança pergunta de novo, sem opção marcada (AVF-02, ACs 1, 2 e 4)", async ({
+    page,
+  }) => {
+    const form = await abrirEdicao(page, "2026-11", "Conta de luz");
+    await form.getByLabel(/De quanto costuma ser/).fill("150,00");
+    await emDiante(form).check();
+    await form.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(form.getByRole("status")).toHaveText("Alterações salvas.");
+    await expect(emDiante(form)).toHaveCount(0);
+
+    await form.getByLabel(/De quanto costuma ser/).fill("170,00");
+    await expect(emDiante(form)).not.toBeChecked();
+    await form.getByRole("button", { name: "Salvar alterações" }).click();
+    await expect(form.getByRole("alert")).toContainText("Escolha se o valor vale");
+
+    await conferirMeses(page, [
+      ["2026-10", "R$ 100,00"],
+      ["2026-11", "R$ 150,00"],
+      ["2026-12", "R$ 150,00"],
+    ]);
+  });
+
   test.describe("no celular, em 360 × 640", () => {
     test.use({ viewport: { width: 360, height: 640 } });
+
+    test("em Editar, salvar sem responder traz a pergunta e o alerta para a janela (AVF-02, AC 2)", async ({
+      page,
+    }) => {
+      const form = await abrirEdicao(page, "2026-11", "Conta de luz");
+      await form.getByLabel(/De quanto costuma ser/).fill("130,00");
+
+      await form.getByRole("button", { name: "Salvar alterações" }).click();
+
+      await expect(form.getByRole("alert")).toBeInViewport({ ratio: 1 });
+      await expect(soEm(form, "Novembro")).toBeInViewport({ ratio: 1 });
+      await expect(soEm(form, "Novembro")).toBeFocused();
+    });
 
     test("a pergunta cabe na largura, com alvos de 44 px (AVF-01, AC 7)", async ({ page }) => {
       const controle = await mudarValor(page, "2026-11", "130,00");

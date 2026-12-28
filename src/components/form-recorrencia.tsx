@@ -176,6 +176,14 @@ export function FormRecorrencia({
   const [escolha, setEscolha] = useState<Alcance | null>(null);
   const ocorrencia = modo.edicao?.ocorrencia ?? null;
   const alcance = ocorrencia === null ? "EM_DIANTE" : escolha;
+  const refDoAlcance = useRef<HTMLFieldSetElement>(null);
+  /*
+   * "Daqui em diante" num mês pago ou acertado são duas gravações. Quando a
+   * segunda é recusada, a página relida já traz o valor novo como vigente, e
+   * nada na tela diria que falta o mês: este valor diz, e salvar de novo
+   * completa sem perguntar outra vez (AVF-02, AC 5).
+   */
+  const [faltaNoMes, setFaltaNoMes] = useState<number | null>(null);
 
   /*
    * O valor mudou quando o campo deixa de valer o vigente no mês exibido. A
@@ -185,6 +193,9 @@ export function FormRecorrencia({
   const valorDigitado = parseBRL(valor);
   const valorMudou =
     fixo !== undefined && !(valorDigitado.ok && valorDigitado.value === fixo.valorCentavos);
+  const completaOMes =
+    faltaNoMes !== null && valorDigitado.ok && valorDigitado.value === faltaNoMes;
+  const pergunta = valorMudou && !completaOMes;
 
   /* As listas crescem localmente quando um cadastro nasce aqui dentro, para o
      item novo já vir selecionado sem esperar o round-trip. */
@@ -319,23 +330,27 @@ export function FormRecorrencia({
     if (modo.edicao !== undefined) {
       const { fixo: gravado, editar, confirmarValor } = modo.edicao;
       /* Natureza e início ficam fora: o schema da edição os recusa (EDF-05 AC 2).
-         `vigenteDesde` vai sempre e só conta quando o valor muda. */
+         `vigenteDesde` vai sempre e só conta quando o valor muda. Fora de
+         "daqui em diante" o campo dele não está na tela, e vai o mês exibido:
+         um campo escondido e vazio reprovaria sem ninguém ver (AVF-02, AC 3). */
       const payload = {
         recorrenciaId: gravado.recorrenciaId,
         ...comuns,
-        vigenteDesde,
+        vigenteDesde: pergunta && alcance === "EM_DIANTE" ? vigenteDesde : competencia,
         competenciaExibida: competencia,
       };
       if (!aprovado(entradaEdicaoRecorrenciaSchema.safeParse(payload))) {
         return;
       }
-      if (valorMudou && alcance === null) {
+      if (pergunta && alcance === null) {
         setCampos({ alcance: mensagemSemAlcance(formatarCompetencia(competencia)) });
+        /* No celular a pergunta fica acima da janela de quem tocou em salvar. */
+        refDoAlcance.current?.querySelector("input")?.focus();
         return;
       }
       /* Só neste mês: a série é salva com o valor que já tinha, e o novo vai
          para a ocorrência. */
-      const soNoMes = valorMudou && alcance === "MES" && gravado.valorCentavos !== null;
+      const soNoMes = pergunta && alcance === "MES" && gravado.valorCentavos !== null;
       const enviado = soNoMes ? { ...payload, valorCentavos: gravado.valorCentavos } : payload;
       iniciar(async () => {
         const resposta = await editar(enviado);
@@ -343,32 +358,54 @@ export function FormRecorrencia({
           mostrarRecusa(resposta.erro);
           return;
         }
-        if (
-          valorMudou &&
-          alcance !== null &&
-          ocorrencia !== null &&
-          gravaNoMes(ocorrencia, alcance, vigenteDesde, competencia)
-        ) {
+        const noMes =
+          completaOMes ||
+          (pergunta &&
+            alcance !== null &&
+            ocorrencia !== null &&
+            gravaNoMes(ocorrencia, alcance, payload.vigenteDesde, competencia));
+        if (noMes && ocorrencia !== null) {
           const acerto = await confirmarValor(ocorrencia.id, payload.valorCentavos);
           if (!acerto.ok) {
+            if (!soNoMes) {
+              setFaltaNoMes(payload.valorCentavos);
+              setEscolha(null);
+            }
             mostrarRecusa(acerto.erro);
             return;
           }
         }
+        /* A próxima mudança de valor pergunta de novo, sem opção marcada. */
+        setFaltaNoMes(null);
+        setEscolha(null);
+        setVigenteDesde(competencia);
         if (soNoMes && gravado.valorCentavos !== null) {
           /* O campo volta ao valor do fixo, que não mudou: com o do mês nele,
              salvar de novo perguntaria outra vez. */
           setValor(formatarValorParaCampo(gravado.valorCentavos));
-          setEscolha(null);
           setConfirmacao(
             `Alterações salvas. Só ${formatarCompetencia(competencia)} ficou com ${formatarBRL(payload.valorCentavos)}.`,
           );
           router.refresh();
           return;
         }
+        if (
+          pergunta &&
+          ocorrencia !== null &&
+          gravado.valorCentavos !== null &&
+          payload.vigenteDesde > competencia
+        ) {
+          /* O mês exibido segue com o valor de antes, e o campo mostra o dele. */
+          setValor(formatarValorParaCampo(gravado.valorCentavos));
+          setConfirmacao(
+            `Alterações salvas. ${formatarBRL(payload.valorCentavos)} vale a partir de ${formatarCompetencia(payload.vigenteDesde)}.`,
+          );
+          router.refresh();
+          return;
+        }
         /* Os campos ficam como estão: agora são o que está gravado. */
         setConfirmacao(
-          resposta.data.mudou ? "Alterações salvas." : "Nada mudou: já estava tudo assim.",
+          resposta.data.mudou || noMes ? "Alterações salvas." : "Nada mudou: já estava tudo assim.",
         );
         router.refresh();
       });
@@ -499,9 +536,10 @@ export function FormRecorrencia({
         </div>
       </div>
 
-      {valorMudou && ocorrencia !== null ? (
+      {pergunta && ocorrencia !== null ? (
         <div className="flex flex-col gap-1">
           <AlcanceDoValor
+            ref={refDoAlcance}
             alcance={escolha}
             aoEscolher={setEscolha}
             rotuloDaCompetencia={formatarCompetencia(competencia)}
@@ -510,7 +548,7 @@ export function FormRecorrencia({
         </div>
       ) : null}
 
-      {valorMudou && alcance === "EM_DIANTE" ? (
+      {pergunta && alcance === "EM_DIANTE" ? (
         <div className="flex w-full flex-col gap-1 @md:w-1/2 @md:pr-2">
           <label className={ROTULO} htmlFor={`${id}-vigencia`}>
             Vale a partir de

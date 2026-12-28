@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type Ref, useId } from "react";
 
 /**
  * A pergunta que toda mudança de valor de um fixo faz: só neste mês, ou daqui
@@ -39,11 +39,13 @@ export function AlcanceDoValor({
   alcance,
   aoEscolher,
   rotuloDaCompetencia,
+  ref,
 }: {
   readonly alcance: Alcance | null;
   readonly aoEscolher: (alcance: Alcance) => void;
   /** "Janeiro de 2027". */
   readonly rotuloDaCompetencia: string;
+  readonly ref?: Ref<HTMLFieldSetElement>;
 }) {
   const id = useId();
   const opcoes = [
@@ -52,7 +54,7 @@ export function AlcanceDoValor({
   ] as const;
 
   return (
-    <fieldset className="flex flex-col gap-1">
+    <fieldset ref={ref} className="flex flex-col gap-1">
       <legend className="text-[14px] font-medium text-ink">Esse valor vale para quando?</legend>
       {opcoes.map(([opcao, rotulo, apoio]) => (
         <label

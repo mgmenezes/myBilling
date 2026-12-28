@@ -70,7 +70,7 @@ não mudar o ano inteiro sem querer.
 **Acceptance Criteria**
 
 1. WHEN o valor no formulário passa a ser diferente do vigente e o fixo tem ocorrência no mês aberto the sistema SHALL fazer a pergunta de AVF-01, sem opção marcada
-2. IF a pessoa salva com o valor diferente sem escolher, THEN the sistema SHALL mostrar o alerta de AVF-01, AC 2, e não gravar nada
+2. IF a pessoa salva com o valor diferente sem escolher, THEN the sistema SHALL mostrar o alerta de AVF-01, AC 2, levar o foco à primeira opção e não gravar nada
 3. WHEN a pessoa salva com "Só em {mês}" the sistema SHALL salvar os outros campos no fixo, manter o valor dele, gravar o valor novo só na ocorrência do mês e dizer "Alterações salvas. Só {mês} ficou com {valor}."
 4. WHEN a pessoa escolhe "Daqui em diante" the sistema SHALL mostrar "Vale a partir de" e salvar como em EDF-03
 5. WHEN a pessoa salva "Daqui em diante" a partir do mês aberto e a ocorrência dele está paga ou já acertada the sistema SHALL gravar o valor novo também nela
@@ -83,7 +83,10 @@ não mudar o ano inteiro sem querer.
 ## Edge Cases
 
 - WHEN "Daqui em diante" é registrado a partir de um mês depois do aberto THEN the sistema SHALL deixar o mês aberto como está, pago ou não
-- IF a gravação no mês é recusada THEN the sistema SHALL mostrar a recusa em alerta e manter o que foi digitado
+- IF a gravação no mês é recusada THEN the sistema SHALL mostrar a recusa em alerta, manter o que foi digitado e, na nova tentativa, gravar o mês que faltou
+- WHEN a pessoa muda o valor outra vez no mesmo formulário de "Editar" THEN the sistema SHALL perguntar de novo, sem opção marcada
+- WHEN "Editar" salva "Daqui em diante" a partir de um mês depois do aberto THEN the sistema SHALL dizer "Alterações salvas. {valor} vale a partir de {mês}." e voltar o campo ao valor do mês aberto
+- IF a pessoa esvazia "Vale a partir de" e troca para "Só em {mês}" THEN the sistema SHALL salvar sem exigir o campo que saiu da tela
 - IF a edição do fixo é recusada THEN the sistema SHALL não gravar o valor no mês
 
 ---
@@ -93,7 +96,7 @@ não mudar o ano inteiro sem querer.
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
 | AVF-01 | P1: "Mudar valor" pergunta o alcance | Execute | Implemented: `ciclo-do-fixo.test.tsx` prova a pergunta sem opção marcada, AC 1, o alerta sem gravar, AC 2, a gravação só na ocorrência, AC 3, só na vigência, AC 4, nas duas com o mês protegido e só na vigência a partir de outro mês, AC 5, e a recusa em alerta; `painel-do-fixo.test.tsx`, o fixo já acertado, AC 5, e o sem ocorrência, AC 6; de ponta a ponta, `alcance-do-valor.spec.ts` prova os meses antes e depois nos ACs 2 a 5, com o mês acertado e com o pago, e a pergunta em 360 px, AC 7 |
-| AVF-02 | P1: "Editar" faz a mesma pergunta | Execute | Implemented: `form-recorrencia.test.tsx` prova os ACs 1 a 6 e a edição recusada que não grava no mês; de ponta a ponta, `alcance-do-valor.spec.ts` prova os ACs 1 a 3 e `editar-fixo.spec.ts`, o AC 4 |
+| AVF-02 | P1: "Editar" faz a mesma pergunta | Execute | Implemented: `form-recorrencia.test.tsx` prova os ACs 1 a 6, as outras mudanças salvas junto com "Só em", o foco na pergunta, a segunda mudança que pergunta de novo, a vigência a partir de outro mês, a recusa do mês com a nova tentativa que completa, o "Vale a partir de" esvaziado e a edição recusada que não grava no mês; de ponta a ponta, `alcance-do-valor.spec.ts` prova os ACs 1 a 4, com a segunda mudança e com a pergunta à vista em 360 px, e `editar-fixo.spec.ts`, o AC 4 |
 
 **Coverage:** 2 total, 2 implemented, 0 unmapped
 

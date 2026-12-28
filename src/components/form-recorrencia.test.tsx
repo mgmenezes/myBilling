@@ -355,13 +355,13 @@ describe("FormRecorrencia — em edição", () => {
     data: { valorCentavos },
   }));
 
-  function montarEdicao(
-    fixo: FixoEmEdicao = FIXO,
-    editar: typeof editarRecorrencia = salvou,
-    ocorrencia: OcorrenciaDoMes | null = null,
-    confirmarValor: typeof confirmarValorDaOcorrencia = confirmou,
+  function telaDaEdicao(
+    fixo: FixoEmEdicao,
+    editar: typeof editarRecorrencia,
+    ocorrencia: OcorrenciaDoMes | null,
+    confirmarValor: typeof confirmarValorDaOcorrencia,
   ) {
-    render(
+    return (
       <FormRecorrencia
         competencia="2026-09"
         meios={[
@@ -377,8 +377,17 @@ describe("FormRecorrencia — em edição", () => {
         edicao={{ fixo, editar, ocorrencia, confirmarValor }}
         criarCategoria={categoriaOk}
         criarMeioDePagamento={meioOk}
-      />,
+      />
     );
+  }
+
+  function montarEdicao(
+    fixo: FixoEmEdicao = FIXO,
+    editar: typeof editarRecorrencia = salvou,
+    ocorrencia: OcorrenciaDoMes | null = null,
+    confirmarValor: typeof confirmarValorDaOcorrencia = confirmou,
+  ) {
+    render(telaDaEdicao(fixo, editar, ocorrencia, confirmarValor));
     return userEvent.setup();
   }
 
@@ -554,6 +563,8 @@ describe("FormRecorrencia — em edição", () => {
         "textContent",
         "Escolha se o valor vale só em Setembro de 2026 ou daqui em diante.",
       );
+      /* O foco vai à pergunta, que no celular está acima da janela. */
+      expect(document.activeElement).toBe(soNoMes());
       expect(editar).not.toHaveBeenCalled();
       expect(confirmar).not.toHaveBeenCalled();
     });
@@ -607,6 +618,132 @@ describe("FormRecorrencia — em edição", () => {
       await waitFor(() => expect(editar).toHaveBeenCalledWith(PAYLOAD_SEM_MUDANCA));
       expect(confirmar).not.toHaveBeenCalled();
     });
+
+    it("só neste mês salva no fixo as outras mudanças feitas junto (AC 3)", async () => {
+      const { usuario, editar, confirmar, digitar, salvar } = comOcorrencia(LIVRE);
+
+      await digitar();
+      await usuario.clear(screen.getByLabelText("Dia de vencimento"));
+      await usuario.type(screen.getByLabelText("Dia de vencimento"), "20");
+      await usuario.click(soNoMes());
+      await salvar();
+
+      await screen.findByRole("status");
+      expect(editar.mock.calls).toEqual([[{ ...PAYLOAD_SEM_MUDANCA, diaVencimento: 20 }]]);
+      expect(confirmar.mock.calls).toEqual([["oc-1", 130000]]);
+    });
+
+    it('só neste mês salva mesmo com o "Vale a partir de" esvaziado antes de trocar (AC 3)', async () => {
+      const { usuario, editar, confirmar, digitar, salvar } = comOcorrencia(LIVRE);
+
+      await digitar();
+      await usuario.click(emDiante());
+      await usuario.clear(screen.getByLabelText("Vale a partir de"));
+      await usuario.click(soNoMes());
+      await salvar();
+
+      await screen.findByRole("status");
+      expect(editar.mock.calls).toEqual([[PAYLOAD_SEM_MUDANCA]]);
+      expect(confirmar.mock.calls).toEqual([["oc-1", 130000]]);
+    });
+
+    it("daqui em diante a partir de outro mês não mexe no mês pago ou acertado, e diz desde quando vale", async () => {
+      const { usuario, editar, confirmar, digitar, salvar } = comOcorrencia(PROTEGIDA);
+
+      await digitar();
+      await usuario.click(emDiante());
+      await usuario.clear(screen.getByLabelText("Vale a partir de"));
+      await usuario.type(screen.getByLabelText("Vale a partir de"), "2026-11");
+      await salvar();
+
+      const estado = await screen.findByRole("status");
+      expect(estado.textContent?.replaceAll("\u00a0", " ")).toBe(
+        "Alterações salvas. R$ 1.300,00 vale a partir de Novembro de 2026.",
+      );
+      expect(editar.mock.calls).toEqual([
+        [{ ...PAYLOAD_SEM_MUDANCA, valorCentavos: 130000, vigenteDesde: "2026-11" }],
+      ]);
+      expect(confirmar).not.toHaveBeenCalled();
+      /* O mês exibido segue com o valor de antes, e não há o que perguntar. */
+      expect(valorDe(/De quanto costuma ser/)).toBe("1.234,56");
+      expect(screen.queryByRole("radio", { name: "Daqui em diante" })).toBeNull();
+    });
+
+    it("cada mudança pergunta de novo, sem opção marcada (AC 1)", async () => {
+      const editar = vi.fn(async () => ({ ok: true as const, data: { mudou: true } }));
+      const { rerender } = render(telaDaEdicao(FIXO, editar, LIVRE, confirmou));
+      const usuario = userEvent.setup();
+      const trocar = async (texto: string) => {
+        await usuario.clear(screen.getByLabelText(/De quanto costuma ser/));
+        await usuario.type(screen.getByLabelText(/De quanto costuma ser/), texto);
+      };
+      const salvar = () => usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+      await trocar("1.300,00");
+      await usuario.click(emDiante());
+      await salvar();
+      await screen.findByRole("status");
+      rerender(telaDaEdicao({ ...FIXO, valorCentavos: 130000 }, editar, LIVRE, confirmou));
+      expect(screen.queryByRole("radio", { name: "Daqui em diante" })).toBeNull();
+
+      await trocar("1.400,00");
+      expect((emDiante() as HTMLInputElement).checked).toBe(false);
+      await usuario.click(soNoMes());
+      await salvar();
+      await screen.findByText(/Só Setembro de 2026 ficou com/);
+
+      await trocar("1.500,00");
+      expect((soNoMes() as HTMLInputElement).checked).toBe(false);
+      await salvar();
+      expect((await screen.findByRole("alert")).textContent).toContain("Escolha se o valor vale");
+      expect(editar).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ["Só em Setembro de 2026", LIVRE, FIXO.valorCentavos],
+      ["Daqui em diante", PROTEGIDA, 130000],
+    ])(
+      "%s: a recusa do mês aparece, mantém o digitado, e salvar de novo completa (AC 5)",
+      async (opcao, ocorrencia, vigenteDepois) => {
+        const editar = vi.fn(async () => ({ ok: true as const, data: { mudou: false } }));
+        const confirmar = vi
+          .fn()
+          .mockResolvedValueOnce({
+            ok: false,
+            erro: { code: "ERRO_INESPERADO", mensagem: "Falhou." },
+          })
+          .mockResolvedValue({ ok: true, data: { valorCentavos: 130000 } });
+        const { rerender } = render(telaDaEdicao(FIXO, editar, ocorrencia, confirmar));
+        const usuario = userEvent.setup();
+        await usuario.clear(screen.getByLabelText(/De quanto costuma ser/));
+        await usuario.type(screen.getByLabelText(/De quanto costuma ser/), "1.300,00");
+        await usuario.click(screen.getByRole("radio", { name: opcao }));
+        const salvar = () =>
+          usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+        await salvar();
+        expect((await screen.findByRole("alert")).textContent).toContain("Falhou.");
+        expect(screen.queryByRole("status")).toBeNull();
+        expect(valorDe(/De quanto costuma ser/)).toBe("1.300,00");
+
+        /* A página é relida: a vigência que entrou já é o valor do fixo. */
+        rerender(
+          telaDaEdicao({ ...FIXO, valorCentavos: vigenteDepois }, editar, ocorrencia, confirmar),
+        );
+        await salvar();
+
+        expect((await screen.findByRole("status")).textContent).toContain("Alterações salvas.");
+        expect(confirmar.mock.calls).toEqual([
+          ["oc-1", 130000],
+          ["oc-1", 130000],
+        ]);
+
+        /* Completo: salvar outra vez não mexe mais no mês. */
+        await salvar();
+        await waitFor(() => expect(editar).toHaveBeenCalledTimes(3));
+        expect(confirmar).toHaveBeenCalledTimes(2);
+      },
+    );
 
     it("a edição recusada não grava o valor no mês", async () => {
       const confirmar = vi.fn();

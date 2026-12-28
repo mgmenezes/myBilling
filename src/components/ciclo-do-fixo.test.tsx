@@ -379,6 +379,8 @@ describe("só neste mês ou daqui em diante (AVF-01)", () => {
     await enviar(usuario);
 
     expect((await screen.findByRole("alert")).textContent).toContain("não existe mais");
+    expect((screen.getByLabelText("Novo valor (R$)") as HTMLInputElement).value).toBe("240,00");
+    expect((soNoMes() as HTMLInputElement).checked).toBe(true);
     expect(aoConcluir).not.toHaveBeenCalled();
   });
 
