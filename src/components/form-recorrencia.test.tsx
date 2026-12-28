@@ -517,6 +517,7 @@ describe("FormRecorrencia — em edição", () => {
     });
   });
 
+  /* O botão diz "Gravando…" até a gravação acabar: `salvar` espera ele voltar. */
   describe("com ocorrência no mês, o valor novo pergunta o alcance (AVF-02)", () => {
     const LIVRE: OcorrenciaDoMes = { id: "oc-1", protegida: false };
     const PROTEGIDA: OcorrenciaDoMes = { id: "oc-1", protegida: true };
@@ -537,7 +538,8 @@ describe("FormRecorrencia — em edição", () => {
         await usuario.clear(screen.getByLabelText(/De quanto costuma ser/));
         await usuario.type(screen.getByLabelText(/De quanto costuma ser/), "1.300,00");
       };
-      const salvar = () => usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+      const salvar = async () =>
+        usuario.click(await screen.findByRole("button", { name: "Salvar alterações" }));
       return { usuario, editar, confirmar, digitar, salvar };
     }
 
@@ -677,7 +679,8 @@ describe("FormRecorrencia — em edição", () => {
         await usuario.clear(screen.getByLabelText(/De quanto costuma ser/));
         await usuario.type(screen.getByLabelText(/De quanto costuma ser/), texto);
       };
-      const salvar = () => usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+      const salvar = async () =>
+        usuario.click(await screen.findByRole("button", { name: "Salvar alterações" }));
 
       await trocar("1.300,00");
       await usuario.click(emDiante());
@@ -718,8 +721,8 @@ describe("FormRecorrencia — em edição", () => {
         await usuario.clear(screen.getByLabelText(/De quanto costuma ser/));
         await usuario.type(screen.getByLabelText(/De quanto costuma ser/), "1.300,00");
         await usuario.click(screen.getByRole("radio", { name: opcao }));
-        const salvar = () =>
-          usuario.click(screen.getByRole("button", { name: "Salvar alterações" }));
+        const salvar = async () =>
+          usuario.click(await screen.findByRole("button", { name: "Salvar alterações" }));
 
         await salvar();
         expect((await screen.findByRole("alert")).textContent).toContain("Falhou.");

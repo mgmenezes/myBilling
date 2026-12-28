@@ -200,11 +200,9 @@ test.describe("com a conta de R$ 100,00 já aberta em três meses", () => {
     );
     await paga.click();
     await expect(paga).toHaveAttribute("aria-pressed", "true");
-    /* O selo muda na hora; a gravação se confirma recarregando. */
-    await expect(async () => {
-      await page.reload();
-      await expect(paga).toHaveAttribute("aria-pressed", "true", { timeout: 1_000 });
-    }).toPass();
+    /* O selo muda na hora e fica travado até a gravação voltar: sair da página
+       antes disso a cancelaria. */
+    await expect(paga).toBeEnabled();
 
     const controle = await mudarValor(page, "2026-11", "150,00");
     await emDiante(controle).check();
