@@ -117,7 +117,15 @@ const bloco = (page: Page, nome: string): Locator => page.getByRole("region", { 
 
 /** "⋯", "Editar", e a janela com o título dado. */
 async function editar(page: Page, descricao: string, titulo: string): Promise<Locator> {
-  await menuDe(page, descricao).click();
+  /* O clique logo depois de abrir a página pode chegar antes de ela responder a
+     cliques: repete até o menu abrir. */
+  const menu = menuDe(page, descricao);
+  await expect(async () => {
+    if ((await menu.getAttribute("aria-expanded")) !== "true") {
+      await menu.click();
+    }
+    await expect(menu).toHaveAttribute("aria-expanded", "true", { timeout: 1_000 });
+  }).toPass();
   await linha(page, descricao)
     .getByRole("button", { name: /^Editar\s*, / })
     .click();
