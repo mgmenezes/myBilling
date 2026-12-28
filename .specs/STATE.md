@@ -497,28 +497,46 @@
   `src/components/tabela-lancamentos.tsx`, `src/components/tabela-de-fixos.tsx`,
   `src/components/detalhe-do-fixo.tsx`, `src/components/filtros-de-lancamentos.tsx`.
 
+### AD-033
+- **Decision**: No celular, "Gastos por categoria" da Visão geral é curto: uma faixa única dividida
+  pelas cores das categorias, as cinco maiores numa linha cada, e um botão "Ver as outras N" que abre o
+  resto na mesma lista. A partir de 768 px nada muda. Em Lançamentos, o bloco "Cartão de Crédito" lista
+  as linhas em dois grupos, "Parcelados" e "Avulsos", cada um com quantidade e subtotal; o total da
+  fatura continua no título do bloco.
+- **Rationale**: pedido e respostas do dono em 2026-12-28: a seção alongava a Visão geral no celular, e
+  parcela e compra avulsa vinham misturadas na fatura.
+- **Alternatives**: manter a barra por categoria e só cortar em cinco (continua com duas linhas por
+  categoria); todas numa linha compacta (a rolagem só cai pela metade); dois blocos de cartão separados
+  (o total da fatura deixa de aparecer num lugar só); um seletor "Todos, Parcelados, Avulsos" (mostra um
+  tipo por vez e esconde o subtotal do outro).
+- **Trade-offs**: no celular a comparação entre categorias é pela faixa e pelo número, sem a barra de
+  cada uma. A faixa é a primeira cor de categoria sem o nome no mesmo elemento; quem a explica é a linha
+  logo abaixo, com a placa da mesma cor (`docs/design.md`, "Cor por categoria"). A lista do Cartão ganha
+  uma linha de título por grupo. "Gastos do Mês" não foi agrupado, mesmo quando tem parcela.
+- **Scope**: `src/components/grafico-categorias.tsx`, `src/components/categorias-que-abrem.tsx`,
+  `src/application/mes/maiores-categorias.ts`, `src/application/mes/grupos-do-cartao.ts`,
+  `src/components/tabela-lancamentos.tsx`.
+
 ## Handoff
 
-- **Feature**: `fixos-em-todo-mes` (AD-032). Branch `feat/fixos-em-todo-mes`, worktree
-  `.worktrees/ordenar-lancamentos`, a partir da `main` em `2565f17`, que está em produção com o CI verde.
-- **Completed**: FTM-01 a FTM-04 verificados (`fixos-em-todo-mes/validation.md`, rodada 2, PASS em
-  `6010242`: 31 de 31 critérios, 98 de 100 falhas injetadas mortas). A rodada 1 reprovou por falta de
-  prova. Depois do PASS entraram três testes pedidos nas observações O1, O3 e O4, sem mexer em código de
-  produção. Sem migration nova.
+- **Feature**: `categorias-e-cartao` (AD-033). Branch `feat/categorias-e-cartao`, worktree
+  `.worktrees/ordenar-lancamentos`, a partir da `main` em `d3ec0de`, que está em produção com o CI verde
+  e tem a fatia `fixos-em-todo-mes` (AD-032) verificada.
+- **Completed**: CCG-01 e CCG-02 implementados. Sem migration nova.
 - **In-progress**: nada.
 - **Next step**: pedir ao dono autorização para o `git push` na `main` e conferir CI e Vercel.
   Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra pessoa mudou, e fixo
   com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
-- **Observações da verificação**: `detalhe-do-fixo.tsx` confere só a previsão para mostrar o acerto, o
-  que equivale a conferir a ocorrência (O5); a revalidação de Todo mês é provada pela chamada na
-  integração e pelo efeito no e2e, medido só no servidor de desenvolvimento (O2); as actions de
-  `pagamentos.ts` não validam o payload com Zod, e já era assim antes desta fatia.
+- **Observações de verificações anteriores**: as actions de `pagamentos.ts` não validam o payload com
+  Zod (`fixos-em-todo-mes/validation.md`, O7).
 - **Lacuna baixa**: no celular, fechar o painel aberto pela barra compacta antes de a lista responder
   perde o foco do teclado se o filtro encurtar a lista (`lancamentos-no-celular/validation.md`, R1).
-- **Em aberto com o dono**: as decisões marcadas "n" na tabela de premissas de
-  `fixos-em-todo-mes/spec.md`; se um bloco recolhido deve abrir quando a busca acha algo nele (hoje
-  continua recolhido); se os nomes dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e
-  1.640 px (`ordenar-lancamentos/validation.md`, R2).
+- **Em aberto com o dono**: as decisões marcadas "n" nas tabelas de premissas de
+  `categorias-e-cartao/spec.md` e de `fixos-em-todo-mes/spec.md` (entre elas, a previsão depois do
+  acerto só no painel, e a contagem de "Saídas fixas" que pode diferir em um do resumo de Lançamentos);
+  se um bloco recolhido deve abrir quando a busca acha algo nele (hoje continua recolhido); se os nomes
+  dos cartões cabem na coluna, com cerca de 10 letras entre 1.280 e 1.640 px
+  (`ordenar-lancamentos/validation.md`, R2).
 - **Blockers**: nenhum.
 - **Uncommitted files**: só `next-env.d.ts`, que o `next dev` regrava.
 - **Observação**: rodar e2e e integração com `DATABASE_URL_TEST` próprio quando outra sessão estiver
