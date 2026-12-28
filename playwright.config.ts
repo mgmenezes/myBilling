@@ -18,7 +18,8 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
   workers: 1,
-  reporter: "list",
+  // No CI, o teste que falha vira anotação no commit, legível sem baixar o log.
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
   timeout: 60_000,
   use: {
     baseURL: URL_BASE,
