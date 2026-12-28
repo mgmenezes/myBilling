@@ -88,8 +88,8 @@ para melhorar os filtros e os cartões.
 > **Ressalva ao AC 11, por CCG-02** (`categorias-e-cartao`, AD-033), em 2026-12-28: quando o bloco do
 > Cartão tem parcela e compra avulsa, o título do primeiro grupo ocupa uma linha a mais, de até 32 px,
 > antes do primeiro lançamento. O lançamento de uma linha continua nos primeiros 640 px (CCG-02, AC 10);
-> o de descrição em duas linhas e vencido passa disso em cerca de 20 px. Com um tipo só no bloco, o AC 11
-> vale como foi medido.
+> o de descrição comprida, que quebra em três linhas, e vencido termina cerca de 20 px depois deles.
+> Com um tipo só no bloco, o AC 11 vale como foi medido.
 
 **Independent Test**: em 390 px, abrir "Filtros", escolher Pessoa e Situação, ler "Ver N lançamentos", fechar: a lista tem N lançamentos e o botão diz 2.
 

@@ -22,6 +22,7 @@ import {
  *   cada uma é o próprio valor: 40, 25, 15, 10, 5, 3, 1,5 e 0,5. As cinco
  *   maiores somam 95, e as três de fora, 5.
  * - **abril**: duas categorias, de 75 e 25.
+ * - **junho**: uma categoria só, de nome comprido.
  * - **maio**: a fatura. Duas parcelas e duas compras avulsas no cartão, cada
  *   uma numa potência de dez, e um gasto na conta.
  *
@@ -31,6 +32,9 @@ import {
 const MARCO = "2027-03";
 const ABRIL = "2027-04";
 const MAIO = "2027-05";
+const JUNHO = "2027-06";
+/** Não cabe ao lado do valor em 360 px: 47 letras, e o cadastro aceita 60. */
+const NOME_COMPRIDO = "Categoria de nome comprido que não cabe na linha";
 const LISTA = "Gastos por categoria, ordenados do maior para o menor";
 
 /** Do maior para o menor: nome e centavos. */
@@ -69,6 +73,17 @@ test.beforeAll(async () => {
       await inserir({ descricao: "Item 10", mes: ABRIL, centavos: 2500, categoriaId });
     }
   }
+
+  const { rows: comprida } = await pool.query<{ id: string }>(
+    "INSERT INTO categoria (nome) VALUES ($1) RETURNING id",
+    [NOME_COMPRIDO],
+  );
+  await inserir({
+    descricao: "Item 11",
+    mes: JUNHO,
+    centavos: 10000,
+    categoriaId: comprida[0]?.id ?? null,
+  });
 
   /* A compra avulsa entra antes da parcela, e os nomes estão fora de ordem:
      quem põe "Parcelados" primeiro é a tela, e quem ordena é "Ordenar por". */
@@ -210,7 +225,11 @@ test.describe("Gastos por categoria no celular (CCG-01)", () => {
     const botao = secao(page).getByRole("button", { name: "Ver as outras 3 R$ 5,00 5,00%" });
     await expect(botao).toBeVisible();
     await expect(botao).toHaveAttribute("aria-expanded", "false");
-    expect((await caixa(botao)).height).toBeGreaterThanOrEqual(44);
+    const medida = await caixa(botao);
+    expect(medida.height).toBeGreaterThanOrEqual(44);
+    /* Abaixo das cinco linhas, e não acima da lista. */
+    const quinta = await caixa(lista(page).getByRole("link", { name: /^Categoria E / }));
+    expect(medida.y).toBeGreaterThanOrEqual(quinta.y + quinta.height - 1);
   });
 
   test("a faixa tem as cinco maiores na largura da parte de cada uma, e fecha com o resto (ACs 1 e 2)", async ({
@@ -223,18 +242,25 @@ test.describe("Gastos por categoria no celular (CCG-01)", () => {
     await expect(segmentos).toHaveCount(6);
     /* Numa leitura só: a seção entra com movimento, e medidas tiradas em
        momentos diferentes não se comparam. */
-    const { inteira, caixas } = await faixa(page).evaluate((el) => {
-      const medir = (alvo: Element) => {
-        const { left, right, width } = alvo.getBoundingClientRect();
-        return { left, right, width };
+    const { inteira, caixas, titulo, primeiraLinha } = await faixa(page).evaluate((el) => {
+      const medir = (alvo: Element | null | undefined) => {
+        const { left, right, width, top, bottom } = alvo?.getBoundingClientRect() ?? new DOMRect();
+        return { left, right, width, top, bottom };
       };
+      const secaoDela = el.closest("section");
       return {
+        titulo: medir(secaoDela?.querySelector("h2")),
+        primeiraLinha: medir(secaoDela?.querySelector("ol a")),
         inteira: medir(el),
         caixas: [...el.querySelectorAll("[data-segmento]")]
           .filter((segmento) => getComputedStyle(segmento).display !== "none")
           .map(medir),
       };
     });
+    /* Acima da lista: depois do título da seção e antes da primeira linha. */
+    expect(titulo.bottom).toBeGreaterThan(0);
+    expect(inteira.top).toBeGreaterThanOrEqual(titulo.bottom);
+    expect(inteira.bottom).toBeLessThanOrEqual(primeiraLinha.top);
     /* 40, 25, 15, 10, 5 e os 5 das três de fora. Os vãos entre os segmentos
        tiram uns pixels de cada um: a folga é de dois pontos percentuais. */
     const partes = caixas.map((segmento) => (segmento.width / inteira.width) * 100);
@@ -368,7 +394,7 @@ test.describe("Gastos por categoria no celular (CCG-01)", () => {
   });
 });
 
-test.describe("em 360 px (CCG-01, AC 12; CCG-02, ACs 9 e 10)", () => {
+test.describe("em 360 px (CCG-01, ACs 12 e 13; CCG-02, ACs 9 e 10)", () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 780 } });
 
   test("a seção fechada cabe em 360 px de altura, do título ao botão, sem rolagem horizontal", async ({
@@ -379,6 +405,33 @@ test.describe("em 360 px (CCG-01, AC 12; CCG-02, ACs 9 e 10)", () => {
     const titulo = await caixa(page.getByRole("heading", { name: "Gastos por categoria" }));
     const botao = await caixa(secao(page).getByRole("button", { name: /^Ver as outras 3 / }));
     expect(botao.y + botao.height - titulo.y).toBeLessThanOrEqual(360);
+    await semRolagemHorizontal(page);
+  });
+
+  test("o nome que não cabe ao lado do valor é cortado, e a linha continua uma só (CCG-01, AC 13)", async ({
+    page,
+  }) => {
+    await abrir(page, `/${JUNHO}`);
+
+    /* O nome inteiro continua sendo o nome acessível do link. */
+    const link = lista(page).getByRole("link", {
+      name: `${NOME_COMPRIDO} R$ 100,00 100,00%`,
+    });
+    await expect(link).toBeVisible();
+    const medida = await caixa(link);
+    expect(medida.height).toBeGreaterThanOrEqual(44);
+    expect(medida.height).toBeLessThan(50);
+    const valor = await caixa(link.getByText("R$ 100,00"));
+    const porcentagem = await caixa(link.getByText("100,00%"));
+    const placa = await caixa(link.locator("[data-placa]"));
+    /* Valor e porcentagem inteiros, dentro da linha, na altura da placa. */
+    expect(porcentagem.x + porcentagem.width).toBeLessThanOrEqual(medida.x + medida.width);
+    expect(Math.abs(placa.y + placa.height / 2 - (valor.y + valor.height / 2))).toBeLessThan(6);
+    /* O nome foi cortado, e não empurrou nada: sobra texto escondido nele. */
+    const cortado = await link
+      .getByText(NOME_COMPRIDO)
+      .evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(cortado).toBe(true);
     await semRolagemHorizontal(page);
   });
 
@@ -444,12 +497,34 @@ test.describe("Gastos por categoria no computador (CCG-01, AC 11)", () => {
 test.describe("em 768 px, onde o celular acaba (CCG-01, AC 11)", () => {
   test.use({ viewport: { width: 768, height: 900 } });
 
-  test("a seção já é a inteira", async ({ page }) => {
+  test("a seção já é a inteira, com a barra de cada categoria e sem placa", async ({ page }) => {
     await abrir(page, `/${MARCO}`);
 
     expect(await categoriasVisiveis(page)).toEqual(NOMES);
     await expect(faixa(page)).toBeHidden();
     await expect(secao(page).getByRole("button")).toBeHidden();
+    for (const link of await lista(page).getByRole("link").all()) {
+      await expect(link.locator("[style*='width']")).toBeVisible();
+      await expect(link.locator("[data-placa]")).toBeHidden();
+    }
+  });
+});
+
+test.describe("em 767 px, o último pixel do celular (CCG-01, ACs 1 a 4)", () => {
+  test.use({ viewport: { width: 767, height: 900 } });
+
+  test("a seção ainda é a curta: cinco linhas com placa e sem barra, a faixa e o botão", async ({
+    page,
+  }) => {
+    await abrir(page, `/${MARCO}`);
+
+    expect(await categoriasVisiveis(page)).toEqual(NOMES.slice(0, 5));
+    await expect(faixa(page)).toBeVisible();
+    await expect(secao(page).getByRole("button", { name: /^Ver as outras 3 / })).toBeVisible();
+    for (const link of (await lista(page).getByRole("link").all()).slice(0, 5)) {
+      await expect(link.locator("[data-placa]")).toBeVisible();
+      await expect(link.locator("[style*='width']")).toBeHidden();
+    }
   });
 });
 

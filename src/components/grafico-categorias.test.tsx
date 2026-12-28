@@ -363,6 +363,20 @@ describe("a seção curta do celular (CCG-01)", () => {
     expect(placa("cat-b")).not.toContain("bg-grafico-barra");
   });
 
+  it("Categoria removida também fica na neutra, na placa e no segmento (AC 10)", () => {
+    const grafico = montar([
+      { id: "cat-a", nome: "Categoria A", valor: 300, percentual: 7500, cor: "verde" },
+      { id: "cat-x", nome: "Categoria removida", valor: 100, percentual: 2500, cor: null },
+    ]);
+
+    const placa = classes(grafico.querySelector('[data-placa="cat-x"]'));
+    const segmento = classes(segmentos().find((s) => s.dataset.segmento === "cat-x"));
+    for (const lista of [placa, segmento]) {
+      expect(lista).toContain("bg-grafico-barra");
+      expect(lista.some((classe) => classe.startsWith("bg-cat-"))).toBe(false);
+    }
+  });
+
   it("o mês sem categoria não tem faixa nem botão (Edge Case)", () => {
     render(<GraficoCategorias titulo={TITULO} competencia={MARCO} fatias={[]} />);
 

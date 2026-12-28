@@ -512,7 +512,11 @@
 - **Trade-offs**: no celular a comparação entre categorias é pela faixa e pelo número, sem a barra de
   cada uma. A faixa é a primeira cor de categoria sem o nome no mesmo elemento; quem a explica é a linha
   logo abaixo, com a placa da mesma cor (`docs/design.md`, "Cor por categoria"). A lista do Cartão ganha
-  uma linha de título por grupo. "Gastos do Mês" não foi agrupado, mesmo quando tem parcela.
+  uma linha de título por grupo, de até 32 px no celular: com os dois grupos, numa tela de 360 px, o
+  primeiro lançamento de descrição comprida e vencido termina cerca de 20 px depois dos primeiros 640 px
+  (ressalva ao CEL-02 AC 11 em `lancamentos-no-celular/spec.md`). Com um tipo só no bloco não há
+  título. "Gastos do Mês" não foi agrupado, mesmo quando tem parcela. No celular o nome de categoria
+  que não cabe ao lado do valor é cortado com reticências.
 - **Scope**: `src/components/grafico-categorias.tsx`, `src/components/categorias-que-abrem.tsx`,
   `src/application/mes/maiores-categorias.ts`, `src/application/mes/grupos-do-cartao.ts`,
   `src/components/tabela-lancamentos.tsx`.

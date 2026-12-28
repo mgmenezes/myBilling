@@ -1944,6 +1944,10 @@ describe("o Cartão em dois grupos (CCG-02)", () => {
     expect(tabela.querySelectorAll("tbody")).toHaveLength(2);
     for (const th of within(cartao()).getAllByRole("rowheader")) {
       expect(th.getAttribute("scope")).toBe("rowgroup");
+      /* O título atravessa a tabela: as seis colunas do bloco do Cartão. */
+      expect(th.getAttribute("colspan")).toBe(
+        String(within(cartao()).getAllByRole("columnheader").length),
+      );
     }
     expect(within(cartao()).getAllByRole("columnheader", { name: "Descrição" })).toHaveLength(1);
   });

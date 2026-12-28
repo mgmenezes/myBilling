@@ -150,8 +150,11 @@ export function GraficoCategorias({
                 href={`/${competencia}/lancamentos?categoriaId=${encodeURIComponent(fatia.id)}`}
                 className="-mx-2 flex flex-col gap-1.5 rounded-lg px-2 py-1.5 transition-colors duration-200 hover:bg-surface-soft max-md:min-h-11 max-md:justify-center"
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                  <span className="flex items-center gap-1.5 text-[15px]">
+                {/* No celular o nome que não cabe ao lado do valor é cortado com
+                    reticências, e a linha continua uma só (CCG-01, AC 13). O
+                    texto inteiro continua no nome acessível do link. */}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 max-md:flex-nowrap">
+                  <span className="flex items-center gap-1.5 text-[15px] max-md:min-w-0">
                     {/* A placa repete o tom do segmento da faixa; quem
                         identifica a categoria é o nome ao lado dela. */}
                     <span
@@ -159,15 +162,15 @@ export function GraficoCategorias({
                       data-placa={fatia.id}
                       className={`size-2.5 shrink-0 rounded-xs md:hidden ${corDaBarra(fatia.cor)}`}
                     />
-                    {fatia.nome}
+                    <span className="max-md:truncate">{fatia.nome}</span>
                     {estourou ? (
-                      <span className="flex items-center gap-1 text-[13px] font-semibold text-negativo">
+                      <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-negativo">
                         <WarningIcon size={14} weight="fill" aria-hidden="true" />
                         acima do limite
                       </span>
                     ) : null}
                   </span>{" "}
-                  <span className="flex items-baseline gap-2">
+                  <span className="flex shrink-0 items-baseline gap-2">
                     <span className="tabular text-[15px]">{formatarBRL(fatia.valor)}</span>{" "}
                     <span className="tabular text-[13px] text-ink-muted">
                       {formatarPercentual(fatia.percentual)}
