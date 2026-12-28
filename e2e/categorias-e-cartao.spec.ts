@@ -447,17 +447,24 @@ test.describe("em 360 px (CCG-01, ACs 12 e 13; CCG-02, ACs 9 e 10)", () => {
     /* Valor e porcentagem inteiros, dentro da linha, na altura da placa. */
     expect(porcentagem.x + porcentagem.width).toBeLessThanOrEqual(medida.x + medida.width);
     expect(Math.abs(placa.y + placa.height / 2 - (valor.y + valor.height / 2))).toBeLessThan(6);
-    /* O nome foi cortado, e não empurrou nada: sobra texto escondido nele. */
-    const nome = link.getByText(NOME_COMPRIDO);
-    const { cortado, reticencias } = await nome.evaluate((el) => ({
-      cortado: el.scrollWidth > el.clientWidth,
-      reticencias: getComputedStyle(el).textOverflow,
-    }));
+    /* O nome foi cortado, e não empurrou nada: sobra texto escondido nele.
+       O vão até o valor sai de uma leitura só: a seção entra com movimento,
+       e medidas tiradas em momentos diferentes não se comparam. */
+    const { cortado, reticencias, vao } = await link.getByText(NOME_COMPRIDO).evaluate((el) => {
+      const doValor = [...(el.closest("a")?.querySelectorAll("span") ?? [])].find(
+        (span) => span.textContent === "R$ 100,00",
+      );
+      return {
+        cortado: el.scrollWidth > el.clientWidth,
+        reticencias: getComputedStyle(el).textOverflow,
+        vao:
+          (doValor?.getBoundingClientRect().left ?? Number.NaN) - el.getBoundingClientRect().right,
+      };
+    });
     expect(cortado).toBe(true);
     expect(reticencias).toBe("ellipsis");
     /* Só o que não cabe é cortado: o nome vai até o vão antes do valor. */
-    const caixaDoNome = await caixa(nome);
-    expect(valor.x - (caixaDoNome.x + caixaDoNome.width)).toBeLessThanOrEqual(24);
+    expect(vao).toBeLessThanOrEqual(24);
     await semRolagemHorizontal(page);
   });
 
@@ -518,6 +525,19 @@ test.describe("Gastos por categoria no computador (CCG-01, AC 11)", () => {
       await expect(link.locator("[data-placa]")).toBeHidden();
     }
   });
+
+  test("o nome comprido não é cortado", async ({ page }) => {
+    await abrir(page, `/${JULHO}`);
+
+    const link = lista(page).getByRole("link", { name: `${NOME_MAIUSCULO} R$ 100,00 100,00%` });
+    const estado = await link.getByText(NOME_MAIUSCULO).evaluate((el) => ({
+      inteiro: el.scrollWidth <= el.clientWidth,
+      dentro:
+        el.getBoundingClientRect().right <=
+        (el.closest("a")?.getBoundingClientRect().right ?? 0) + 0.5,
+    }));
+    expect(estado).toEqual({ inteiro: true, dentro: true });
+  });
 });
 
 test.describe("em 768 px, onde o celular acaba (CCG-01, AC 11)", () => {
@@ -539,10 +559,14 @@ test.describe("em 768 px, onde o celular acaba (CCG-01, AC 11)", () => {
     await abrir(page, `/${JULHO}`);
 
     const link = lista(page).getByRole("link", { name: `${NOME_MAIUSCULO} R$ 100,00 100,00%` });
-    const inteiro = await link
-      .getByText(NOME_MAIUSCULO)
-      .evaluate((el) => el.scrollWidth <= el.clientWidth);
-    expect(inteiro).toBe(true);
+    /* Inteiro e dentro da linha: nem cortado, nem saindo pela direita dela. */
+    const estado = await link.getByText(NOME_MAIUSCULO).evaluate((el) => ({
+      inteiro: el.scrollWidth <= el.clientWidth,
+      dentro:
+        el.getBoundingClientRect().right <=
+        (el.closest("a")?.getBoundingClientRect().right ?? 0) + 0.5,
+    }));
+    expect(estado).toEqual({ inteiro: true, dentro: true });
   });
 });
 

@@ -546,6 +546,9 @@
 - **Next step**: push da correção de "Editar", com autorização do dono, e conferir CI e Vercel.
   Depois, a edição do fixo: salvar com a tela aberta há tempo desfaz o que a outra pessoa mudou, e fixo
   com meio arquivado não se edita (premissas de `editar-lancamentos/spec.md`).
+- **`categorias-e-cartao`**: a rodada 3 reprovou só por dois testes de navegador (G8 e G9 do
+  `validation.md`), com o app certo nos 24 critérios. A correção que o Verifier sugeriu está aplicada em
+  `e2e/categorias-e-cartao.spec.ts`; falta uma verificação para marcar CCG-01 e CCG-02 como Verified.
 - **Observações de verificações anteriores**: as actions de `pagamentos.ts` não validam o payload com
   Zod (`fixos-em-todo-mes/validation.md`, O7).
 - **Lacuna baixa**: no celular, fechar o painel aberto pela barra compacta antes de a lista responder
