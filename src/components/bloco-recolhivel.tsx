@@ -1,8 +1,9 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import type { ChaveDeBloco } from "@/lib/blocos-recolhidos";
+import { useAbertura } from "./use-abertura";
 import { useRecolhido } from "./use-recolhido";
 
 /**
@@ -17,7 +18,8 @@ import { useRecolhido } from "./use-recolhido";
  * ao lado, fora do botão, sempre visível, inclusive com o bloco fechado.
  *
  * As linhas recolhidas ficam no DOM com `hidden`, e não saem dele: é o que
- * mantém o alvo de `aria-controls` existindo.
+ * mantém o alvo de `aria-controls` existindo. O `hidden` entra quando a
+ * animação de fechar termina (ANI-01).
  */
 
 export function BlocoRecolhivel({
@@ -39,6 +41,28 @@ export function BlocoRecolhivel({
   readonly children: ReactNode;
 }) {
   const [recolhido, alternar] = useRecolhido(chave, recolhidoNoInicio);
+  const conteudo = useRef<HTMLDivElement>(null);
+  const desenhado = useAbertura(!recolhido, () => {
+    const elemento = conteudo.current;
+    const secao = elemento?.parentElement;
+    if (!elemento || !secao) {
+      return null;
+    }
+    const altura = elemento.getBoundingClientRect().height;
+    /* Fechado, o vão entre o título e as linhas também some. */
+    const vao = Number.parseFloat(getComputedStyle(secao).rowGap) || 0;
+    return (fracao) => [
+      [
+        elemento,
+        {
+          height: `${altura * fracao}px`,
+          marginTop: `${vao * (fracao - 1)}px`,
+          opacity: fracao,
+          overflowY: "clip",
+        },
+      ],
+    ];
+  });
 
   return (
     <section aria-labelledby={`bloco-${id}`} className="flex flex-col gap-3 max-md:gap-1.5">
@@ -69,7 +93,7 @@ export function BlocoRecolhivel({
         <span className="text-[14px] text-ink-muted max-md:-mt-2 max-md:pl-[22px]">{resumo}</span>
       </div>
 
-      <div id={`linhas-${id}`} hidden={recolhido}>
+      <div ref={conteudo} id={`linhas-${id}`} hidden={!desenhado}>
         {children}
       </div>
     </section>

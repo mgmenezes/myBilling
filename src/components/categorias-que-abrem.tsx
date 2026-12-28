@@ -1,7 +1,8 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { useAbertura } from "./use-abertura";
 
 /**
  * O "Ver as outras" de "Gastos por categoria", no celular (CCG-01).
@@ -14,6 +15,9 @@ import { type ReactNode, useState } from "react";
  * O botão é uma linha da lista: à esquerda o que ele faz, à direita quanto as
  * categorias de fora somam, no mesmo lugar do valor das linhas de cima. A
  * placa neutra é a do último segmento da faixa.
+ *
+ * O botão responde no toque; a lista e a faixa voltam a ficar curtas quando a
+ * animação de fechar termina (ANI-01).
  *
  * Abre curto a cada mês: a Visão geral remonta a seção na troca de mês.
  */
@@ -35,9 +39,22 @@ export function CategoriasQueAbrem({
   readonly children: ReactNode;
 }) {
   const [aberta, setAberta] = useState(false);
+  const grupo = useRef<HTMLDivElement>(null);
+  const desenhada = useAbertura(aberta, () => {
+    const lista = grupo.current?.querySelector("ol");
+    const primeiraDeFora = lista?.children[quantasMaiores];
+    if (!lista || !primeiraDeFora) {
+      return null;
+    }
+    const { height: altura, bottom } = lista.getBoundingClientRect();
+    const deFora = bottom - primeiraDeFora.getBoundingClientRect().top;
+    return (fracao) => [
+      [lista, { height: `${altura - deFora * (1 - fracao)}px`, overflowY: "clip" }],
+    ];
+  });
 
   return (
-    <div data-aberta={aberta} className="group/categorias">
+    <div ref={grupo} data-aberta={desenhada} className="group/categorias">
       {children}
       {outras === null ? null : (
         <button

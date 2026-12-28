@@ -214,6 +214,22 @@
   color-scheme: dark;
 }
 
+/*
+ * O que aparece por um toque: o menu "⋯" e os chips do "+N" (ANI-02). Desce
+ * poucos pixels enquanto aparece. O que abre e fecha, com altura, está em
+ * `use-abertura.ts`.
+ */
+@theme {
+  --animate-surgir: surgir 180ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);

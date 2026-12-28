@@ -356,7 +356,8 @@ test.describe("Gastos por categoria no celular (CCG-01)", () => {
 
     await aberto.click();
 
-    expect(await categoriasVisiveis(page)).toEqual(NOMES.slice(0, 5));
+    /* As de fora saem no fim da animação de fechar (ANI-01). */
+    await expect.poll(() => categoriasVisiveis(page)).toEqual(NOMES.slice(0, 5));
     await expect(secao(page).getByRole("button", { name: /^Ver as outras 3 / })).toHaveAttribute(
       "aria-expanded",
       "false",

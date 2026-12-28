@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CorDeCategoria } from "@/domain";
 import { formatarBRL } from "@/lib/formatar";
 import { CLASSES_DA_COR } from "./cor-de-categoria";
+import { animarAlturaDesde } from "./use-abertura";
 
 /**
  * O filtro de categoria da lista, em chips com o gasto do mês (LST-01).
@@ -81,6 +82,23 @@ export function ChipsDeCategoria({
   );
 
   const faixa = useRef<HTMLUListElement>(null);
+  /* A altura da coleção antes do toque no "+N"; `null` até o primeiro. É ela
+     que separa a coleção aberta pela pessoa da que já chegou aberta. */
+  const alturaAntes = useRef<number | null>(null);
+  const [mexeu, setMexeu] = useState(false);
+  function alternar(): void {
+    alturaAntes.current = faixa.current?.getBoundingClientRect().height ?? null;
+    setMexeu(true);
+    setAbertas(!abertas);
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `abertas` é o gatilho: a altura nova só existe depois de a coleção mudar.
+  useLayoutEffect(() => {
+    if (faixa.current !== null && alturaAntes.current !== null) {
+      animarAlturaDesde(faixa.current, alturaAntes.current);
+      alturaAntes.current = null;
+    }
+  }, [abertas]);
+
   useEffect(() => {
     const lista = faixa.current;
     const chip = lista?.querySelector<HTMLElement>("[aria-pressed='true']")?.parentElement;
@@ -116,10 +134,13 @@ export function ChipsDeCategoria({
         aria-labelledby={`${id}-rotulo`}
         className="flex flex-wrap gap-2 max-md:-mx-4 max-md:-my-1.5 max-md:flex-nowrap max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-4 max-md:py-1.5 max-md:[scrollbar-width:none] max-md:sm:-mx-6 max-md:sm:px-6"
       >
-        {mostradas.map((categoria) => {
+        {mostradas.map((categoria, posicao) => {
           const pressionado = categoria.id === ativa;
           return (
-            <li key={categoria.id} className="max-md:shrink-0">
+            <li
+              key={categoria.id}
+              className={`max-md:shrink-0 ${mexeu && posicao >= VISIVEIS ? "animate-surgir" : ""}`}
+            >
               <button
                 type="button"
                 aria-pressed={pressionado}
@@ -144,7 +165,7 @@ export function ChipsDeCategoria({
               type="button"
               aria-expanded={abertas}
               aria-controls={`${id}-lista`}
-              onClick={() => setAbertas(!abertas)}
+              onClick={alternar}
               className={`${CHIP} border-dashed border-line-strong text-ink-muted hover:text-ink`}
             >
               {abertas

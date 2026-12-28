@@ -548,10 +548,26 @@
 - **Scope**: `src/components/grupo-recolhivel.tsx`, `use-recolhido.ts`, `tabela-lancamentos.tsx`,
   `src/lib/blocos-recolhidos.ts`.
 
+### AD-036
+- **Decision**: O que abre e fecha na página se move por um só gancho, `useAbertura`, com a Web
+  Animations API: altura, recorte e deslocamento medidos na hora, 260 ms, na curva da troca de mês. O que
+  só aparece (menu "⋯", chips do "+N") usa a animação CSS `surgir`, de 180 ms.
+- **Rationale**: pedido do dono em 2026-12-28. O CSS ainda não anima até a altura do conteúdo no Safari do
+  iPhone, e linha de tabela não aceita altura animada.
+- **Alternatives**: a biblioteca Motion, já usada na troca de mês (tornaria cliente a tabela, que é do
+  servidor); View Transitions (congela a página durante a transição).
+- **Trade-offs**: a altura anima, e não só `transform` e `opacity`, porque a página precisa encolher junto
+  com a rolagem. Ao fechar, o conteúdo sai da tela 260 ms depois do toque. A tabela de Lançamentos passou a
+  ter bordas separadas, para elas andarem com as linhas.
+- **Scope**: `src/components/use-abertura.ts`, `bloco-recolhivel.tsx`, `grupo-recolhivel.tsx`,
+  `categorias-que-abrem.tsx`, `chips-de-categoria.tsx`, `menu-da-linha.tsx`, `src/app/globals.css`.
+
 ## Handoff
 
+- **`animar-aberturas`** (AD-036): ANI-01 e ANI-02 implementados e conferidos pelo autor na branch
+  `feat/animar-aberturas`. Falta o push, com autorização, e ver o movimento num iPhone de verdade.
 - **`recolher-grupos-do-cartao`** (AD-035): RGC-01 implementado e conferido pelo autor na branch
-  `feat/recolher-grupos-do-cartao`, a partir da `main` em `1e47edf`. Falta o push, com autorização.
+  `feat/recolher-grupos-do-cartao`; na `main` em `fdd67d6`.
 - **Feature**: `alcance-do-valor-fixo` (AD-034). Branch `feat/alcance-do-valor-fixo`, worktree
   `.worktrees/alcance-do-valor-fixo`, a partir da `main` em `d326457`, que tem a fatia
   `categorias-e-cartao` (AD-033).

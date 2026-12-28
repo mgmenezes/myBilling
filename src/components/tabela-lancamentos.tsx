@@ -553,7 +553,9 @@ function BlocoDeLancamentos({
           Nenhum lançamento neste bloco.
         </p>
       ) : (
-        <table className="w-full border-collapse text-[15px]">
+        /* Bordas separadas, sem vão: juntas, quem as pinta é a tabela, e elas
+           ficariam paradas enquanto o grupo se move (ANI-01). */
+        <table className="w-full border-separate border-spacing-0 text-[15px]">
           <caption className="sr-only">{titulo}</caption>
           <thead className="hidden md:table-header-group">
             <tr>

@@ -171,7 +171,9 @@ export function MenuDaLinha({
         <span
           id={id}
           ref={painel}
-          className="absolute top-full right-0 z-20 mt-1 flex rounded-lg border border-line bg-surface p-1 shadow-lift"
+          /* Só desce e aparece: `caberNaTela` mede a largura no primeiro
+             quadro, e uma escala a mediria menor (ANI-02). */
+          className="absolute top-full right-0 z-20 mt-1 flex animate-surgir rounded-lg border border-line bg-surface p-1 shadow-lift"
         >
           <ContextoDoMenu value={fechar}>{children}</ContextoDoMenu>
         </span>
