@@ -1805,3 +1805,157 @@ describe("em qual cartão está cada compra (ORD-02)", () => {
     expect(resumoDe("Fixos").textContent).not.toMatch(/Cartão (Roxo|Preto)/);
   });
 });
+
+/**
+ * CCG-02: no bloco do Cartão, parcela e compra avulsa em dois grupos, cada um
+ * com o subtotal dele. Cada valor é uma potência de dez diferente (AD-009):
+ * uma linha no grupo errado muda um dígito do subtotal.
+ */
+describe("o Cartão em dois grupos (CCG-02)", () => {
+  const parcela = (id: string, descricao: string, valor: number) =>
+    item(
+      {
+        id,
+        origem: "PARCELA",
+        descricao,
+        valor: valor as Cents,
+        compraId: `c-${id}`,
+        numeroParcela: 1,
+      },
+      { numero: 1, total: 3, restantes: 2 },
+      "CARTAO",
+    );
+  const avulsa = (id: string, descricao: string, valor: number, pagoEm: string | null = null) =>
+    item({ id, origem: "AVULSO", descricao, valor: valor as Cents, pagoEm }, null, "CARTAO");
+
+  /* A compra avulsa vem primeiro de propósito: quem põe "Parcelados" antes é a tela. */
+  const FATURA = [
+    avulsa("a1", "Compra avulsa A", 1),
+    parcela("p1", "Compra parcelada A", 10),
+    avulsa("a2", "Compra avulsa B", 100, "2026-03-09"),
+    parcela("p2", "Compra parcelada B", 1000),
+  ];
+
+  const cartao = () => screen.getByRole("region", { name: "Cartão de Crédito" });
+
+  /** O grupo é o `tbody` do título: as linhas dele e mais nenhuma. */
+  function grupo(titulo: "Parcelados" | "Avulsos"): HTMLElement {
+    const cabecalho = within(cartao()).getByRole("rowheader", { name: new RegExp(`^${titulo} `) });
+    const corpo = cabecalho.closest("tbody");
+    if (corpo === null) {
+      throw new Error(`o título ${titulo} não está num grupo de linhas`);
+    }
+    return corpo;
+  }
+
+  const descricoes = (corpo: HTMLElement) =>
+    [...corpo.querySelectorAll("tr > td:first-child")].map((td) => td.firstChild?.textContent);
+
+  it('"Parcelados" vem antes de "Avulsos" (AC 1)', () => {
+    render(<Tabela lancamentos={FATURA} />);
+
+    expect(
+      within(cartao())
+        .getAllByRole("rowheader")
+        .map((th) => th.firstChild?.textContent),
+    ).toEqual(["Parcelados", "Avulsos"]);
+  });
+
+  it("a parcela fica em Parcelados e a compra avulsa em Avulsos, na ordem recebida (ACs 2 e 5)", () => {
+    render(<Tabela lancamentos={FATURA} />);
+
+    expect(descricoes(grupo("Parcelados"))).toEqual(["Compra parcelada A", "Compra parcelada B"]);
+    expect(descricoes(grupo("Avulsos"))).toEqual(["Compra avulsa A", "Compra avulsa B"]);
+  });
+
+  it("cada título traz a quantidade e a soma das linhas do grupo (AC 3)", () => {
+    render(<Tabela lancamentos={FATURA} />);
+
+    expect(
+      within(cartao()).getByRole("rowheader", { name: "Parcelados 2 · R$ 10,10" }),
+    ).toBeDefined();
+    expect(within(cartao()).getByRole("rowheader", { name: "Avulsos 2 · R$ 1,01" })).toBeDefined();
+  });
+
+  it("o título do bloco continua com o resumo do bloco inteiro (AC 4)", () => {
+    render(<Tabela lancamentos={FATURA} />);
+
+    expect(within(cartao()).getByText("4 · R$ 11,11 · 3 a pagar")).toBeDefined();
+  });
+
+  it("com um tipo só, o bloco lista numa sequência, sem título de grupo (AC 6)", () => {
+    render(
+      <Tabela
+        lancamentos={[avulsa("a1", "Compra avulsa A", 1), avulsa("a2", "Compra avulsa B", 100)]}
+      />,
+    );
+    expect(within(cartao()).queryByRole("rowheader")).toBeNull();
+    expect(cartao().querySelectorAll("tbody")).toHaveLength(1);
+    expect(within(cartao()).getByText("Compra avulsa A")).toBeDefined();
+    expect(within(cartao()).getByText("2 · R$ 1,01 · 2 a pagar")).toBeDefined();
+    cleanup();
+
+    render(
+      <Tabela
+        lancamentos={[
+          parcela("p1", "Compra parcelada A", 10),
+          parcela("p2", "Compra parcelada B", 1000),
+        ]}
+      />,
+    );
+    expect(within(cartao()).queryByRole("rowheader")).toBeNull();
+    expect(cartao().querySelectorAll("tbody")).toHaveLength(1);
+    expect(within(cartao()).getByText("Compra parcelada B")).toBeDefined();
+  });
+
+  it('"Gastos do Mês" e "Entradas avulsas" continuam numa lista só, mesmo com parcela (AC 7)', () => {
+    render(
+      <Tabela
+        lancamentos={[
+          item(
+            {
+              id: "c",
+              origem: "PARCELA",
+              descricao: "Parcela no carnê",
+              compraId: "c9",
+              numeroParcela: 1,
+            },
+            { numero: 1, total: 3, restantes: 2 },
+            "AVULSOS",
+          ),
+          item({ id: "g", origem: "AVULSO", descricao: "Lançamento avulso A" }),
+          item({ id: "x", natureza: "RECEITA", descricao: "Entrada avulsa A" }),
+        ]}
+      />,
+    );
+
+    for (const nome of ["Gastos do Mês", "Entradas avulsas"]) {
+      const bloco = screen.getByRole("region", { name: nome });
+      expect(within(bloco).queryByRole("rowheader")).toBeNull();
+      expect(bloco.querySelectorAll("tbody")).toHaveLength(1);
+    }
+  });
+
+  it("o título é o cabeçalho do grupo de linhas dele, e as colunas têm um cabeçalho só (AC 8)", () => {
+    render(<Tabela lancamentos={FATURA} />);
+
+    const tabela = within(cartao()).getByRole("table");
+    expect(tabela.querySelectorAll("thead")).toHaveLength(1);
+    expect(tabela.querySelectorAll("tbody")).toHaveLength(2);
+    for (const th of within(cartao()).getAllByRole("rowheader")) {
+      expect(th.getAttribute("scope")).toBe("rowgroup");
+    }
+    expect(within(cartao()).getAllByRole("columnheader", { name: "Descrição" })).toHaveLength(1);
+  });
+
+  it("o bloco do Cartão sem linha não tem grupo (Edge Case)", () => {
+    render(
+      <Tabela
+        lancamentos={[item({ id: "g", origem: "AVULSO", descricao: "Lançamento avulso A" })]}
+      />,
+    );
+
+    expect(within(cartao()).queryByRole("rowheader")).toBeNull();
+    expect(within(cartao()).getByText("Nenhum lançamento neste bloco.")).toBeDefined();
+  });
+});

@@ -49,6 +49,9 @@ acabando, para ordenar por nome, e para saber em qual cartão cada compra está,
 
 ### P1: Ordenar a lista ⭐ MVP — ORD-01
 
+> **Completado, para o bloco do Cartão, por CCG-02** (`categorias-e-cartao`, AD-033), em 2026-12-28: o
+> bloco lista "Parcelados" e depois "Avulsos", e a ordem escolhida vale dentro de cada grupo.
+
 **User Story**: Como quem confere o mês, quero escolher a ordem da lista, para ver o que está acabando ou achar pelo nome.
 
 **Why P1**: É o pedido.

@@ -8,6 +8,7 @@ import type {
 } from "@/app/actions/lancamentos";
 import type { alternarPagamento as alternarPagamentoAction } from "@/app/actions/pagamentos";
 import { situacaoDe } from "@/application/mes/filtrar-lancamentos";
+import { gruposDoCartao } from "@/application/mes/grupos-do-cartao";
 import type { LancamentoDoMes } from "@/application/mes/obter-visao-mensal/handler";
 import { type ResumoDeFixos, separarTodoMes } from "@/application/mes/separar-todo-mes";
 import { type BlocoDoMes, type Cents, type Competencia, somar, ZERO_CENTS } from "@/domain";
@@ -392,6 +393,150 @@ function BlocoDeLancamentos({
 }) {
   /* Só o bloco do cartão diz em qual cartão a compra está (ORD-02, AC 4). */
   const mostraCartao = chave === "CARTAO";
+  /* Parcela e compra avulsa em grupos, quando o bloco tem as duas (CCG-02).
+     Os outros blocos, e o Cartão com um tipo só, listam numa sequência. */
+  const grupos = mostraCartao ? gruposDoCartao(itens) : [];
+  const linhas = (doGrupo: ReadonlyArray<LancamentoDoMes>) =>
+    doGrupo.map((item) => {
+      const { lancamento, parcela } = item;
+      const cartao = mostraCartao ? cartoes.get(lancamento.meioPagamentoId) : undefined;
+      return (
+        <tr
+          key={lancamento.id}
+          /*
+           * Uma régua só, entre as linhas, nunca acima e abaixo de cada
+           * uma. Régua dupla em toda linha é o que faz uma tabela
+           * parecer exportação de planilha.
+           */
+          className={`${LINHA_NO_CELULAR} md:table-row md:[&:not(:last-child)>td]:border-b md:[&:not(:last-child)>td]:border-line`}
+        >
+          <td
+            className={`${CELULA} font-medium max-md:order-1 max-md:min-w-0 max-md:flex-1 max-md:wrap-anywhere`}
+          >
+            {lancamento.descricao}
+            {/* A parcela na mesma linha, curta e apagada (DENS-01, AC 2):
+                        a segunda linha de antes dobrava a altura da linha. O
+                        espaço é texto, e não só margem: sem ele o leitor de tela
+                        lê "Compra A1/3". */}
+            {parcela === null ? null : " "}
+            {parcela === null ? null : (
+              <span className="ml-1 text-[13px] font-normal text-ink-muted">
+                <span className="tabular">
+                  {parcela.numero}/{parcela.total}
+                </span>{" "}
+                · {restoDaParcela(parcela.restantes)}
+              </span>
+            )}
+          </td>
+          {/* Com a coluna Cartão, quem cede largura é o seletor, e não a
+                      descrição: senão a parcela vencida quebra em duas linhas
+                      (DENS-01, AC 1; ORD-02, AC 7). */}
+          <td
+            className={`${CELULA} max-md:order-7 max-md:min-w-0 max-md:flex-1 max-md:self-center ${mostraCartao ? "xl:[&_select]:w-36" : ""}`}
+          >
+            {lancamento.natureza === "RECEITA" ? (
+              <Chip tom="positivo">Receita</Chip>
+            ) : (
+              <SeletorDeCategoria
+                lancamentoId={lancamento.id}
+                descricao={lancamento.descricao}
+                categoriaId={lancamento.categoriaId}
+                categorias={opcoesDeCategoria}
+                nomeDaGravada={
+                  lancamento.categoriaId === null
+                    ? undefined
+                    : categorias.get(lancamento.categoriaId)
+                }
+                trocarCategoria={trocarCategoria}
+              />
+            )}
+            {/* De 768 a 1.279 px não cabe mais uma coluna: o cartão vai
+                        embaixo da categoria (ORD-02, AC 3). */}
+            {cartao === undefined ? null : (
+              <span className="mt-1 hidden text-[13px] text-ink-muted md:block xl:hidden">
+                {cartao}
+              </span>
+            )}
+          </td>
+          {/* No celular o cartão fica ao lado da data. No
+                      computador o nome comprido é cortado, e não quebra: a linha
+                      continua baixa (DENS-01, AC 1). `w-0 min-w-full` tira o
+                      nome da conta da largura, que é a do título da coluna. */}
+          {mostraCartao ? (
+            <td
+              className={`${CELULA} text-ink-muted max-md:order-5 max-md:min-w-0 max-md:flex-1 max-md:text-[13px] md:max-xl:hidden!`}
+            >
+              <span title={cartao} className="block truncate xl:w-0 xl:min-w-full xl:text-[13px]">
+                {cartao}
+              </span>
+            </td>
+          ) : null}
+          <td className={`${CELULA} tabular text-ink-muted max-md:order-4 max-md:text-[13px]`}>
+            {formatarData(lancamento.dataEvento)}
+          </td>
+          <td className={`${CELULA} max-md:order-8 max-md:self-center`}>
+            {/*
+                    O menu "⋯" mora ao lado do selo, e não numa coluna
+                    própria, que empurraria descrição e valor para as pontas da
+                    tela. "Editar" e "Excluir" ficam dentro dele (DENS-02).
+                  */}
+            {/* A partir de 1.280 px, com ponteiro fino, selo, "Vencido" e
+                        "⋯" numa linha só: quem cede espaço é a descrição (DENS-01,
+                        AC 1). Abaixo disso eles quebram, para a tabela caber na
+                        coluna estreita (LST-05, AC 3). */}
+            <span className="flex flex-wrap items-center gap-2 max-md:-mr-3 max-md:flex-nowrap max-md:gap-1.5 xl:pointer-fine:flex-nowrap">
+              <BotaoPago
+                lancamentoId={lancamento.id}
+                descricao={lancamento.descricao}
+                pago={lancamento.pagoEm !== null}
+                rotuloDoPago={lancamento.natureza === "RECEITA" ? "Recebido" : "Pago"}
+                alternar={alternarPagamento}
+              />
+              {situacaoDe(item, competenciaCorrente) === "VENCIDO" ? (
+                <Chip tom="negativo">Vencido</Chip>
+              ) : null}
+              {/* "Editar" em toda linha (EDL-02). O avulso exclui em dois
+                        toques; a parcela avisa o que sai dos meses seguintes
+                        antes (EXC-01, EXC-02). */}
+              <MenuDaLinha lancamentoId={lancamento.id} descricao={lancamento.descricao}>
+                <span className="flex flex-col items-start gap-1">
+                  <BotaoEditar lancamentoId={lancamento.id} descricao={lancamento.descricao} />
+                  {parcela === null ? (
+                    <BotaoExcluir
+                      lancamentoId={lancamento.id}
+                      descricao={lancamento.descricao}
+                      excluir={excluir}
+                    />
+                  ) : (
+                    <ExcluirParcelas
+                      lancamentoId={lancamento.id}
+                      descricao={lancamento.descricao}
+                      exclusao={parcela.exclusao}
+                      excluir={excluirCompra}
+                    />
+                  )}
+                </span>
+              </MenuDaLinha>
+            </span>
+          </td>
+          <td
+            className={`${CELULA} tabular text-right whitespace-nowrap max-md:order-2 max-md:has-[input]:my-1.5 max-md:has-[input]:basis-full max-md:has-[input]:text-left ${corDaNatureza(lancamento.natureza)}`}
+          >
+            {/* O valor de parcela e o de avulso se corrigem na linha
+                        (EDV-02). O do fixo se acerta em Todo mês (FTM-04). */}
+            <ValorEditavel
+              lancamentoId={lancamento.id}
+              descricao={lancamento.descricao}
+              natureza={lancamento.natureza}
+              valor={lancamento.valor}
+              parcela={parcela}
+              editar={editarValor}
+            />
+          </td>
+        </tr>
+      );
+    });
+
   return (
     <BlocoRecolhivel
       id={id}
@@ -434,155 +579,33 @@ function BlocoDeLancamentos({
               </th>
             </tr>
           </thead>
-          <tbody className="block max-md:border-t max-md:border-line md:table-row-group">
-            {itens.map((item) => {
-              const { lancamento, parcela } = item;
-              const cartao = mostraCartao ? cartoes.get(lancamento.meioPagamentoId) : undefined;
-              return (
-                <tr
-                  key={lancamento.id}
-                  /*
-                   * Uma régua só, entre as linhas, nunca acima e abaixo de cada
-                   * uma. Régua dupla em toda linha é o que faz uma tabela
-                   * parecer exportação de planilha.
-                   */
-                  className={`${LINHA_NO_CELULAR} md:table-row md:[&:not(:last-child)>td]:border-b md:[&:not(:last-child)>td]:border-line`}
-                >
-                  <td
-                    className={`${CELULA} font-medium max-md:order-1 max-md:min-w-0 max-md:flex-1 max-md:wrap-anywhere`}
+          {grupos.length > 0 ? (
+            /* Um `tbody` por grupo, e o título é o cabeçalho das linhas dele;
+               as colunas continuam as mesmas, com um `thead` só. O título
+               mede menos que uma linha de lançamento: no celular ele é uma
+               linha a mais antes do primeiro lançamento (CEL-02, AC 11). */
+            grupos.map((grupo, posicao) => (
+              <tbody key={grupo.chave} className="block md:table-row-group">
+                <tr className="block md:table-row">
+                  <th
+                    scope="rowgroup"
+                    colSpan={6}
+                    className={`block border-b border-line text-left text-[14px] font-medium max-md:pb-1 md:table-cell md:px-4 md:pb-2 ${posicao === 0 ? "max-md:pt-0.5 md:pt-1" : "max-md:pt-3 md:pt-4"}`}
                   >
-                    {lancamento.descricao}
-                    {/* A parcela na mesma linha, curta e apagada (DENS-01, AC 2):
-                        a segunda linha de antes dobrava a altura da linha. O
-                        espaço é texto, e não só margem: sem ele o leitor de tela
-                        lê "Compra A1/3". */}
-                    {parcela === null ? null : " "}
-                    {parcela === null ? null : (
-                      <span className="ml-1 text-[13px] font-normal text-ink-muted">
-                        <span className="tabular">
-                          {parcela.numero}/{parcela.total}
-                        </span>{" "}
-                        · {restoDaParcela(parcela.restantes)}
-                      </span>
-                    )}
-                  </td>
-                  {/* Com a coluna Cartão, quem cede largura é o seletor, e não a
-                      descrição: senão a parcela vencida quebra em duas linhas
-                      (DENS-01, AC 1; ORD-02, AC 7). */}
-                  <td
-                    className={`${CELULA} max-md:order-7 max-md:min-w-0 max-md:flex-1 max-md:self-center ${mostraCartao ? "xl:[&_select]:w-36" : ""}`}
-                  >
-                    {lancamento.natureza === "RECEITA" ? (
-                      <Chip tom="positivo">Receita</Chip>
-                    ) : (
-                      <SeletorDeCategoria
-                        lancamentoId={lancamento.id}
-                        descricao={lancamento.descricao}
-                        categoriaId={lancamento.categoriaId}
-                        categorias={opcoesDeCategoria}
-                        nomeDaGravada={
-                          lancamento.categoriaId === null
-                            ? undefined
-                            : categorias.get(lancamento.categoriaId)
-                        }
-                        trocarCategoria={trocarCategoria}
-                      />
-                    )}
-                    {/* De 768 a 1.279 px não cabe mais uma coluna: o cartão vai
-                        embaixo da categoria (ORD-02, AC 3). */}
-                    {cartao === undefined ? null : (
-                      <span className="mt-1 hidden text-[13px] text-ink-muted md:block xl:hidden">
-                        {cartao}
-                      </span>
-                    )}
-                  </td>
-                  {/* No celular o cartão fica ao lado da data. No
-                      computador o nome comprido é cortado, e não quebra: a linha
-                      continua baixa (DENS-01, AC 1). `w-0 min-w-full` tira o
-                      nome da conta da largura, que é a do título da coluna. */}
-                  {mostraCartao ? (
-                    <td
-                      className={`${CELULA} text-ink-muted max-md:order-5 max-md:min-w-0 max-md:flex-1 max-md:text-[13px] md:max-xl:hidden!`}
-                    >
-                      <span
-                        title={cartao}
-                        className="block truncate xl:w-0 xl:min-w-full xl:text-[13px]"
-                      >
-                        {cartao}
-                      </span>
-                    </td>
-                  ) : null}
-                  <td
-                    className={`${CELULA} tabular text-ink-muted max-md:order-4 max-md:text-[13px]`}
-                  >
-                    {formatarData(lancamento.dataEvento)}
-                  </td>
-                  <td className={`${CELULA} max-md:order-8 max-md:self-center`}>
-                    {/*
-                    O menu "⋯" mora ao lado do selo, e não numa coluna
-                    própria, que empurraria descrição e valor para as pontas da
-                    tela. "Editar" e "Excluir" ficam dentro dele (DENS-02).
-                  */}
-                    {/* A partir de 1.280 px, com ponteiro fino, selo, "Vencido" e
-                        "⋯" numa linha só: quem cede espaço é a descrição (DENS-01,
-                        AC 1). Abaixo disso eles quebram, para a tabela caber na
-                        coluna estreita (LST-05, AC 3). */}
-                    <span className="flex flex-wrap items-center gap-2 max-md:-mr-3 max-md:flex-nowrap max-md:gap-1.5 xl:pointer-fine:flex-nowrap">
-                      <BotaoPago
-                        lancamentoId={lancamento.id}
-                        descricao={lancamento.descricao}
-                        pago={lancamento.pagoEm !== null}
-                        rotuloDoPago={lancamento.natureza === "RECEITA" ? "Recebido" : "Pago"}
-                        alternar={alternarPagamento}
-                      />
-                      {situacaoDe(item, competenciaCorrente) === "VENCIDO" ? (
-                        <Chip tom="negativo">Vencido</Chip>
-                      ) : null}
-                      {/* "Editar" em toda linha (EDL-02). O avulso exclui em dois
-                        toques; a parcela avisa o que sai dos meses seguintes
-                        antes (EXC-01, EXC-02). */}
-                      <MenuDaLinha lancamentoId={lancamento.id} descricao={lancamento.descricao}>
-                        <span className="flex flex-col items-start gap-1">
-                          <BotaoEditar
-                            lancamentoId={lancamento.id}
-                            descricao={lancamento.descricao}
-                          />
-                          {parcela === null ? (
-                            <BotaoExcluir
-                              lancamentoId={lancamento.id}
-                              descricao={lancamento.descricao}
-                              excluir={excluir}
-                            />
-                          ) : (
-                            <ExcluirParcelas
-                              lancamentoId={lancamento.id}
-                              descricao={lancamento.descricao}
-                              exclusao={parcela.exclusao}
-                              excluir={excluirCompra}
-                            />
-                          )}
-                        </span>
-                      </MenuDaLinha>
+                    {grupo.titulo}{" "}
+                    <span className="ml-1.5 text-[13px] font-normal text-ink-muted">
+                      {grupo.itens.length} · {formatarBRL(grupo.total)}
                     </span>
-                  </td>
-                  <td
-                    className={`${CELULA} tabular text-right whitespace-nowrap max-md:order-2 max-md:has-[input]:my-1.5 max-md:has-[input]:basis-full max-md:has-[input]:text-left ${corDaNatureza(lancamento.natureza)}`}
-                  >
-                    {/* O valor de parcela e o de avulso se corrigem na linha
-                        (EDV-02). O do fixo se acerta em Todo mês (FTM-04). */}
-                    <ValorEditavel
-                      lancamentoId={lancamento.id}
-                      descricao={lancamento.descricao}
-                      natureza={lancamento.natureza}
-                      valor={lancamento.valor}
-                      parcela={parcela}
-                      editar={editarValor}
-                    />
-                  </td>
+                  </th>
                 </tr>
-              );
-            })}
-          </tbody>
+                {linhas(grupo.itens)}
+              </tbody>
+            ))
+          ) : (
+            <tbody className="block max-md:border-t max-md:border-line md:table-row-group">
+              {linhas(itens)}
+            </tbody>
+          )}
         </table>
       )}
     </BlocoRecolhivel>

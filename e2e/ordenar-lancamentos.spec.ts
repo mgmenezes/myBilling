@@ -13,8 +13,8 @@ import {
  * ORD-02).
  *
  * Cinco compras no cartão em março de 2027, em dois cartões, um deles
- * arquivado e de nome comprido. As datas contrariam as outras duas ordens, para
- * nenhuma passar por acaso. Só a tela prova que a página usa o cookie, que ele
+ * arquivado e de nome comprido. As datas contrariam as outras duas ordens, e as
+ * parcelas que faltam contrariam o nome, para nenhuma passar por acaso. Só a tela prova que a página usa o cookie, que ele
  * atravessa meses, e que a coluna nova cabe (AD-009 nos nomes e valores).
  */
 
@@ -25,8 +25,8 @@ const ARQUIVADO = "Cartão Preto de nome bem comprido";
 /** Na ordem de data. `parcela` é [número, total]. */
 const COMPRAS = [
   { descricao: "Zebra", dia: 1, parcela: null, arquivado: true },
-  { descricao: "Curso", dia: 2, parcela: [1, 4], arquivado: false },
-  { descricao: "Bota", dia: 3, parcela: [3, 4], arquivado: true },
+  { descricao: "Curso", dia: 2, parcela: [3, 4], arquivado: false },
+  { descricao: "Bota", dia: 3, parcela: [1, 4], arquivado: true },
   { descricao: "abelha", dia: 4, parcela: null, arquivado: false },
   { descricao: "Água", dia: 5, parcela: [2, 2], arquivado: false },
 ] as const;
@@ -35,9 +35,15 @@ const COMPRAS = [
 const VENCIDO = { mes: "2026-03", descricao: "Compra onze" };
 const A_VENCER = { mes: "2027-07", descricao: "Compra de vinte letr" };
 
-const POR_DATA = ["Zebra", "Curso", "Bota", "abelha", "Água"];
-const POR_PARCELAS = ["Água", "Bota", "Curso", "abelha", "Zebra"];
-const POR_NOME = ["abelha", "Água", "Bota", "Curso", "Zebra"];
+/*
+ * O bloco do Cartão lista "Parcelados" e depois "Avulsos", e a ordem vale
+ * dentro de cada grupo (CCG-02): as três parcelas primeiro, as duas compras
+ * avulsas depois. Entre as parcelas, data, parcelas que faltam e nome dão três
+ * sequências diferentes; entre as avulsas, a data contraria o nome.
+ */
+const POR_DATA = ["Curso", "Bota", "Água", "Zebra", "abelha"];
+const POR_PARCELAS = ["Água", "Curso", "Bota", "abelha", "Zebra"];
+const POR_NOME = ["Água", "Bota", "Curso", "abelha", "Zebra"];
 
 let pool: Pool;
 let base: CadastroBase;
@@ -198,7 +204,7 @@ test("a ordem escolhida vale na hora, no filtro, depois de recarregar e em outro
     .locator("#cartao-de-filtros")
     .getByLabel("Meio de pagamento")
     .selectOption(base.cartaoId);
-  await esperarOrdem(page, "Cartão de Crédito", ["abelha", "Água", "Curso"]);
+  await esperarOrdem(page, "Cartão de Crédito", ["Água", "Curso", "abelha"]);
 
   await page.getByRole("link", { name: /^Próximo mês/ }).click();
   await expect(page).toHaveURL(new RegExp(`/${ABRIL}/lancamentos$`));
