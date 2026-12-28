@@ -164,13 +164,13 @@ export function GraficoCategorias({
                     />
                     <span className="max-md:truncate">{fatia.nome}</span>
                     {estourou ? (
-                      <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-negativo">
+                      <span className="flex items-center gap-1 text-[13px] font-semibold text-negativo max-md:shrink-0">
                         <WarningIcon size={14} weight="fill" aria-hidden="true" />
                         acima do limite
                       </span>
                     ) : null}
                   </span>{" "}
-                  <span className="flex shrink-0 items-baseline gap-2">
+                  <span className="flex items-baseline gap-2 max-md:shrink-0">
                     <span className="tabular text-[15px]">{formatarBRL(fatia.valor)}</span>{" "}
                     <span className="tabular text-[13px] text-ink-muted">
                       {formatarPercentual(fatia.percentual)}

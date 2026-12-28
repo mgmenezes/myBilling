@@ -23,6 +23,7 @@ import {
  *   maiores somam 95, e as três de fora, 5.
  * - **abril**: duas categorias, de 75 e 25.
  * - **junho**: uma categoria só, de nome comprido.
+ * - **julho**: uma categoria só, de nome que não cabe nem em 767 px.
  * - **maio**: a fatura. Duas parcelas e duas compras avulsas no cartão, cada
  *   uma numa potência de dez, e um gasto na conta.
  *
@@ -33,8 +34,11 @@ const MARCO = "2027-03";
 const ABRIL = "2027-04";
 const MAIO = "2027-05";
 const JUNHO = "2027-06";
-/** Não cabe ao lado do valor em 360 px: 47 letras, e o cadastro aceita 60. */
+/** Não cabe ao lado do valor em 360 px: 48 letras, e o cadastro aceita 60. */
 const NOME_COMPRIDO = "Categoria de nome comprido que não cabe na linha";
+const JULHO = "2027-07";
+/** 60 letras em maiúsculas: não cabe ao lado do valor nem em 767 px. */
+const NOME_MAIUSCULO = "CATEGORIA EM MAIÚSCULAS COM O NOME MAIS COMPRIDO DO CADASTRO";
 const LISTA = "Gastos por categoria, ordenados do maior para o menor";
 
 /** Do maior para o menor: nome e centavos. */
@@ -83,6 +87,17 @@ test.beforeAll(async () => {
     mes: JUNHO,
     centavos: 10000,
     categoriaId: comprida[0]?.id ?? null,
+  });
+
+  const { rows: maiuscula } = await pool.query<{ id: string }>(
+    "INSERT INTO categoria (nome) VALUES ($1) RETURNING id",
+    [NOME_MAIUSCULO],
+  );
+  await inserir({
+    descricao: "Item 12",
+    mes: JULHO,
+    centavos: 10000,
+    categoriaId: maiuscula[0]?.id ?? null,
   });
 
   /* A compra avulsa entra antes da parcela, e os nomes estão fora de ordem:
@@ -311,6 +326,11 @@ test.describe("Gastos por categoria no celular (CCG-01)", () => {
       const nome = await caixa(link.locator("[data-placa]"));
       const valor = await caixa(link.getByText(/^R\$/));
       expect(Math.abs(nome.y + nome.height / 2 - (valor.y + valor.height / 2))).toBeLessThan(6);
+      /* O nome que cabe ao lado do valor aparece inteiro. */
+      const inteiro = await link
+        .getByText(/^Categoria [A-H]$/)
+        .evaluate((el) => el.scrollWidth <= el.clientWidth);
+      expect(inteiro).toBe(true);
     }
   });
 
@@ -428,10 +448,16 @@ test.describe("em 360 px (CCG-01, ACs 12 e 13; CCG-02, ACs 9 e 10)", () => {
     expect(porcentagem.x + porcentagem.width).toBeLessThanOrEqual(medida.x + medida.width);
     expect(Math.abs(placa.y + placa.height / 2 - (valor.y + valor.height / 2))).toBeLessThan(6);
     /* O nome foi cortado, e não empurrou nada: sobra texto escondido nele. */
-    const cortado = await link
-      .getByText(NOME_COMPRIDO)
-      .evaluate((el) => el.scrollWidth > el.clientWidth);
+    const nome = link.getByText(NOME_COMPRIDO);
+    const { cortado, reticencias } = await nome.evaluate((el) => ({
+      cortado: el.scrollWidth > el.clientWidth,
+      reticencias: getComputedStyle(el).textOverflow,
+    }));
     expect(cortado).toBe(true);
+    expect(reticencias).toBe("ellipsis");
+    /* Só o que não cabe é cortado: o nome vai até o vão antes do valor. */
+    const caixaDoNome = await caixa(nome);
+    expect(valor.x - (caixaDoNome.x + caixaDoNome.width)).toBeLessThanOrEqual(24);
     await semRolagemHorizontal(page);
   });
 
@@ -508,6 +534,16 @@ test.describe("em 768 px, onde o celular acaba (CCG-01, AC 11)", () => {
       await expect(link.locator("[data-placa]")).toBeHidden();
     }
   });
+
+  test("o nome comprido não é cortado: o corte é só do celular", async ({ page }) => {
+    await abrir(page, `/${JULHO}`);
+
+    const link = lista(page).getByRole("link", { name: `${NOME_MAIUSCULO} R$ 100,00 100,00%` });
+    const inteiro = await link
+      .getByText(NOME_MAIUSCULO)
+      .evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(inteiro).toBe(true);
+  });
 });
 
 test.describe("em 767 px, o último pixel do celular (CCG-01, ACs 1 a 4)", () => {
@@ -524,7 +560,20 @@ test.describe("em 767 px, o último pixel do celular (CCG-01, ACs 1 a 4)", () =>
     for (const link of (await lista(page).getByRole("link").all()).slice(0, 5)) {
       await expect(link.locator("[data-placa]")).toBeVisible();
       await expect(link.locator("[style*='width']")).toBeHidden();
+      expect((await caixa(link)).height).toBeGreaterThanOrEqual(44);
     }
+  });
+
+  test("o nome que não cabe ainda é cortado, numa linha só (AC 13)", async ({ page }) => {
+    await abrir(page, `/${JULHO}`);
+
+    const link = lista(page).getByRole("link", { name: `${NOME_MAIUSCULO} R$ 100,00 100,00%` });
+    expect((await caixa(link)).height).toBeLessThan(50);
+    const estado = await link.getByText(NOME_MAIUSCULO).evaluate((el) => ({
+      cortado: el.scrollWidth > el.clientWidth,
+      reticencias: getComputedStyle(el).textOverflow,
+    }));
+    expect(estado).toEqual({ cortado: true, reticencias: "ellipsis" });
   });
 });
 
