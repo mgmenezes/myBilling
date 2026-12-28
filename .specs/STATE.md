@@ -535,8 +535,23 @@
 - **Scope**: `src/components/alcance-do-valor.tsx`, `ciclo-do-fixo.tsx`, `form-recorrencia.tsx`,
   `painel-do-fixo.tsx`.
 
+### AD-035
+- **Decision**: "Parcelados" e "Avulsos", no bloco do Cartão, recolhem cada um pelo título, com a mesma
+  seta dos blocos e a escolha guardada no mesmo cookie. O grupo fechado mantém título e subtotal.
+- **Rationale**: pedido do dono em 2026-12-28: com muitas parcelas, chegar às compras avulsas exigia
+  rolar por todas. A escolha anterior era recolher só o bloco inteiro (fora do escopo de AD-033).
+- **Alternatives**: mostrar só as primeiras linhas e um "Ver mais" (a lista tem ordem escolhida pela
+  pessoa, e o corte esconderia linhas sem relação com ela).
+- **Trade-offs**: as linhas do grupo fechado saem da página, em vez de ficarem escondidas como as do
+  bloco, porque o título precisa estar no mesmo grupo de linhas da tabela; um valor digitado e não salvo
+  se perde ao fechar o grupo.
+- **Scope**: `src/components/grupo-recolhivel.tsx`, `use-recolhido.ts`, `tabela-lancamentos.tsx`,
+  `src/lib/blocos-recolhidos.ts`.
+
 ## Handoff
 
+- **`recolher-grupos-do-cartao`** (AD-035): RGC-01 implementado e conferido pelo autor na branch
+  `feat/recolher-grupos-do-cartao`, a partir da `main` em `1e47edf`. Falta o push, com autorização.
 - **Feature**: `alcance-do-valor-fixo` (AD-034). Branch `feat/alcance-do-valor-fixo`, worktree
   `.worktrees/alcance-do-valor-fixo`, a partir da `main` em `d326457`, que tem a fatia
   `categorias-e-cartao` (AD-033).

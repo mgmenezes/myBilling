@@ -11,7 +11,7 @@ import type {
   LancamentoDoMes,
 } from "@/application/mes/obter-visao-mensal/handler";
 import type { BlocoDoMes, Cents, Competencia, Lancamento } from "@/domain";
-import { type ChaveDeBloco, lerBlocosRecolhidos } from "@/lib/blocos-recolhidos";
+import { type ChaveRecolhivel, lerBlocosRecolhidos } from "@/lib/blocos-recolhidos";
 import { ProvedorDeAvisos } from "./avisos";
 import { type ContextoDaEdicao, EdicaoNaLista } from "./edicao-na-lista";
 import { TabelaLancamentos } from "./tabela-lancamentos";
@@ -1437,7 +1437,7 @@ describe("blocos que recolhem, com resumo e cookie (LST-02)", () => {
 
   function tabela(
     lancamentos: ReadonlyArray<LancamentoDoMes>,
-    opcoes: { recolhidos?: ReadonlyArray<ChaveDeBloco>; corrente?: Competencia } = {},
+    opcoes: { recolhidos?: ReadonlyArray<ChaveRecolhivel>; corrente?: Competencia } = {},
   ) {
     return (
       <TabelaLancamentos
@@ -1961,5 +1961,98 @@ describe("o Cartão em dois grupos (CCG-02)", () => {
 
     expect(within(cartao()).queryByRole("rowheader")).toBeNull();
     expect(within(cartao()).getByText("Nenhum lançamento neste bloco.")).toBeDefined();
+  });
+
+  describe("cada grupo recolhe pelo título (RGC-01)", () => {
+    const botaoDo = (nome: string) => within(cartao()).getByRole("button", { name: nome });
+    const cookie = () =>
+      document.cookie
+        .split("; ")
+        .find((par) => par.startsWith("blocos-recolhidos="))
+        ?.slice("blocos-recolhidos=".length);
+
+    beforeEach(() => {
+      // biome-ignore lint/suspicious/noDocumentCookie: o jsdom guarda o cookie entre os testes do arquivo; apagá-lo é o que isola cada caso.
+      document.cookie = "blocos-recolhidos=; path=/; max-age=0";
+    });
+
+    it("sem cookie os dois abrem, e o botão aponta para as linhas dele (ACs 1 e 5)", () => {
+      render(<Tabela lancamentos={FATURA} />);
+
+      for (const titulo of ["Parcelados", "Avulsos"] as const) {
+        expect(botaoDo(titulo).getAttribute("aria-expanded")).toBe("true");
+        expect(document.getElementById(botaoDo(titulo).getAttribute("aria-controls") ?? "")).toBe(
+          grupo(titulo),
+        );
+      }
+    });
+
+    it("fechado, somem só as linhas dele; o subtotal e o total do bloco ficam (ACs 2 e 3)", async () => {
+      render(<Tabela lancamentos={FATURA} />);
+
+      await userEvent.click(botaoDo("Parcelados"));
+
+      expect(botaoDo("Parcelados").getAttribute("aria-expanded")).toBe("false");
+      expect(descricoes(grupo("Parcelados"))).toEqual([]);
+      expect(descricoes(grupo("Avulsos"))).toEqual(["Compra avulsa A", "Compra avulsa B"]);
+      expect(
+        within(cartao()).getByRole("rowheader", { name: "Parcelados 2 · R$ 10,10" }),
+      ).toBeDefined();
+      expect(within(cartao()).getByText("4 · R$ 11,11 · 3 a pagar")).toBeDefined();
+
+      await userEvent.click(botaoDo("Parcelados"));
+
+      expect(botaoDo("Parcelados").getAttribute("aria-expanded")).toBe("true");
+      expect(descricoes(grupo("Parcelados"))).toEqual(["Compra parcelada A", "Compra parcelada B"]);
+    });
+
+    it("a escolha vai para o cookie dos blocos, sem apagar a dos outros (AC 4)", async () => {
+      render(<Tabela lancamentos={FATURA} />);
+
+      await userEvent.click(botaoDo("Parcelados"));
+      expect(cookie()).toBe("CARTAO_PARCELADOS");
+
+      await userEvent.click(screen.getByRole("button", { name: "Gastos do Mês" }));
+      await userEvent.click(botaoDo("Avulsos"));
+      expect(cookie()).toBe("CARTAO_PARCELADOS,AVULSOS,CARTAO_AVULSOS");
+
+      await userEvent.click(botaoDo("Parcelados"));
+      expect(cookie()).toBe("AVULSOS,CARTAO_AVULSOS");
+    });
+
+    it("com o cookie, o grupo já sai fechado do servidor, e só ele (AC 4)", () => {
+      const html = renderToStaticMarkup(
+        <ProvedorDeAvisos>
+          <Tabela lancamentos={FATURA} recolhidos={["CARTAO_AVULSOS"]} />
+        </ProvedorDeAvisos>,
+      );
+
+      expect(html).toContain("Compra parcelada A");
+      expect(html).not.toContain("Compra avulsa A");
+      expect(html).toContain("Avulsos");
+    });
+
+    it("fechar e reabrir o bloco mantém cada grupo como estava (Edge Case)", async () => {
+      render(<Tabela lancamentos={FATURA} />);
+      await userEvent.click(botaoDo("Parcelados"));
+
+      await userEvent.click(botaoDo("Cartão de Crédito"));
+      await userEvent.click(botaoDo("Cartão de Crédito"));
+
+      expect(botaoDo("Parcelados").getAttribute("aria-expanded")).toBe("false");
+      expect(botaoDo("Avulsos").getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("com um tipo só no bloco, o grupo fechado não esconde nada (AC 6)", () => {
+      render(
+        <Tabela
+          recolhidos={["CARTAO_AVULSOS"]}
+          lancamentos={[avulsa("a1", "Compra avulsa A", 1), avulsa("a2", "Compra avulsa B", 100)]}
+        />,
+      );
+
+      expect(within(cartao()).getByText("Compra avulsa A")).toBeDefined();
+      expect(within(cartao()).getByText("Compra avulsa B")).toBeDefined();
+    });
   });
 });

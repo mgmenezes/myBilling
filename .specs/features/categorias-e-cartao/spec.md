@@ -19,7 +19,7 @@ quanto da fatura é parcela que já vinha e quanto é compra deste mês. O dono 
 | --- | --- |
 | Mudar "Gastos por categoria" a partir de 768 px | Resposta do dono: só no celular |
 | Agrupar "Gastos do Mês" e "Entradas avulsas" | O pedido é sobre o Cartão |
-| Recolher cada grupo do Cartão em separado | Não pedido; o bloco inteiro já recolhe (LST-02) |
+| Recolher cada grupo do Cartão em separado | Não pedido nesta fatia; feito depois em `recolher-grupos-do-cartao` (RGC-01, AD-035) |
 | Lembrar entre visitas se "Ver as outras" estava aberto | Não pedido; a seção abre curta |
 | Filtrar a lista por "parcelado" ou "avulso" | Não pedido; os grupos já separam |
 

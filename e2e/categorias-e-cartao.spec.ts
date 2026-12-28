@@ -477,11 +477,19 @@ test.describe("em 360 px (CCG-01, ACs 12 e 13; CCG-02, ACs 9 e 10)", () => {
     for (const nome of ["Parcelados 2 · R$ 10,10", "Avulsos 2 · R$ 1,01"]) {
       const titulo = cartao.getByRole("rowheader", { name: nome });
       await expect(titulo).toBeVisible();
-      /* Uma linha de texto de 14 px, com o respiro de cima e de baixo. */
+      /* Uma linha de texto de 14 px, com o respiro de cima e de baixo. Só o
+         texto conta: a seta e o botão têm a altura deles. */
       const linhas = await titulo.evaluate((th) => {
-        const faixa = document.createRange();
-        faixa.selectNodeContents(th);
-        return new Set([...faixa.getClientRects()].map((r) => Math.round(r.bottom))).size;
+        const textos = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
+        const bases = new Set<number>();
+        while (textos.nextNode()) {
+          const faixa = document.createRange();
+          faixa.selectNodeContents(textos.currentNode);
+          for (const r of faixa.getClientRects()) {
+            bases.add(Math.round(r.bottom));
+          }
+        }
+        return bases.size;
       });
       expect(linhas).toBe(1);
     }
@@ -722,4 +730,75 @@ test.describe("o Cartão em dois grupos (CCG-02)", () => {
     const grupo = await caixa(cartao(page).getByRole("rowheader", { name: /^Parcelados/ }));
     expect(colunas.y).toBeLessThan(grupo.y);
   });
+});
+
+/** RGC-01: cada percurso tem o próprio contexto, então o cookie não vaza. */
+test.describe("cada grupo do Cartão recolhe (RGC-01)", () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 640 } });
+
+  const cartao = (page: Page) => page.getByRole("region", { name: "Cartão de Crédito" });
+  const linha = (page: Page, nome: RegExp) => cartao(page).getByRole("cell", { name: nome });
+
+  test("fechar Parcelados sobe os Avulsos, e o grupo continua fechado ao recarregar (ACs 2 a 4)", async ({
+    page,
+  }) => {
+    await abrir(page, `/${MAIO}/lancamentos`);
+    const parcelados = cartao(page).getByRole("button", { name: "Parcelados" });
+    const antes = await caixa(cartao(page).getByRole("rowheader", { name: /^Avulsos/ }));
+
+    await expect(async () => {
+      if ((await parcelados.getAttribute("aria-expanded")) === "true") {
+        await parcelados.tap();
+      }
+      await expect(parcelados).toHaveAttribute("aria-expanded", "false", { timeout: 500 });
+    }).toPass();
+
+    await expect(linha(page, /^Compra parcelada A/)).toHaveCount(0);
+    await expect(linha(page, /^Compra avulsa A/)).toBeVisible();
+    await expect(
+      cartao(page).getByRole("rowheader", { name: "Parcelados 2 · R$ 10,10" }),
+    ).toBeVisible();
+    const depois = await caixa(cartao(page).getByRole("rowheader", { name: /^Avulsos/ }));
+    expect(depois.y).toBeLessThan(antes.y - 100);
+    await semRolagemHorizontal(page);
+
+    await page.reload();
+    await expect(parcelados).toHaveAttribute("aria-expanded", "false");
+    await expect(linha(page, /^Compra parcelada A/)).toHaveCount(0);
+    await expect(linha(page, /^Compra avulsa A/)).toBeVisible();
+  });
+
+  for (const recolhidos of ["", "CARTAO_PARCELADOS,CARTAO_AVULSOS"]) {
+    test(`o toque no título pega em 44 px de altura, ${recolhidos === "" ? "com os grupos abertos" : "com os dois fechados"} (AC 7)`, async ({
+      page,
+      baseURL,
+    }) => {
+      if (recolhidos !== "") {
+        await page
+          .context()
+          .addCookies([{ name: "blocos-recolhidos", value: recolhidos, url: baseURL ?? "" }]);
+      }
+      await abrir(page, `/${MAIO}/lancamentos`);
+
+      for (const nome of ["Parcelados", "Avulsos"]) {
+        const botao = cartao(page).getByRole("button", { name: nome });
+        /* No meio da tela, longe da barra de baixo, que cobre o que passa por ela. */
+        await botao.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        /* Quantos pixels, na vertical do meio do título, caem no botão. */
+        const altura = await botao.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const meio = r.top + r.height / 2;
+          let pixels = 0;
+          for (let y = meio - 40; y <= meio + 40; y += 1) {
+            if (el.contains(document.elementFromPoint(x, y))) {
+              pixels += 1;
+            }
+          }
+          return pixels;
+        });
+        expect(altura).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
 });

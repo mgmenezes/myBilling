@@ -12,7 +12,7 @@ import { gruposDoCartao } from "@/application/mes/grupos-do-cartao";
 import type { LancamentoDoMes } from "@/application/mes/obter-visao-mensal/handler";
 import { type ResumoDeFixos, separarTodoMes } from "@/application/mes/separar-todo-mes";
 import { type BlocoDoMes, type Cents, type Competencia, somar, ZERO_CENTS } from "@/domain";
-import type { ChaveDeBloco } from "@/lib/blocos-recolhidos";
+import { CHAVES_DE_GRUPO, type ChaveDeBloco, type ChaveRecolhivel } from "@/lib/blocos-recolhidos";
 import { formatarBRL, formatarData } from "@/lib/formatar";
 import { BlocoRecolhivel } from "./bloco-recolhivel";
 import { BotaoAbrirCadastro } from "./botao-abrir-cadastro";
@@ -20,6 +20,7 @@ import { BotaoExcluir } from "./botao-excluir";
 import { BotaoPago } from "./botao-pago";
 import { BotaoEditar } from "./edicao-na-lista";
 import { ExcluirParcelas } from "./excluir-parcelas";
+import { GrupoRecolhivel } from "./grupo-recolhivel";
 import { MenuDaLinha } from "./menu-da-linha";
 import { SECAO_DE_ENTRADAS, SECAO_DE_SAIDAS } from "./secoes-de-todo-mes";
 import { SeletorDeCategoria, type SeletorDeCategoriaProps } from "./seletor-de-categoria";
@@ -106,7 +107,9 @@ import { ValorEditavel } from "./valor-editavel";
  * recolhido** (LST-02): quantos, quanto e quantos a pagar, contados sobre as
  * linhas que a tabela recebeu, ou seja, com os filtros já aplicados. O
  * disclosure é cliente, em `BlocoRecolhivel`; as linhas continuam saindo
- * daqui. Quais blocos começam fechados vem da página, que leu o cookie.
+ * daqui. Quais blocos começam fechados vem da página, que leu o cookie. No
+ * Cartão, "Parcelados" e "Avulsos" também recolhem, cada um pelo título dele
+ * (RGC-01), em `GrupoRecolhivel`.
  */
 
 interface BlocoDeDespesa {
@@ -190,8 +193,8 @@ export function TabelaLancamentos({
   /** O "Excluir" da parcela, desta em diante (EXC-01). */
   readonly excluirCompra: typeof excluirCompraAction;
   readonly trocarCategoria: typeof trocarCategoriaAction;
-  /** Os blocos que o cookie diz estarem recolhidos. Sem cookie, nenhum. */
-  readonly recolhidos?: ReadonlyArray<ChaveDeBloco>;
+  /** Os blocos e grupos que o cookie diz estarem recolhidos. Sem cookie, nenhum. */
+  readonly recolhidos?: ReadonlyArray<ChaveRecolhivel>;
   /** Com busca ou filtro, o bloco sem resultado não aparece (CEL-04). */
   readonly comFiltro?: boolean;
 }) {
@@ -243,7 +246,7 @@ export function TabelaLancamentos({
         <BlocoDeLancamentos
           id="entradas"
           chave="ENTRADAS"
-          recolhido={recolhidos.includes("ENTRADAS")}
+          recolhidos={recolhidos}
           titulo="Entradas avulsas"
           emAberto="a receber"
           categorias={categorias}
@@ -263,7 +266,7 @@ export function TabelaLancamentos({
           key={bloco.bloco}
           id={bloco.id}
           chave={bloco.bloco}
-          recolhido={recolhidos.includes(bloco.bloco)}
+          recolhidos={recolhidos}
           titulo={bloco.titulo}
           emAberto="a pagar"
           categorias={categorias}
@@ -359,7 +362,7 @@ function ResumoDeTodoMes({
 function BlocoDeLancamentos({
   id,
   chave,
-  recolhido,
+  recolhidos,
   titulo,
   emAberto,
   itens,
@@ -376,7 +379,7 @@ function BlocoDeLancamentos({
   /** Identificador sem espaço: `aria-labelledby` é uma lista de ids. */
   readonly id: string;
   readonly chave: ChaveDeBloco;
-  readonly recolhido: boolean;
+  readonly recolhidos: ReadonlyArray<ChaveRecolhivel>;
   readonly titulo: string;
   readonly emAberto: EmAberto;
   readonly itens: ReadonlyArray<LancamentoDoMes>;
@@ -543,7 +546,7 @@ function BlocoDeLancamentos({
       chave={chave}
       titulo={titulo}
       resumo={resumoDoBloco(itens, competenciaCorrente, emAberto)}
-      recolhidoNoInicio={recolhido}
+      recolhidoNoInicio={recolhidos.includes(chave)}
     >
       {itens.length === 0 ? (
         <p className="text-[15px] text-ink-muted max-md:pl-[22px]">
@@ -585,21 +588,17 @@ function BlocoDeLancamentos({
                mede menos que uma linha de lançamento: no celular ele é uma
                linha a mais antes do primeiro lançamento (CEL-02, AC 11). */
             grupos.map((grupo, posicao) => (
-              <tbody key={grupo.chave} className="block md:table-row-group">
-                <tr className="block md:table-row">
-                  <th
-                    scope="rowgroup"
-                    colSpan={6}
-                    className={`block border-b border-line text-left text-[14px] font-medium max-md:pb-1 md:table-cell md:px-4 md:pb-2 ${posicao === 0 ? "max-md:pt-0.5 md:pt-1" : "max-md:pt-3 md:pt-4"}`}
-                  >
-                    {grupo.titulo}{" "}
-                    <span className="ml-1.5 text-[13px] font-normal text-ink-muted">
-                      {grupo.itens.length} · {formatarBRL(grupo.total)}
-                    </span>
-                  </th>
-                </tr>
+              <GrupoRecolhivel
+                key={grupo.chave}
+                id={`${id}-${grupo.chave.toLowerCase()}`}
+                chave={CHAVES_DE_GRUPO[grupo.chave]}
+                titulo={grupo.titulo}
+                resumo={`${grupo.itens.length} · ${formatarBRL(grupo.total)}`}
+                recolhidoNoInicio={recolhidos.includes(CHAVES_DE_GRUPO[grupo.chave])}
+                primeiro={posicao === 0}
+              >
                 {linhas(grupo.itens)}
-              </tbody>
+              </GrupoRecolhivel>
             ))
           ) : (
             <tbody className="block max-md:border-t max-md:border-line md:table-row-group">

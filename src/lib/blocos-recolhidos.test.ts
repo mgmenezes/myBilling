@@ -33,6 +33,14 @@ describe("o cookie dos blocos recolhidos (LST-02)", () => {
     ]);
   });
 
+  it("reconhece os dois grupos do Cartão, e não confunde Avulsos com Gastos do Mês (RGC-01, AC 4)", () => {
+    expect(lerBlocosRecolhidos("CARTAO_PARCELADOS,CARTAO_AVULSOS")).toEqual([
+      "CARTAO_PARCELADOS",
+      "CARTAO_AVULSOS",
+    ]);
+    expect(lerBlocosRecolhidos("AVULSOS")).toEqual(["AVULSOS"]);
+  });
+
   it("ignora a chave de bloco que não existe (Edge Case)", () => {
     expect(lerBlocosRecolhidos("FIXOS,QUALQUER,fixos")).toEqual(["FIXOS"]);
   });

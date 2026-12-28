@@ -1,3 +1,4 @@
+import type { ChaveDoGrupoDoCartao } from "@/application/mes/grupos-do-cartao";
 import type { BlocoDoMes } from "@/domain";
 
 /**
@@ -29,18 +30,35 @@ export const CHAVES_DE_BLOCO = [
 
 export type ChaveDeBloco = (typeof CHAVES_DE_BLOCO)[number];
 
-function ehChaveDeBloco(texto: string): texto is ChaveDeBloco {
-  return (CHAVES_DE_BLOCO as ReadonlyArray<string>).includes(texto);
+/**
+ * Os grupos do bloco do Cartão, que também recolhem (RGC-01). `AVULSOS`
+ * sozinho já é "Gastos do Mês": o prefixo é o que separa os dois.
+ */
+export const CHAVES_DE_GRUPO = {
+  PARCELADOS: "CARTAO_PARCELADOS",
+  AVULSOS: "CARTAO_AVULSOS",
+} as const satisfies Record<ChaveDoGrupoDoCartao, string>;
+
+/** O que recolhe na lista: um bloco, ou um grupo do Cartão. */
+export type ChaveRecolhivel = ChaveDeBloco | (typeof CHAVES_DE_GRUPO)[ChaveDoGrupoDoCartao];
+
+const CHAVES_RECOLHIVEIS: ReadonlyArray<string> = [
+  ...CHAVES_DE_BLOCO,
+  ...Object.values(CHAVES_DE_GRUPO),
+];
+
+function ehChaveRecolhivel(texto: string): texto is ChaveRecolhivel {
+  return CHAVES_RECOLHIVEIS.includes(texto);
 }
 
 /**
  * O valor do cookie, lista separada por vírgula, nas chaves que existem. O que
- * não é bloco fica de fora: um nome antigo ou digitado à mão não pode fechar
+ * não é bloco nem grupo fica de fora: um nome antigo ou digitado à mão não pode fechar
  * nada nem quebrar a página.
  */
-export function lerBlocosRecolhidos(valor: string | undefined): ReadonlyArray<ChaveDeBloco> {
+export function lerBlocosRecolhidos(valor: string | undefined): ReadonlyArray<ChaveRecolhivel> {
   if (valor === undefined) {
     return [];
   }
-  return valor.split(",").filter(ehChaveDeBloco);
+  return valor.split(",").filter(ehChaveRecolhivel);
 }
