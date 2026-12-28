@@ -263,10 +263,11 @@ test.describe("em 1.920 px, com ponteiro fino", () => {
     await expect(pago).toHaveAttribute("aria-pressed", "true");
     /* Volta ao que era, para os testes seguintes contarem com o vencido. */
     await pago.click();
-    await expect(item.getByRole("button", { name: /^Previsto\s*, Item B/ })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    const desfeito = item.getByRole("button", { name: /^Previsto\s*, Item B/ });
+    await expect(desfeito).toHaveAttribute("aria-pressed", "false");
+    /* O selo muda antes de gravar, e só volta a aceitar toque depois. Sem esta
+       espera, a página fechava no meio e o item seguia pago nos testes seguintes. */
+    await expect(desfeito).toBeEnabled();
   });
 });
 
